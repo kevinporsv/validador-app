@@ -1469,9 +1469,10 @@ $('fbSave').onclick=async()=>{ const t=$('fbCfg').value; const o={}; for(const m
   if(!await ask(`¿Conectar con el proyecto ${o.projectId}? La app se reinicia. Lo que hiciste sin Firebase se queda solo en este teléfono: vuelve a subir la base ya conectado.`)) return;
   localStorage.setItem('fbcfg',JSON.stringify(o)); lsSet('fbOff',false); location.reload(); };
 $('fbClear').onclick=async()=>{ if(!await ask('¿Dejar de sincronizar y trabajar solo en este teléfono? La app se reinicia.')) return; lsSet('fbOff',true); location.reload(); };
+const UPD_DEF='https://raw.githubusercontent.com/kevinporsv/validador-app/main/version.json';
 const verCode=()=>{ try{ return +Android.versionCode(); }catch{ return 0; } };
-function updRender(){ try{ $('updState').textContent=`Versión instalada: ${Android.version()} (${verCode()}).`; }catch{} $('updUrl').value=lsGet('updUrl',''); }
-async function checkUpdate(silent){ const url=$('updUrl').value.trim()||lsGet('updUrl',''); if(!url){ if(!silent) status('Escribe la dirección del archivo de versión.','bad'); return; } lsSet('updUrl',url);
+function updRender(){ try{ $('updState').textContent=`Versión instalada: ${Android.version()} (${verCode()}).`; }catch{} $('updUrl').value=lsGet('updUrl',UPD_DEF); }
+async function checkUpdate(silent){ const url=$('updUrl').value.trim()||lsGet('updUrl',UPD_DEF); if(!url){ if(!silent) status('Escribe la dirección del archivo de versión.','bad'); return; } lsSet('updUrl',url);
   let j; try{ const t=Android.httpGet(url); if(String(t).startsWith('ERROR')) throw new Error(t.slice(6)); j=JSON.parse(t); }catch(e){ if(!silent) status('No se pudo revisar: '+e.message,'bad'); return; }
   if(!(+j.versionCode>verCode())){ if(!silent) status(`Ya tienes la última versión (${Android.version()}).`,'ok'); return; }
   if(await ask(`Hay una versión nueva: ${j.versionName||j.versionCode}${j.notas?'\n\n'+j.notas:''}\n\n¿Descargar e instalar?`)){ status('Descargando actualización…'); Android.installUpdate(String(j.url)); } }
@@ -1480,7 +1481,7 @@ $('updCheck').onclick=()=>checkUpdate(false);
 function setupMas(){
   document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
   $('natNote').textContent=NATIVE?'':'Impresora directa, Firebase y actualizaciones están en la app Android.';
-  if(NATIVE){ prLoad(); fbRender(); updRender(); if(lsGet('updUrl','')) setTimeout(()=>checkUpdate(true),4000); }
+  if(NATIVE){ prLoad(); fbRender(); updRender(); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),4000); }
   luRefresh(); renderPinState();
 }
 

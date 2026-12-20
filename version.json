@@ -1,0 +1,6 @@
+{
+  "versionCode": 2,
+  "versionName": "1.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.1/app-debug.apk",
+  "notas": "Conteo y Reporte de Variaciones, ubicación obligatoria al etiquetar, etiquetas de ubicación, impresora directa, PIN del encargado y sincronización con Firebase."
+}
