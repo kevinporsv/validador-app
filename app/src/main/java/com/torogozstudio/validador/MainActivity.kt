@@ -1,0 +1,724 @@
+package com.torogozstudio.validador
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.provider.Settings
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.URL
+import java.util.UUID
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.os.Handler
+import android.os.Looper
+import android.util.Size
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.provider.MediaStore
+import android.util.Base64
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Contenedor de la app web (assets/www) con funciones del teléfono:
+ * escáner de barras en vivo, lectura de texto, guardar archivos en Descargas y compartir.
+ */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var web: WebView
+    private lateinit var panel: View
+    private lateinit var vista: PreviewView
+    private lateinit var marco: Marco
+    private lateinit var titulo: TextView
+    private lateinit var ubic: TextView
+    private lateinit var codigo: TextView
+    private lateinit var desc: TextView
+    private lateinit var extra: TextView
+    private lateinit var franja: View
+    private lateinit var contador: TextView
+    private lateinit var pista: TextView
+    private lateinit var btnLuz: Button
+    private val principal = Handler(Looper.getMainLooper())
+    private var nTotal = 0; private var nOk = 0; private var nWarn = 0; private var nBad = 0
+    @Volatile private var ultimaDeteccion = 0L
+    @Volatile private var ultimoVisto = 0L
+    @Volatile private var candidato = ""
+    @Volatile private var candidatoTiempo = 0L
+
+    private var proveedor: ProcessCameraProvider? = null
+    private var camara: Camera? = null
+    private var linterna = false
+    private lateinit var hilo: ExecutorService
+
+    private val lectorBarras = BarcodeScanning.getClient()
+    private val lectorTexto = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val pedirTexto = AtomicBoolean(false)
+    @Volatile private var ultimoValor = ""
+    @Volatile private var ultimoTiempo = 0L
+
+    private var tono: ToneGenerator? = null
+    private var callbackArchivo: ValueCallback<Array<Uri>>? = null
+
+    private val elegirArchivo =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+            callbackArchivo?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res.resultCode, res.data))
+            callbackArchivo = null
+        }
+
+    private val permisoCamara =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (ok) iniciarCamara() else {
+                mostrarPanel(false)
+                Toast.makeText(this, "Sin permiso de cámara no se puede escanear", Toast.LENGTH_LONG).show()
+            }
+        }
+
+    private val permisoBt =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+            if (!ok) Toast.makeText(this, "Sin permiso de Bluetooth no se puede usar la impresora", Toast.LENGTH_LONG).show()
+        }
+    private var apkPendiente: File? = null
+
+    private val permisoAlmacen =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        hilo = Executors.newSingleThreadExecutor()
+        tono = try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90) } catch (e: Exception) { null }
+
+        web = findViewById(R.id.web)
+        panel = findViewById(R.id.panelCamara)
+        vista = findViewById(R.id.vista)
+        marco = findViewById(R.id.marco)
+        titulo = findViewById(R.id.titulo)
+        ubic = findViewById(R.id.ubic)
+        codigo = findViewById(R.id.codigo)
+        desc = findViewById(R.id.desc)
+        extra = findViewById(R.id.extra)
+        franja = findViewById(R.id.franja)
+        contador = findViewById(R.id.contador)
+        pista = findViewById(R.id.pista)
+        btnLuz = findViewById(R.id.btnLuz)
+        configurarGestos()
+        val tarjeta = findViewById<View>(R.id.tarjeta)
+        val barra = findViewById<View>(R.id.barraAbajo)
+        val zona = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            marco.setZona(tarjeta.bottom.toFloat(), barra.top.toFloat())
+        }
+        tarjeta.addOnLayoutChangeListener(zona)
+        barra.addOnLayoutChangeListener(zona)
+
+        // Respeta barra de estado, barra de navegación y teclado (Android 15 dibuja de borde a borde)
+        val raiz = findViewById<View>(R.id.raiz)
+        ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        findViewById<Button>(R.id.btnCerrar).setOnClickListener { mostrarPanel(false) }
+        btnLuz.setOnClickListener {
+            linterna = !linterna
+            camara?.cameraControl?.enableTorch(linterna)
+            btnLuz.text = if (linterna) "Linterna ✓" else "Linterna"
+        }
+        findViewById<Button>(R.id.btnAyuda).setOnClickListener { ayuda() }
+        findViewById<Button>(R.id.btnMenos).setOnClickListener { js("window.nativeQty && window.nativeQty(-1)") }
+        findViewById<Button>(R.id.btnMas).setOnClickListener { js("window.nativeQty && window.nativeQty(1)") }
+        findViewById<Button>(R.id.btnTexto).setOnClickListener {
+            pedirTexto.set(true)
+            ponerEstado("Leyendo texto… mantén quieto el teléfono", "info")
+        }
+
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        val cargador = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            databaseEnabled = true
+            allowFileAccess = false
+            allowContentAccess = true
+            mediaPlaybackRequiresUserGesture = false
+            setSupportZoom(false)
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                cargador.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val u = request.url
+                if (u.host == "appassets.androidplatform.net") return false
+                // Enlaces externos se abren en el navegador
+                return try { startActivity(Intent(Intent.ACTION_VIEW, u)); true } catch (e: Exception) { true }
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView, filePathCallback: ValueCallback<Array<Uri>>, params: FileChooserParams
+            ): Boolean {
+                callbackArchivo?.onReceiveValue(null)
+                callbackArchivo = filePathCallback
+                val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                    putExtra(
+                        Intent.EXTRA_MIME_TYPES, arrayOf(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "application/vnd.ms-excel", "text/csv", "text/comma-separated-values",
+                            "text/plain", "application/octet-stream"
+                        )
+                    )
+                }
+                return try { elegirArchivo.launch(Intent.createChooser(i, "Elige la base")); true }
+                catch (e: Exception) { callbackArchivo = null; false }
+            }
+        }
+        web.addJavascriptInterface(Puente(), "Android")
+        // Para que la pistola Bluetooth (teclado) escriba en la página aunque no haya casilla activa
+        web.isFocusable = true
+        web.isFocusableInTouchMode = true
+        web.requestFocus()
+        if (savedInstanceState == null) web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+        else web.restoreState(savedInstanceState)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    panel.visibility == View.VISIBLE -> mostrarPanel(false)
+                    web.canGoBack() -> web.goBack()
+                    else -> finish()
+                }
+            }
+        })
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) permisoAlmacen.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Volvió de dar permiso para instalar apps: sigue con la actualización
+        apkPendiente?.let { if (packageManager.canRequestPackageInstalls()) { apkPendiente = null; instalarApk(it) } }
+    }
+
+    /* ---------------- impresora ---------------- */
+
+    private val spp: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+
+    private fun imprimirRed(ip: String, puerto: Int, datos: ByteArray) {
+        require(ip.isNotBlank()) { "falta la IP de la impresora" }
+        Socket().use { s ->
+            s.connect(InetSocketAddress(ip, puerto), 5000)
+            s.soTimeout = 10000
+            s.getOutputStream().apply { write(datos); flush() }
+            Thread.sleep(300)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun imprimirBt(direccion: String, datos: ByteArray) {
+        require(direccion.isNotBlank()) { "elige la impresora Bluetooth" }
+        val ad = (getSystemService(BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+            ?: throw IllegalStateException("este teléfono no tiene Bluetooth")
+        if (!ad.isEnabled) throw IllegalStateException("enciende el Bluetooth")
+        val sock = ad.getRemoteDevice(direccion).createRfcommSocketToServiceRecord(spp)
+        sock.use {
+            it.connect()
+            it.outputStream.write(datos)
+            it.outputStream.flush()
+            // Si se cierra enseguida algunas impresoras cortan el último trabajo
+            Thread.sleep(800)
+        }
+    }
+
+    /* ---------------- actualizaciones ---------------- */
+
+    private fun instalarApk(f: File) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            apkPendiente = f
+            Toast.makeText(this, "Permite instalar apps de esta fuente y vuelve atrás", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+        startActivity(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        proveedor?.unbindAll()
+        lectorBarras.close()
+        lectorTexto.close()
+        tono?.release()
+        hilo.shutdown()
+    }
+
+    /* ---------------- cámara ---------------- */
+
+    private fun mostrarPanel(ver: Boolean) {
+        if (ver) {
+            panel.visibility = View.VISIBLE
+            ultimaDeteccion = System.currentTimeMillis()
+            ultimoValor = ""; ultimoVisto = 0L
+            ponerEstado("Apunta a la barra dentro del marco", "info")
+            principal.removeCallbacks(vigilante); principal.postDelayed(vigilante, 2000)
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) iniciarCamara()
+            else permisoCamara.launch(Manifest.permission.CAMERA)
+        } else {
+            proveedor?.unbindAll()
+            camara = null
+            linterna = false
+            btnLuz.text = "Linterna"
+            principal.removeCallbacks(vigilante)
+            pista.visibility = View.GONE
+            panel.visibility = View.GONE
+            web.requestFocus()
+            js("window.nativeScanClosed && window.nativeScanClosed()")
+        }
+    }
+
+    private fun iniciarCamara() {
+        val futuro = ProcessCameraProvider.getInstance(this)
+        futuro.addListener({
+            val p = futuro.get()
+            proveedor = p
+            val preview = Preview.Builder().build().also { it.setSurfaceProvider(vista.surfaceProvider) }
+            // 1280x720 lee mejor las barras pequeñas o lejanas que la resolución por defecto
+            val resolucion = ResolutionSelector.Builder()
+                .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                .build()
+            val analisis = ImageAnalysis.Builder()
+                .setResolutionSelector(resolucion)
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+                .also { it.setAnalyzer(hilo) { img -> analizar(img) } }
+            try {
+                p.unbindAll()
+                camara = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analisis)
+            } catch (e: Exception) {
+                ponerEstado("No se pudo abrir la cámara: ${e.message}", "bad")
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    @androidx.annotation.OptIn(ExperimentalGetImage::class)
+    private fun analizar(proxy: ImageProxy) {
+        val media = proxy.image
+        if (media == null) { proxy.close(); return }
+        val imagen = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
+        val rot = proxy.imageInfo.rotationDegrees
+        val ancho = if (rot == 90 || rot == 270) proxy.height else proxy.width
+        val alto = if (rot == 90 || rot == 270) proxy.width else proxy.height
+        marco.anchoImg = ancho; marco.altoImg = alto
+
+        if (pedirTexto.getAndSet(false)) {
+            lectorTexto.process(imagen)
+                .addOnSuccessListener { t ->
+                    val lineas = JSONArray()
+                    t.textBlocks.forEach { b -> b.lines.forEach { lineas.put(it.text) } }
+                    if (lineas.length() == 0) ponerEstado("No se ve texto: acércate y vuelve a intentar", "bad")
+                    else js("window.nativeText && window.nativeText($lineas)")
+                }
+                .addOnFailureListener { ponerEstado("No se pudo leer el texto", "bad") }
+                .addOnCompleteListener { proxy.close() }
+            return
+        }
+
+        lectorBarras.process(imagen)
+            .addOnSuccessListener { lista ->
+                // Si hay varias barras en la imagen, se queda con la más cercana al centro
+                val b = lista.filter { !it.rawValue.isNullOrBlank() }.minByOrNull { bc ->
+                    val r = bc.boundingBox ?: return@minByOrNull Float.MAX_VALUE
+                    val dx = r.exactCenterX() - ancho / 2f
+                    val dy = r.exactCenterY() - alto / 2f
+                    dx * dx + dy * dy
+                }
+                if (b != null) {
+                    ultimaDeteccion = System.currentTimeMillis()
+                    val v = b.rawValue!!.trim().removePrefix("*").removeSuffix("*")
+                    val ahora = System.currentTimeMillis()
+                    // La misma etiqueta sigue frente a la cámara: no se vuelve a leer hasta que salga de la vista
+                    if (v == ultimoValor && ahora - ultimoVisto < 1500) {
+                        ultimoVisto = ahora
+                        marco.mostrarBarra(b.boundingBox)
+                        return@addOnSuccessListener
+                    }
+                    // Se acepta cuando dos cuadros seguidos leen lo mismo: evita lecturas falsas de barras dañadas
+                    if (v == candidato && ahora - candidatoTiempo < 1200) {
+                        candidato = ""
+                        if (recibido(v, formato(b.format))) marco.mostrarBarra(b.boundingBox)
+                    } else {
+                        candidato = v; candidatoTiempo = ahora
+                        marco.mostrarBarra(b.boundingBox)
+                    }
+                }
+            }
+            .addOnCompleteListener { proxy.close() }
+    }
+
+    private fun recibido(valor: String, fmt: String): Boolean {
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultimoTiempo < 700) return false
+        ultimoValor = valor
+        ultimoTiempo = ahora
+        ultimoVisto = ahora
+        tono?.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
+        runOnUiThread { pista.visibility = View.GONE }
+        ponerEstado("Leído: $valor · validando…", "info")
+        js("window.nativeScan && window.nativeScan(${JSONObject.quote(valor)}, ${JSONObject.quote(fmt)})")
+        return true
+    }
+
+    /** Si pasan unos segundos sin ver ninguna barra, da una pista. */
+    private val vigilante = object : Runnable {
+        override fun run() {
+            if (panel.visibility != View.VISIBLE) return
+            val quieto = System.currentTimeMillis() - ultimaDeteccion > 6000
+            if (quieto && pista.visibility != View.VISIBLE) {
+                pista.text = if (linterna) "No veo una barra: acércala al marco o toca para enfocar"
+                             else "No veo una barra: acércala al marco, toca para enfocar o usa la linterna"
+                pista.visibility = View.VISIBLE
+            } else if (!quieto) pista.visibility = View.GONE
+            marco.setBuscando(true)
+            principal.postDelayed(this, 2000)
+        }
+    }
+
+    /** Tocar enfoca en ese punto; pellizcar hace zoom. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun configurarGestos() {
+        val zoom = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean {
+                val c = camara ?: return true
+                val actual = c.cameraInfo.zoomState.value?.zoomRatio ?: 1f
+                c.cameraControl.setZoomRatio(actual * d.scaleFactor)
+                return true
+            }
+        })
+        marco.setOnTouchListener { v, e ->
+            zoom.onTouchEvent(e)
+            if (e.action == MotionEvent.ACTION_UP && !zoom.isInProgress) {
+                val c = camara
+                if (c != null) {
+                    val punto = vista.meteringPointFactory.createPoint(e.x, e.y)
+                    c.cameraControl.startFocusAndMetering(
+                        FocusMeteringAction.Builder(punto).setAutoCancelDuration(4, TimeUnit.SECONDS).build()
+                    )
+                }
+                v.performClick()
+            }
+            true
+        }
+    }
+
+    private fun ayuda() {
+        AlertDialog.Builder(this)
+            .setTitle("Cómo escanear")
+            .setMessage(
+                "• Pon la barra dentro del marco, a 10–20 cm. Cuando la ve, aparece un recuadro sobre ella.\n" +
+                "• Pita al leer. Luego el marco y la tarjeta cambian de color:\n" +
+                "   Verde: existe (registrado o convertido)\n" +
+                "   Ámbar: hay que elegir abajo, o ya estaba en otra ubicación\n" +
+                "   Rojo: no está en la base o la etiqueta impresa está mal\n" +
+                "   Azul: se tomó como ubicación\n" +
+                "• Toca la pantalla para enfocar y pellizca para acercar.\n" +
+                "• Con poca luz usa Linterna.\n" +
+                "• Leer texto: toma el código y la ubicación impresos. La ubicación a mano casi nunca la lee: escríbela abajo.\n" +
+                "• Una etiqueta se lee una sola vez mientras siga frente a la cámara. Para volver a leerla, sácala de la vista un segundo."
+            )
+            .setPositiveButton("Entendido", null)
+            .show()
+    }
+
+    private fun formato(f: Int): String = when (f) {
+        Barcode.FORMAT_CODE_128 -> "code_128"
+        Barcode.FORMAT_CODE_39 -> "code_39"
+        Barcode.FORMAT_CODE_93 -> "code_93"
+        Barcode.FORMAT_CODABAR -> "codabar"
+        Barcode.FORMAT_EAN_13 -> "ean_13"
+        Barcode.FORMAT_EAN_8 -> "ean_8"
+        Barcode.FORMAT_UPC_A -> "upc_a"
+        Barcode.FORMAT_UPC_E -> "upc_e"
+        Barcode.FORMAT_ITF -> "itf"
+        Barcode.FORMAT_QR_CODE -> "qr_code"
+        Barcode.FORMAT_DATA_MATRIX -> "data_matrix"
+        Barcode.FORMAT_PDF417 -> "pdf417"
+        Barcode.FORMAT_AZTEC -> "aztec"
+        else -> ""
+    }
+
+    private fun ponerEstado(texto: String, tipo: String) = runOnUiThread {
+        titulo.text = texto
+        codigo.visibility = View.GONE; desc.visibility = View.GONE; extra.visibility = View.GONE
+        franja.setBackgroundColor(Marco.colorDe(tipo))
+        if (tipo != "info") marco.resultado(tipo)
+    }
+
+    /** Tarjeta completa del resultado que manda la página. */
+    private fun mostrarTarjeta(j: JSONObject) = runOnUiThread {
+        val tipo = j.optString("kind", "info")
+        titulo.text = j.optString("title")
+        fun poner(t: TextView, v: String) { t.text = v; t.visibility = if (v.isBlank()) View.GONE else View.VISIBLE }
+        poner(codigo, j.optString("code"))
+        poner(desc, j.optString("desc"))
+        poner(extra, j.optString("extra"))
+        findViewById<View>(R.id.filaCantidad).visibility = if (j.optString("code").isNotBlank() && tipo != "loc" && tipo != "bad") View.VISIBLE else View.GONE
+        val l = j.optString("loc")
+        ubic.text = if (l.isBlank()) "Sin ubicación" else "📍 $l"
+        franja.setBackgroundColor(Marco.colorDe(tipo))
+        marco.resultado(tipo)
+        if (j.optBoolean("count", true)) {
+            nTotal++
+            when (tipo) { "ok" -> nOk++; "warn" -> nWarn++; "bad" -> nBad++ }
+            contador.text = "$nTotal escaneados · ✓ $nOk · ! $nWarn · ✗ $nBad"
+        }
+        when (tipo) {
+            "bad" -> { vibrar(longArrayOf(0, 120, 80, 120)); tono?.startTone(ToneGenerator.TONE_PROP_NACK, 250) }
+            "warn" -> vibrar(longArrayOf(0, 200))
+            "ok" -> vibrar(longArrayOf(0, 40))
+            "loc" -> vibrar(longArrayOf(0, 30, 60, 30))
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun vibrador(): Vibrator? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            (getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        else getSystemService(VIBRATOR_SERVICE) as? Vibrator
+
+    private fun vibrar(patron: LongArray) {
+        try { vibrador()?.vibrate(VibrationEffect.createWaveform(patron, -1)) } catch (e: Exception) { }
+    }
+
+    private fun js(codigo: String) = runOnUiThread { web.evaluateJavascript(codigo, null) }
+
+    /* ---------------- archivos ---------------- */
+
+    private fun guardar(nombre: String, bytes: ByteArray, mime: String): Uri {
+        val limpio = nombre.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val carpeta = Environment.DIRECTORY_DOWNLOADS + "/Validador/"
+            val col = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            // Si ya existe un archivo con ese nombre (hecho por esta app) se reemplaza: así LabelMatrix siempre abre el mismo
+            val existente = contentResolver.query(
+                col, arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
+                arrayOf(limpio, carpeta), null
+            )?.use { c -> if (c.moveToFirst()) ContentUris.withAppendedId(col, c.getLong(0)) else null }
+            val uri = existente ?: contentResolver.insert(col, ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, limpio)
+                put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, carpeta)
+            }) ?: throw IllegalStateException("No se pudo crear el archivo")
+            contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
+                ?: throw IllegalStateException("No se pudo escribir el archivo")
+            uri
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Validador")
+            dir.mkdirs()
+            val f = File(dir, limpio)
+            f.writeBytes(bytes)
+            FileProvider.getUriForFile(this, "$packageName.files", f)
+        }
+    }
+
+    private fun ofrecerArchivo(uri: Uri, nombre: String, mime: String) = runOnUiThread {
+        AlertDialog.Builder(this)
+            .setTitle("Archivo guardado")
+            .setMessage("Está en Descargas › Validador › $nombre\n\nPuedes compartirlo para pasarlo a la PC de LabelMatrix (WhatsApp, correo, Drive…).")
+            .setPositiveButton("Compartir") { _, _ ->
+                val i = Intent(Intent.ACTION_SEND).apply {
+                    type = mime
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(i, "Compartir $nombre"))
+            }
+            .setNeutralButton("Abrir") { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (e: Exception) {
+                    Toast.makeText(this, "No hay una app para abrir este archivo", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("Listo", null)
+            .show()
+    }
+
+    /* ---------------- puente con la página ---------------- */
+
+    inner class Puente {
+        @JavascriptInterface fun openScanner() = runOnUiThread { mostrarPanel(true) }
+        @JavascriptInterface fun closeScanner() = runOnUiThread { mostrarPanel(false) }
+
+        /** Mensaje del resultado sobre la cámara. tipo: ok | warn | bad | loc | info */
+        @JavascriptInterface fun scanStatus(texto: String, tipo: String) {
+            ponerEstado(texto, tipo)
+            when (tipo) {
+                "bad" -> { vibrar(longArrayOf(0, 120, 80, 120)); tono?.startTone(ToneGenerator.TONE_PROP_NACK, 250) }
+                "warn" -> vibrar(longArrayOf(0, 200))
+                "ok" -> vibrar(longArrayOf(0, 40))
+            }
+        }
+
+        /** Resultado completo: {kind,title,code,desc,extra,loc,count} */
+        @JavascriptInterface fun scanResult(json: String) {
+            try { mostrarTarjeta(JSONObject(json)) } catch (e: Exception) { }
+        }
+
+        @JavascriptInterface fun setLocation(loc: String) = runOnUiThread {
+            ubic.text = if (loc.isBlank()) "Sin ubicación" else "📍 $loc"
+        }
+
+        @JavascriptInterface fun saveFile(nombre: String, base64: String, mime: String): String = try {
+            val bytes = Base64.decode(base64, Base64.DEFAULT)
+            val uri = guardar(nombre, bytes, mime)
+            ofrecerArchivo(uri, nombre, mime)
+            "OK"
+        } catch (e: Exception) {
+            "ERROR:" + (e.message ?: "desconocido")
+        }
+
+        @JavascriptInterface fun shareText(texto: String) = runOnUiThread {
+            val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, texto) }
+            startActivity(Intent.createChooser(i, "Compartir resumen"))
+        }
+
+        @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+        @JavascriptInterface fun versionCode(): String = BuildConfig.VERSION_CODE.toString()
+
+        /** Impresoras emparejadas: {"devices":[{name,address}]} o {"error":"..."} */
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface fun btDevices(): String {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                runOnUiThread { permisoBt.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+                return JSONObject().put("error", "Acepta el permiso de Bluetooth y vuelve a tocar “Buscar Bluetooth”.").toString()
+            }
+            val ad = (getSystemService(BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+                ?: return JSONObject().put("error", "Este teléfono no tiene Bluetooth.").toString()
+            if (!ad.isEnabled) return JSONObject().put("error", "Enciende el Bluetooth y vuelve a tocar “Buscar Bluetooth”.").toString()
+            val lista = JSONArray()
+            return try {
+                ad.bondedDevices.forEach { d -> lista.put(JSONObject().put("name", d.name ?: d.address).put("address", d.address)) }
+                JSONObject().put("devices", lista).toString()
+            } catch (e: SecurityException) {
+                JSONObject().put("error", "Falta el permiso de Bluetooth.").toString()
+            }
+        }
+
+        /** Manda texto ZPL/TSPL a la impresora en segundo plano y avisa con nativePrintDone(id, "OK" | "ERROR:...") */
+        @JavascriptInterface fun printRaw(id: String, conexion: String, datos: String) {
+            Thread {
+                val res = try {
+                    val c = JSONObject(conexion)
+                    val bytes = datos.toByteArray(Charsets.UTF_8)
+                    if (c.optString("conn") == "bt") imprimirBt(c.optString("bt"), bytes)
+                    else imprimirRed(c.optString("ip"), c.optInt("port", 9100), bytes)
+                    "OK"
+                } catch (e: Exception) {
+                    "ERROR:" + (e.message ?: e.javaClass.simpleName)
+                }
+                js("window.nativePrintDone && window.nativePrintDone(${JSONObject.quote(id)}, ${JSONObject.quote(res)})")
+            }.start()
+        }
+
+        /** Lee un archivo de internet (el JSON de versión). Corre fuera del hilo principal. */
+        @JavascriptInterface fun httpGet(url: String): String = try {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 8000; c.readTimeout = 8000
+            c.setRequestProperty("Cache-Control", "no-cache")
+            c.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: Exception) {
+            "ERROR:" + (e.message ?: "sin conexión")
+        }
+
+        /** Descarga el APK nuevo y abre el instalador de Android. */
+        @JavascriptInterface fun installUpdate(url: String) {
+            Thread {
+                try {
+                    val f = File(cacheDir, "actualizacion.apk")
+                    val c = URL(url).openConnection() as HttpURLConnection
+                    c.instanceFollowRedirects = true
+                    c.connectTimeout = 10000; c.readTimeout = 60000
+                    c.inputStream.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+                    js("window.nativeUpdate && window.nativeUpdate('Actualización descargada: acepta la instalación', 'ok')")
+                    runOnUiThread { instalarApk(f) }
+                } catch (e: Exception) {
+                    js("window.nativeUpdate && window.nativeUpdate(${JSONObject.quote("No se pudo descargar: " + (e.message ?: ""))}, 'bad')")
+                }
+            }.start()
+        }
+    }
+}

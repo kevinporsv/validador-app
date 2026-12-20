@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Validador de etiquetas</title>
+<meta name="claude:search" content="Herramienta para validar códigos de etiquetas contra bases de inventario cargadas desde Excel, reutilizable para cualquier inventario. Convierte códigos al formato del sistema con reglas editables por inventario y equivalencias que aprende del equipo, genera códigos de barras Code 128, registra lo validado con ubicación y muestra el avance. También busca por descripción e identifica piezas por foto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mute:light-dark(#566070,#9aa4bc);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcef,#262e48);--blue:#1240e0;--blue2:light-dark(#1240e0,#5b7dff);--ok:light-dark(#0a7a3d,#4cd48a);--warn:light-dark(#9a5b00,#f3b24a);--bad:light-dark(#b42318,#ff7a6e);--okbg:light-dark(#e5f6ec,#0f2a1d);--warnbg:light-dark(#fff3dc,#2d2210);--badbg:light-dark(#fde8e6,#2e1513)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
+.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;min-height:44px;background:var(--bg)}.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.needloc{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 12px;font-weight:600}
+.tiles{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.tile{border-radius:10px;padding:10px;border:1px solid var(--line);text-align:start;display:grid;gap:2px;min-height:auto;background:var(--bg)}
+.tile b{font-family:"Space Grotesk";font-size:18px}.tile .bar2{height:6px;border-radius:3px;background:var(--zone);overflow:hidden}.tile .bar2 i{display:block;height:100%;background:var(--ok)}
+.small{font-size:13px;color:var(--mute)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--blue);color:#fff}
+header .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:14px}
+header h1{font-size:26px;flex:1 1 220px}
+header select{background:#fff1;border-color:#fff6;color:#fff;max-width:280px}
+header select option{color:#000}
+.prog{display:flex;align-items:center;gap:10px;flex:1 1 260px}
+.bar{flex:1;height:10px;background:#fff3;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#fff;width:0}
+.prog b{font-family:"Space Grotesk";font-size:18px;white-space:nowrap}
+nav{background:var(--zone);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav a{padding:12px 14px;color:var(--ink);text-decoration:none;font-weight:500;border-bottom:3px solid transparent;white-space:nowrap}
+nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
+#status{font-size:13px;padding:6px 16px;text-align:center}
+</style>
+<header><div class="wrap">
+  <h1>Validador de etiquetas</h1>
+  <select id="invSel" aria-label="Inventario activo"><option value="">Sin inventario cargado</option></select>
+  <div class="prog" title="Códigos con existencia ya registrados"><div class="bar"><i id="pBar"></i></div><b id="pTxt">0 / 0</b></div>
+</div></header>
+<nav><div class="wrap">
+  <a href="#validar">Validar</a><a href="#registro">Registro</a><a href="#bases">Bases</a><a href="#reglas">Reglas</a><a href="#mas">Más</a>
+</div></nav>
+<div id="status" class="small"></div>
+
+<style>
+main section{padding:20px 0 48px}
+.grid{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.scan{background:var(--zone);border-radius:12px;padding:16px;display:grid;gap:12px}
+.scan .big{font-size:22px;font-family:"Space Grotesk";min-height:56px;letter-spacing:.02em}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+.st{font-weight:600;padding:8px 12px;border-radius:8px}
+.st.ok{background:var(--okbg);color:var(--ok)}.st.conv,.st.multi{background:var(--warnbg);color:var(--warn)}.st.none{background:var(--badbg);color:var(--bad)}
+.code{font-family:"Space Grotesk";font-size:30px;overflow-wrap:anywhere}
+.dif{font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;letter-spacing:.02em;overflow-wrap:anywhere;color:var(--ink)}
+.dif .del{background:#ffe1e1;color:#b3261e;text-decoration:line-through;text-decoration-thickness:2px;border-radius:3px;padding:0 1px}
+.dif .add{background:#d9f5e3;color:#0b6b35;font-weight:700;border-bottom:2px solid #0b6b35;border-radius:3px;padding:0 1px}
+.dif .chg{background:#fff1c2;color:#7a4b00;font-weight:700;border-bottom:2px solid #d69a00;border-radius:3px;padding:0 1px}
+.cmp{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:baseline;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:20px}
+.cmp .lb{font-family:Inter;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--mute);margin-bottom:6px}
+.desc{font-size:18px}
+.bc{background:#fff;border-radius:8px;padding:8px;text-align:center}.bc svg{max-width:100%;height:auto}
+.alt{display:grid;gap:6px}
+.alt button{text-align:start;display:flex;justify-content:space-between;gap:10px;height:auto;padding:8px 12px}
+.alt button span:last-child{color:var(--mute);font-size:14px}
+.steps{margin:0;padding-left:20px;font-size:14px;color:var(--mute)}
+.last li{align-items:center;padding:8px 0;border-bottom:1px solid var(--line);list-style:none;display:flex;justify-content:space-between;gap:8px}
+.last{margin:0;padding:0}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;font-weight:600;white-space:nowrap}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.ty{background:var(--zone);color:var(--ink);font-weight:500}.tag.ver{background:var(--okbg);color:var(--ok)}
+.scan.verify{background:var(--okbg);outline:3px solid var(--ok)}
+.vbig{font-size:26px;font-family:"Space Grotesk";font-weight:600;padding:16px;border-radius:10px;text-align:center}
+.vbig.ok{background:var(--okbg);color:var(--ok)}.vbig.bad{background:var(--badbg);color:var(--bad)}.vbig.warn{background:var(--warnbg);color:var(--warn)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}.chips button{min-height:38px;border-radius:19px}.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.qitem{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;grid-template-columns:auto 1fr}
+.qitem img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:var(--zone)}
+.qitem .noimg{width:84px;height:84px;border-radius:8px;background:var(--zone);display:grid;place-items:center;font-size:12px;color:var(--mute);text-align:center}
+.find{display:grid;gap:4px;margin:0;padding:0;list-style:none}.find li{padding:8px 10px;border-radius:8px;background:var(--zone)}
+.find li.bad{background:var(--badbg)}.find li.warn{background:var(--warnbg)}.find li.ok{background:var(--okbg)}.tag.conv,.tag.manual,.tag.multi{background:var(--warnbg);color:var(--warn)}.tag.nc{background:var(--badbg);color:var(--bad)}
+</style>
+<main class="wrap">
+<section id="v-validar">
+  <div class="grid">
+    <div style="display:grid;gap:16px">
+      <form class="scan" id="scanForm">
+        <div class="seg" id="modeSeg" role="group" aria-label="Modo de trabajo"><button type="button" data-mode="label" aria-pressed="true">Etiquetar</button><button type="button" data-mode="count" aria-pressed="false">Contar piezas</button></div>
+        <div>
+          <label for="q" id="qLabel">Código de la etiqueta (escribe, pega o usa el escáner de pistola)</label>
+          <input id="q" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. 17700M67P00-000" autofocus>
+        </div>
+        <div class="row">
+          <div style="flex:1 1 160px"><label for="loc">Ubicación</label><input id="loc" autocomplete="off" placeholder="Ej. A02B0517"></div>
+          <div style="flex:0 1 110px"><label for="nlab" id="nlabLbl">Etiquetas</label><input id="nlab" type="number" min="1" value="1" inputmode="numeric"></div>
+          <button class="pri" type="submit" style="flex:1 1 120px">Validar</button>
+        </div>
+        <div class="row">
+          <div style="flex:1 1 160px"><label for="who">Tu nombre (quién escanea en este equipo)</label><input id="who" autocomplete="off" placeholder="Ej. Kevin"></div>
+        </div>
+        <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="auto" checked style="width:22px;min-height:22px">Registrar automático lo que se valide sin dudas (correcto o convertido)</label>
+        <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="verify" style="width:22px;min-height:22px">Modo verificar: escaneo etiquetas ya impresas y pegadas</label>
+        <div class="row">
+          <label class="hide" for="photoLabel">Foto de etiqueta</label>
+          <input id="photoLabel" type="file" accept="image/*" capture="environment" class="hide">
+          <input id="photoPiece" type="file" accept="image/*" capture="environment" class="hide">
+          <button type="button" id="btnLive" class="pri hide" style="flex:1 1 100%">Escanear con la cámara</button>
+          <button type="button" id="btnPhotoLabel" style="flex:1 1 180px">Foto de la etiqueta</button>
+          <button type="button" id="btnPhotoPiece" style="flex:1 1 180px">Pieza sin código (foto)</button>
+        </div>
+        <div><label for="descq">¿Sin código? Busca por descripción</label><input id="descq" autocomplete="off" placeholder="Ej. pesa manubrio, sello barras"></div>
+      </form>
+      <div id="result"></div>
+    </div>
+    <aside class="card" style="align-self:start">
+      <h2 style="font-size:20px">Últimos registrados</h2>
+      <ul class="last" id="lastList"><li class="small">Aún no hay registros en este inventario.</li></ul>
+    </aside>
+  </div>
+</section>
+
+<style>
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:20px}
+.kpi{background:var(--zone);border-radius:12px;padding:14px}.kpi .num{font-size:30px;display:block}
+table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+</style>
+<section id="v-registro" class="hide">
+  <div class="kpis" id="kpis"></div>
+  <div class="chips" id="subnav" role="group" aria-label="Secciones del registro">
+    <button type="button" data-sub="reg" aria-pressed="true">Registro e impresión</button>
+    <button type="button" data-sub="prod" aria-pressed="false">Productividad y cierre</button>
+    <button type="button" data-sub="queue" aria-pressed="false">Por confirmar <span id="qCount"></span></button>
+    <button type="button" data-sub="pend" aria-pressed="false">Pendientes</button>
+    <button type="button" data-sub="locs" aria-pressed="false">Ubicaciones</button>
+    <button type="button" data-sub="map" aria-pressed="false">Mapa por pasillo</button>
+    <button type="button" data-sub="cnt" aria-pressed="false">Conteo y variaciones</button>
+  </div>
+  <div id="sub-prod" class="hide" style="display:grid;gap:16px">
+    <div class="card">
+      <h3 style="font-size:20px">Calculadora de avance</h3>
+      <div class="map">
+        <div><label for="cPeople">Personas</label><input id="cPeople" type="number" min="1" inputmode="numeric"></div>
+        <div><label for="cHours">Horas por jornada</label><input id="cHours" type="number" min="1" value="8" inputmode="decimal"></div>
+        <div><label for="cDays">Terminar en (días)</label><input id="cDays" type="number" min="1" value="3" inputmode="numeric"></div>
+        <div><label for="cRate">Códigos por persona por hora</label><input id="cRate" type="number" min="1" inputmode="decimal"></div>
+      </div>
+      <p class="small" style="margin:0">Si dejas vacío el ritmo, se usa el medido en el registro. Puedes poner uno propio si el equipo trabajó fuera de la app.</p>
+      <div id="calcOut" class="kpis" style="margin:0"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:center"><h3 style="font-size:20px">Cierre del día</h3><div class="row"><label for="cDay" class="hide">Día</label><select id="cDay" style="width:auto"></select><button type="button" id="btnCierre" class="pri">Generar resumen</button></div></div>
+      <label for="cierreTxt" class="hide">Resumen</label><textarea id="cierreTxt" rows="12" readonly class="hide" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px"></textarea>
+      <div class="row hide" id="cierreBtns"><button type="button" id="btnCierreCopy">Copiar</button><button type="button" id="btnCierreShare">Compartir (WhatsApp, correo…)</button></div>
+    </div>
+    <div class="card"><h3 style="font-size:20px">Por día</h3><div class="scroll"><table class="stack"><thead><tr><th>Día</th><th>Códigos</th><th>Etiquetas</th><th>Personas</th><th>Horario</th><th>Ritmo por persona/hora</th></tr></thead><tbody id="dayBody"></tbody></table></div></div>
+    <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="font-size:20px">Por persona</h3><div><label for="pDay" class="hide">Día</label><select id="pDay" style="width:auto"></select></div></div><div class="scroll"><table class="stack"><thead><tr><th>Persona</th><th>Códigos</th><th>Etiquetas</th><th>No catalogados</th><th>Horario</th><th>Ritmo/hora</th></tr></thead><tbody id="perBody"></tbody></table></div><p class="small" style="margin:0">El ritmo se mide entre el primer y el último escaneo de cada persona en el día. Si alguien no puso su nombre, sale como “Sin nombre”.</p></div>
+  </div>
+  <div id="sub-queue" class="hide" style="display:grid;gap:12px">
+    <p class="small" style="margin:0;max-width:70ch">Aquí quedan los no catalogados y los que se eligieron a mano, para que el encargado los confirme. Lo marcado en amarillo es lo que cambia respecto a la etiqueta.</p>
+    <div id="queueList" style="display:grid;gap:10px"></div>
+  </div>
+  <div id="sub-pend" class="hide" style="display:grid;gap:12px">
+    <div class="row"><div style="flex:2 1 220px"><label for="pendq">Buscar pendientes</label><input id="pendq" placeholder="Código, descripción o ubicación"></div><div style="flex:1 1 160px" id="pendLocBox"><label for="pendLoc">Zona de la base</label><select id="pendLoc"></select></div></div>
+    <p class="small" id="pendInfo" style="margin:0"></p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Descripción</th><th>Existencia</th><th>Ubicación en base</th><th>Tipo</th></tr></thead><tbody id="pendBody"></tbody></table></div>
+  </div>
+  <div id="sub-locs" class="hide" style="display:grid;gap:12px">
+    <p class="small" style="margin:0">Ubicaciones donde ya se registraron códigos. Toca una para ver qué hay en ella.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Ubicación</th><th>Códigos</th><th>Etiquetas</th><th>Verificadas</th><th>Quién</th><th>Último</th></tr></thead><tbody id="locBody"></tbody></table></div>
+  </div>
+  <div id="sub-map" class="hide" style="display:grid;gap:12px">
+    <div class="row"><div style="flex:0 1 200px"><label for="mapLen">Agrupar por los primeros</label><select id="mapLen"><option value="2">2 caracteres (A0)</option><option value="3" selected>3 caracteres (A02)</option><option value="4">4 caracteres (A02B)</option><option value="5">5 caracteres (A02B0)</option></select></div><div style="flex:0 1 200px"><label for="mapWhat">Mostrar</label><select id="mapWhat"><option value="reg">Etiquetado</option><option value="ver">Verificado</option></select></div></div>
+    <p class="small" id="mapInfo" style="margin:0"></p>
+    <div class="tiles" id="mapTiles"></div>
+  </div>
+  <div id="sub-cnt" class="hide" style="display:grid;gap:12px">
+    <div class="kpis" id="cntKpis" style="margin:0"></div>
+    <div class="row">
+      <div style="flex:1 1 170px"><label for="vFilter">Mostrar</label><select id="vFilter"><option value="dif">Con diferencia</option><option value="falt">Faltantes</option><option value="sobr">Sobrantes</option><option value="cero">Existencia 0 encontrados</option><option value="ok">Cuadrados</option><option value="all">Todos los contados</option></select></div>
+      <div style="flex:2 1 200px"><label for="vq">Buscar</label><input id="vq" placeholder="Código, descripción o persona"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="vUncounted" style="width:22px;min-height:22px">Contar como faltante todo lo que tiene existencia y no se contó (solo al cerrar el inventario)</label>
+    <div class="row"><button type="button" class="pri" id="btnVarPdf">Reporte de Variaciones (PDF)</button><button type="button" id="btnVarXlsx">Variaciones en Excel</button></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Descripción</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Contado por</th></tr></thead><tbody id="varBody"></tbody></table></div>
+    <p class="small" id="varMore" style="margin:0"></p>
+  </div>
+  <div id="sub-reg">
+  <div class="row" style="margin-bottom:16px">
+    <div style="flex:2 1 200px"><label for="regq">Buscar en el registro</label><input id="regq" placeholder="Código, descripción o ubicación"></div>
+    <div style="flex:1 1 140px"><label for="regf">Mostrar</label><select id="regf"><option value="">Todos</option><option value="ok">Correctos</option><option value="conv">Convertidos</option><option value="manual">Elegidos a mano</option><option value="nc">No catalogados</option><option value="pend">Sin imprimir</option><option value="nover">Impresas sin verificar</option><option value="ver">Verificadas</option></select></div>
+    <button id="btnXlsx" type="button">Exportar a Excel</button>
+    <button id="btnLM" type="button" class="pri">Archivo para LabelMatrix</button>
+    <button id="btnPrint" type="button" class="pri hide">Imprimir en impresora</button>
+    <button id="btnPdf" type="button">PDF de etiquetas</button>
+  </div>
+  <details style="margin-bottom:16px" open><summary>Opciones de impresión</summary>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:1 1 160px"><label for="lmFmt">Formato para LabelMatrix</label><select id="lmFmt"><option value="xls">Excel 97-2003 (.xls dentro de .zip)</option><option value="csv">CSV (.csv)</option><option value="xlsx">Excel (.xlsx)</option></select></div>
+      <div style="flex:2 1 220px"><label for="lmQty">Cantidad de etiquetas</label><select id="lmQty"><option value="col">Columna CANTIDAD (una fila por código)</option><option value="rows">Una fila por cada etiqueta</option></select></div>
+    </div>
+    <p class="small"><span id="lmZipNote">Para LabelMatrix usa .xls: aquí no se puede descargar .xls suelto, así que viene dentro de un .zip; descomprímelo y reemplaza el archivo anterior.</span> El archivo trae las columnas CODIGO, DESCRIPCION, UBICACION y CANTIDAD, una fila por código y ubicación. En LabelMatrix conecta el diseño a este archivo como base de datos y usa CANTIDAD como cantidad de impresión, o elige “una fila por cada etiqueta”. Guárdalo siempre con el mismo nombre y en la misma carpeta, así el diseño lo encuentra sin reconfigurar.</p>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:1 1 100px"><label for="lw">Ancho (mm)</label><input id="lw" type="number" value="50"></div>
+      <div style="flex:1 1 100px"><label for="lh">Alto (mm)</label><input id="lh" type="number" value="25"></div>
+      <div style="flex:2 1 200px"><label for="lopt">Incluir</label><select id="lopt"><option value="desc">Código + descripción</option><option value="descloc">Código + descripción + ubicación</option><option value="code">Solo código</option></select></div>
+      <div style="flex:2 1 200px"><label for="lwhich">Qué etiquetas (archivo y PDF)</label><select id="lwhich"><option value="pend">Solo las no impresas</option><option value="view">Las que se ven en la tabla</option></select></div>
+    </div>
+    <p class="small">El PDF es una alternativa sin LabelMatrix: cada etiqueta sale en su propia página del tamaño indicado. Al generar el archivo o el PDF, las etiquetas incluidas se marcan como impresas.</p>
+  </details>
+  <div class="scroll"><table class="stack" id="regTable"><thead><tr><th>Código</th><th>Descripción</th><th>Ubicación</th><th>Estado</th><th>Tipo</th><th>Etiqueta leída</th><th>Quién</th><th>Hora</th><th></th></tr></thead><tbody></tbody></table></div>
+  <p class="small" id="regMore"></p>
+  </div>
+</section>
+
+<style>
+.drop{border:2px dashed var(--line);border-radius:12px;padding:24px;text-align:center;background:var(--zone)}
+.invs{display:grid;gap:10px;margin-top:16px}
+.inv{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.map{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:12px}
+pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;overflow:auto;max-height:200px}
+</style>
+<section id="v-bases" class="hide">
+  <h2 style="font-size:26px;margin-bottom:6px">Bases de inventario</h2>
+  <p class="small" style="max-width:70ch">Sube el Excel o CSV del inventario (stock o maestro). La app usa la columna de código para validar, la descripción para buscar y la existencia para medir el avance. Puedes cargar varias bases y cambiar entre ellas arriba.</p>
+  <div class="drop" id="drop">
+    <p style="margin:0 0 10px">Arrastra aquí el archivo o</p>
+    <label for="fileIn" class="hide">Archivo de inventario</label>
+    <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" class="hide">
+    <button type="button" class="pri" id="btnFile">Elegir archivo</button>
+  </div>
+  <div id="mapper" class="card hide" style="margin-top:16px">
+    <h3 style="font-size:20px">Configura la base</h3>
+    <div class="map">
+      <div><label for="mName">Nombre del inventario</label><input id="mName"></div>
+      <div><label for="mSheet">Hoja</label><select id="mSheet"></select></div>
+      <div><label for="mHead">Fila de encabezados</label><input id="mHead" type="number" min="1"></div>
+      <div><label for="mCode">Columna de código</label><select id="mCode"></select></div>
+      <div><label for="mDesc">Columna de descripción</label><select id="mDesc"></select></div>
+      <div><label for="mQty">Columna de existencia (opcional)</label><select id="mQty"></select></div>
+      <div><label for="mLoc">Columna de ubicación (opcional)</label><select id="mLoc"></select></div>
+      <div><label for="mPreset">Reglas iniciales</label><select id="mPreset"></select></div>
+    </div>
+    <pre class="prev" id="mPrev"></pre>
+    <p class="small" id="mInfo"></p>
+    <div id="mReview"></div>
+    <div class="row"><button type="button" class="pri" id="btnSaveBase">Guardar base</button><button type="button" id="btnReviewXlsx">Descargar revisión (Excel)</button><button type="button" id="btnCancelBase">Cancelar</button></div>
+  </div>
+  <div class="invs" id="invList"></div>
+</section>
+
+<section id="v-reglas" class="hide">
+  <h2 style="font-size:26px;margin-bottom:6px" id="rTitle">Reglas de conversión</h2>
+  <p class="small" style="max-width:70ch">Cada inventario tiene sus propias reglas y las comparte todo el equipo. Cuando la etiqueta no está igual en la base, la app prueba primero las equivalencias aprendidas y luego estas reglas (hasta 3 combinadas), y se queda con la conversión más corta que sí existe. Guiones, puntos, espacios y ceros al inicio siempre se ignoran al comparar.</p>
+  <div class="card" style="margin-top:12px" id="sugBox">
+    <h3 style="font-size:18px">Reglas sugeridas</h3>
+    <p class="small" style="margin:0">Salen de las equivalencias que el equipo confirmó a mano. Si un mismo cambio se repite, conviene volverlo regla.</p>
+    <div class="alt" id="sugList"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3 style="font-size:18px">Prefijos (etiqueta → sistema)</h3>
+    <p class="small">Uno por línea: <code>lo_que_trae_la_etiqueta → lo_que_usa_el_sistema</code>. Deja un lado vacío para quitar o agregar.</p>
+    <label for="rPref">Prefijos</label>
+    <textarea id="rPref" rows="6" spellcheck="false"></textarea>
+    <h3 style="font-size:18px">Buscar y reemplazar (avanzado)</h3>
+    <p class="small">Uno por línea: <code>patrón → reemplazo</code>. El patrón es una expresión regular sobre el código en mayúsculas, por ejemplo <code>-?000$ →</code> quita 000 del final.</p>
+    <label for="rRegex">Reemplazos</label>
+    <textarea id="rRegex" rows="3" spellcheck="false"></textarea>
+    <h3 style="font-size:18px">Tipos de código</h3>
+    <p class="small">Uno por línea: <code>patrón → nombre del tipo</code>. Se prueba de arriba hacia abajo sobre el código con y sin guiones; gana el primero que coincide. Si ninguno coincide, la app dice si es EAN-13, UPC, numérico o alfanumérico.</p>
+    <label for="rTypes">Tipos</label>
+    <textarea id="rTypes" rows="6" spellcheck="false"></textarea>
+    <div class="row" id="rChecks"></div>
+    <div class="row"><button type="button" class="pri" id="btnRules">Guardar reglas del inventario</button><label for="rPreset" class="hide">Preset</label><select id="rPreset" style="flex:0 1 240px"><option value="">Cargar preset…</option><option value="generico">Genérico</option><option value="moto">Repuestos de moto (Suzuki, Haojue, Keeway)</option></select></div>
+    <p class="small" id="rMsg"></p>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3 style="font-size:18px">Equivalencias aprendidas</h3>
+    <p class="small" style="margin:0">Etiquetas que el equipo ya confirmó a mano. La próxima vez se convierten solas.</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Etiqueta</th><th>Código</th><th>Fecha</th><th></th></tr></thead><tbody id="learnBody"></tbody></table></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3 style="font-size:18px">Prueba rápida</h3>
+    <div class="scroll"><table><thead><tr><th>Ejemplo</th><th>Etiqueta</th><th>Sistema</th><th>Tipo</th></tr></thead><tbody id="rEx"></tbody></table></div>
+  </div>
+</section>
+<section id="v-mas" class="hide">
+  <h2 style="font-size:26px;margin-bottom:12px">Herramientas y ajustes</h2>
+  <div style="display:grid;gap:16px;max-width:900px">
+  <div class="card">
+    <h3 style="font-size:20px">Etiquetas de ubicación</h3>
+    <p class="small" style="margin:0">Barras para pegar en los estantes. Al escanearlas, la app toma la ubicación sola. El rango aumenta el último número: A01A0001 → A01A0002…</p>
+    <div class="map">
+      <div><label for="luFrom">Desde</label><input id="luFrom" placeholder="A01A0001" autocapitalize="characters" autocomplete="off"></div>
+      <div><label for="luTo">Hasta</label><input id="luTo" placeholder="A01A0050" autocapitalize="characters" autocomplete="off"></div>
+      <div><label for="luStep">De cuánto en cuánto</label><input id="luStep" type="number" min="1" value="1" inputmode="numeric"></div>
+      <div><label for="luCopies">Copias de cada una</label><input id="luCopies" type="number" min="1" value="1" inputmode="numeric"></div>
+    </div>
+    <label for="luList">O escribe una lista (una ubicación por línea)</label>
+    <textarea id="luList" rows="3" spellcheck="false" autocapitalize="characters" placeholder="A02B0517&#10;A03E0307"></textarea>
+    <p class="small" id="luInfo" style="margin:0"></p>
+    <div class="row"><button type="button" class="pri" id="luPdf">PDF de ubicaciones</button><button type="button" id="luLM">Archivo para LabelMatrix</button><button type="button" id="luPrint" class="hide">Imprimir en impresora</button></div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:20px">Trabajo en piso</h3>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="reqLoc" checked style="width:22px;min-height:22px">Exigir ubicación para registrar etiquetas (el conteo de inventario no usa ubicación)</label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="gunOn" checked style="width:22px;min-height:22px">Aceptar la pistola Bluetooth aunque el cursor no esté en la casilla</label>
+    <p class="small" id="gunInfo" style="margin:0">Empareja la pistola con el teléfono o la PC en modo teclado (HID). Las lecturas entran solas en la pestaña Validar.</p>
+  </div>
+  <div class="card nat">
+    <h3 style="font-size:20px">Impresora directa</h3>
+    <p class="small" style="margin:0">Imprime desde el teléfono sin pasar por la PC. Funciona con impresoras de etiquetas ZPL (Zebra y compatibles) o TSPL (TSC, Xprinter, 3nStar…) por red o Bluetooth.</p>
+    <div class="map">
+      <div><label for="prLang">Lenguaje</label><select id="prLang"><option value="zpl">ZPL (Zebra y compatibles)</option><option value="tspl">TSPL (TSC, Xprinter, 3nStar…)</option></select></div>
+      <div><label for="prConn">Conexión</label><select id="prConn"><option value="tcp">Red (Wi-Fi o cable)</option><option value="bt">Bluetooth</option></select></div>
+      <div id="prIpBox"><label for="prIp">IP de la impresora</label><input id="prIp" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"></div>
+      <div id="prPortBox"><label for="prPort">Puerto</label><input id="prPort" type="number" value="9100" inputmode="numeric"></div>
+      <div id="prBtBox" class="hide"><label for="prBt">Impresora Bluetooth (emparejada)</label><select id="prBt"><option value="">Toca “Buscar Bluetooth”</option></select></div>
+      <div><label for="prDpi">Resolución</label><select id="prDpi"><option value="203">203 dpi (8 puntos/mm)</option><option value="300">300 dpi (12 puntos/mm)</option></select></div>
+      <div><label for="prW">Ancho etiqueta (mm)</label><input id="prW" type="number" value="50" inputmode="decimal"></div>
+      <div><label for="prH">Alto etiqueta (mm)</label><input id="prH" type="number" value="25" inputmode="decimal"></div>
+      <div><label for="prOpt">Contenido</label><select id="prOpt"><option value="desc">Código + descripción</option><option value="descloc">Código + ubicación + descripción</option><option value="code">Solo código</option></select></div>
+    </div>
+    <div class="row"><button type="button" id="prBtScan">Buscar Bluetooth</button><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prTest">Imprimir prueba</button></div>
+    <p class="small" id="prMsg" style="margin:0"></p>
+  </div>
+  <div class="card">
+    <h3 style="font-size:20px">PIN del encargado</h3>
+    <p class="small" style="margin:0">Con PIN, solo el encargado puede confirmar o descartar en “Por confirmar”, quitar registros, olvidar equivalencias, guardar reglas y borrar bases. Se pide una vez cada 10 minutos. Aplica al inventario en uso.</p>
+    <div class="row"><div style="flex:1 1 160px"><label for="pinNew">PIN nuevo (4 a 12 números)</label><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></div><button type="button" class="pri" id="pinSet">Guardar PIN</button><button type="button" id="pinOff">Quitar PIN</button></div>
+    <p class="small" id="pinState" style="margin:0"></p>
+  </div>
+  <div class="card nat">
+    <h3 style="font-size:20px">Sincronizar entre teléfonos (Firebase)</h3>
+    <p class="small" style="margin:0" id="fbState"></p>
+    <label for="fbCfg">Pega la configuración de la app web de Firebase (el bloque firebaseConfig)</label>
+    <textarea id="fbCfg" rows="6" spellcheck="false" placeholder='const firebaseConfig = {&#10;  apiKey: "...",&#10;  projectId: "...",&#10;  ...&#10;};'></textarea>
+    <div class="row"><button type="button" class="pri" id="fbSave">Guardar y reiniciar</button><button type="button" id="fbClear">Usar solo este teléfono</button></div>
+  </div>
+  <div class="card nat">
+    <h3 style="font-size:20px">Actualizaciones de la app</h3>
+    <p class="small" style="margin:0" id="updState"></p>
+    <label for="updUrl">Dirección del archivo de versión (JSON)</label>
+    <input id="updUrl" placeholder="https://raw.githubusercontent.com/usuario/repo/main/version.json" autocomplete="off" inputmode="url">
+    <div class="row"><button type="button" class="pri" id="updCheck">Buscar actualización</button></div>
+  </div>
+  <p class="small" id="natNote" style="margin:0"></p>
+  </div>
+</section>
+
+</main>
+
+<style>
+#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
+#dlg .box{background:var(--bg);border-radius:12px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px}
+</style>
+<div id="pinDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="pinTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="pinForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
+  <h3 id="pinTitle" style="font-size:20px;margin:0">PIN del encargado</h3><p class="small" id="pinMsg" style="margin:0">Esta acción la autoriza el encargado.</p>
+  <label for="pinIn" class="hide">PIN</label><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:24px;letter-spacing:.3em;text-align:center">
+  <div class="row" style="justify-content:flex-end"><button type="button" id="pinNo">Cancelar</button><button type="submit" class="pri">Aceptar</button></div>
+</form></div>
+<div id="bcDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="bcCode" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9"><div class="box" style="background:var(--bg);border-radius:12px;padding:20px;max-width:480px;width:100%;display:grid;gap:10px">
+  <div class="code" id="bcCode"></div><div class="desc" id="bcDesc"></div><div class="small" id="bcInfo"></div>
+  <div class="bc"><svg id="bcBig"></svg></div>
+  <div class="row" style="justify-content:flex-end"><button type="button" id="bcCopy">Copiar código</button><button type="button" class="pri" id="bcClose">Cerrar</button></div>
+</div></div>
+<div id="dlg" class="hide" role="dialog" aria-modal="true"><div class="box"><p id="dlgMsg" style="margin:0"></p><div class="row" style="justify-content:flex-end"><button type="button" id="dlgNo">Cancelar</button><button type="button" class="pri" id="dlgYes">Aceptar</button></div></div></div>
+
+<script src="engine.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const E = window.Engine;
+const CHUNK = 2000;
+const S = { learn:new Map(), unsubLearn:null, sug:[], db:null, dl:null, sample:null, invs:[], cur:null, meta:null, ix:null, reg:new Map(), cnt:new Map(), unsubCnt:null, mode:'label', pinHash:null, pinUntil:0, pend:null, lastDone:null, unsubReg:null, unsubInv:null, rules:null, last:null, parsed:null };
+window.__app={S};
+
+/* ---------- utilidades ---------- */
+function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':'var(--mute)'; }
+function ask(msg){ return new Promise(res=>{ $('dlgMsg').textContent=msg; $('dlg').classList.remove('hide'); const done=v=>{$('dlg').classList.add('hide');$('dlgYes').onclick=$('dlgNo').onclick=null;res(v)}; $('dlgYes').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); $('dlgYes').focus(); }); }
+function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch{ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} }
+const loaded={};
+function loadScript(src){ return loaded[src] ||= new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>{delete loaded[src];rej(new Error('No se pudo cargar '+src))}; document.head.appendChild(s); }); }
+const LIBS=window.LIBS||{};
+const XLSX_URL=LIBS.xlsx||'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const ZIP_URL=LIBS.zip||'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+const PDF_URL=LIBS.pdf||'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+const NATIVE=!!window.Android;
+const docId = s => E.norm(s).slice(0,120) || ('X'+Date.now());
+const fmtTime = t => { const d=new Date(t); return d.toLocaleDateString('es',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}); };
+const withTimeout = (p,ms,msg) => Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error(msg)),ms))]);
+
+/* ---------- almacenamiento local (respaldo y caché) ---------- */
+const IDB = (()=>{ let p; const open=()=>p ||= new Promise((res,rej)=>{ try{ const r=indexedDB.open('validador',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);}catch(e){rej(e)} });
+  const tx=(mode,fn)=>open().then(db=>new Promise((res,rej)=>{ const t=db.transaction('kv',mode); const st=t.objectStore('kv'); const r=fn(st); t.oncomplete=()=>res(r&&r.result); t.onerror=()=>rej(t.error); }));
+  return { get:k=>tx('readonly',s=>s.get(k)).catch(()=>undefined), set:(k,v)=>tx('readwrite',s=>s.put(v,k)).catch(()=>{}), del:k=>tx('readwrite',s=>s.delete(k)).catch(()=>{}) }; })();
+
+/* ---------- reglas ---------- */
+const RULE_FLAGS=[['dropLastBlock','Quitar último bloque (-000, -001)'],['trimZeros','Recortar ceros del final (0000→000)'],['drop000','Quitar 000 pegado al final'],['haojueColorH','Quitar H antes del color (Haojue)'],['haojueAddH','Agregar H tras 5 dígitos (Haojue)']];
+function presetFor(v){ if(v==='generico'||v==='moto') return JSON.parse(JSON.stringify(E.PRESETS[v])); const inv=v&&v.startsWith('copy:')?v.slice(5):null; return inv?null:JSON.parse(JSON.stringify(E.PRESETS.generico)); }
+function setRules(r){ S.rules=Object.assign({}, E.PRESETS.generico, r||{}); if(!r||!('types' in r)) S.rules.types=JSON.parse(JSON.stringify(E.PRESETS.moto.types)); renderRules(); }
+const cType = c => E.codeType(c, S.rules);
+const SYM={code_128:'Code 128',code_39:'Code 39',code_93:'Code 93',codabar:'Codabar',ean_13:'EAN-13',ean_8:'EAN-8',upc_a:'UPC-A',upc_e:'UPC-E',itf:'ITF',qr_code:'QR',data_matrix:'Data Matrix',pdf417:'PDF417',aztec:'Aztec'};
+const who = () => $('who').value.trim() || 'Sin nombre';
+const dayKey = t => { const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const dayLbl = k => { const [y,m,d]=k.split('-'); return new Date(+y,+m-1,+d).toLocaleDateString('es',{weekday:'short',day:'2-digit',month:'2-digit'}); };
+const hm = t => new Date(t).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
+function loadRules(){ setRules(E.PRESETS.moto); }
+async function loadInvRules(id){
+  let r=null;
+  if(S.db){ try{ const snap=await withTimeout(S.db.doc(`inventarios/${id}/cfg/reglas`).get(),10000,'tiempo'); if(snap.exists) r=snap.data().rules; }catch{} }
+  else r=lsGet('rules:'+id,null);
+  if(S.cur===id) setRules(r||E.PRESETS.moto);
+}
+async function saveInvRules(id,r){
+  if(S.db) await S.db.doc(`inventarios/${id}/cfg/reglas`).set({id:'reglas',rules:r,t:Date.now()}); else lsSet('rules:'+id,r);
+}
+function renderRules(){
+  $('rTitle').textContent = S.meta?`Reglas de “${S.meta.nombre}”`:'Reglas de conversión';
+  $('rPref').value = (S.rules.prefixes||[]).map(([a,b])=>`${a} → ${b}`).join('\n');
+  $('rRegex').value = (S.rules.regex||[]).map(([a,b])=>`${a} → ${b}`).join('\n');
+  $('rTypes').value = (S.rules.types||[]).map(([a,b])=>`${a} → ${b}`).join('\n');
+  $('rChecks').innerHTML = RULE_FLAGS.map(([k,t])=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="rf_${k}" style="width:22px;min-height:22px" ${S.rules[k]?'checked':''}>${esc(t)}</label>`).join('');
+  const ex=[...[...S.learn.values()].slice(0,4).map(l=>['Aprendida',l.lab]),['Suzuki','17700M67P00-000'],['Suzuki color','82960M60G00-T01'],['Haojue','42211-36504-000'],['Haojue','12151H23400H0E0'],['Keeway','P16E152209-SLJF-0002'],['Keeway','P160517082LS30M-01-001'],['NGK','BKR6EIX-11']];
+  $('rEx').innerHTML = ex.map(([m,c])=>{ const r=S.ix?E.validate(S.ix,c,S.rules,S.learn):null; const out=r&&r.matches.length?r.matches.map(x=>x.row.c).join(', '):(S.ix?'no está en esta base':'carga una base para probar'); return `<tr><td>${esc(m)}</td><td><code>${esc(c)}</code></td><td><code>${esc(out)}</code></td><td>${esc(cType(r&&r.matches.length?r.matches[0].row.c:c))}</td></tr>`; }).join('');
+  const L=[...S.learn.values()].sort((a,b)=>b.t-a.t);
+  $('learnBody').innerHTML = L.slice(0,200).map(l=>`<tr><td><code>${esc(l.lab)}</code></td><td><code>${esc(l.c)}</code> <span class="small">${esc(l.d||'')}</span></td><td class="small">${esc(fmtTime(l.t))}</td><td><button type="button" data-forget="${esc(l.id)}">Olvidar</button></td></tr>`).join('') || '<tr><td colspan="4" class="small">Todavía no hay equivalencias. Se crean cuando alguien elige un parecido o un resultado de búsqueda.</td></tr>';
+  // sugerencias
+  const cnt=new Map();
+  for(const l of L){ const sg=E.suggestRule(l.lab,l.c); if(!sg) continue; const k=sg.type+'|'+sg.from+'|'+sg.to; const o=cnt.get(k)||{...sg,n:0,ej:l}; o.n++; cnt.set(k,o); }
+  const have=new Set([...(S.rules.prefixes||[]).map(([a,b])=>'prefix|'+a+'|'+b),...(S.rules.regex||[]).map(([a,b])=>'suffix|'+a.replace(/^-\?|\$$/g,'')+'|'+b)]);
+  const sug=[...cnt].filter(([k])=>!have.has(k)).map(([,v])=>v).sort((a,b)=>b.n-a.n).slice(0,8);
+  S.sug=sug;
+  $('sugBox').classList.toggle('hide',!sug.length);
+  $('sugList').innerHTML = sug.map((g,i)=>`<button type="button" data-sug="${i}"><span>${g.type==='prefix'?(g.from?`Cambiar “${esc(g.from)}” por “${esc(g.to)}” al inicio`:`Agregar “${esc(g.to)}” al inicio`)+(g.from&&!g.to?'':''):`Quitar “${esc(g.from)}” del final`}<br><span class="small">Ej.: ${esc(g.ej.lab)} → ${esc(g.ej.c)}</span></span><span>${g.n} ${g.n===1?'caso':'casos'} · Agregar</span></button>`).join('');
+}
+$('sugList').onclick=async e=>{ const b=e.target.closest('[data-sug]'); if(!b||!S.cur) return; if(!await needPin()) return; const g=S.sug[+b.dataset.sug];
+  const r=JSON.parse(JSON.stringify(S.rules));
+  if(g.type==='prefix') r.prefixes=[...(r.prefixes||[]),[g.from,g.to]]; else r.regex=[...(r.regex||[]),['-?'+g.from+'$','']];
+  try{ await saveInvRules(S.cur,r); setRules(r); status('Regla agregada al inventario.','ok'); }catch(err){ status('No se guardó la regla: '+err.message,'bad'); } };
+$('learnBody').onclick=async e=>{ const b=e.target.closest('[data-forget]'); if(!b) return; if(await needPin()&&await ask('¿Olvidar esta equivalencia?')) delLearn(b.dataset.forget); };
+const parseLines=v=>v.split('\n').map(l=>l.split(/→|->|=>/)).filter(p=>p.length===2).map(([a,b])=>[a.trim().toUpperCase(),b.trim().toUpperCase()]).filter(([a,b])=>a||b);
+$('btnRules').onclick=async()=>{
+  if(!S.cur) return $('rMsg').textContent='Primero carga una base.';
+  if(!await needPin()) return;
+  const bad=parseLines($('rRegex').value).find(([a])=>{ try{ new RegExp(a); return false; }catch{ return true; } });
+  if(bad) return $('rMsg').textContent=`El patrón “${bad[0]}” no es válido.`;
+  const types=$('rTypes').value.split('\n').map(l=>l.split(/→|->|=>/)).filter(p=>p.length===2).map(([a,b])=>[a.trim(),b.trim()]).filter(([a,b])=>a&&b);
+  const badT=types.find(([a])=>{ try{ new RegExp(a); return false; }catch{ return true; } });
+  if(badT) return $('rMsg').textContent=`El patrón de tipo “${badT[0]}” no es válido.`;
+  const r={...S.rules,types,prefixes:parseLines($('rPref').value),regex:parseLines($('rRegex').value).map(([a,b])=>[a,b])}; RULE_FLAGS.forEach(([k])=>r[k]=$('rf_'+k).checked);
+  try{ await saveInvRules(S.cur,r); setRules(r); $('rMsg').textContent='Reglas guardadas para todo el equipo en este inventario.'; }catch(err){ $('rMsg').textContent='No se guardaron: '+err.message; }
+};
+$('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) return; setRules(E.PRESETS[v]); $('rMsg').textContent='Preset cargado. Revisa y toca “Guardar reglas del inventario” para aplicarlo.'; };
+
+/* ---------- navegación ---------- */
+const VIEWS=['validar','registro','bases','reglas','mas'];
+function route(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); } if(v==='validar')focusQ(); }
+addEventListener('hashchange',route);
+
+/* ---------- inventarios ---------- */
+function renderInvs(){
+  const sel=$('invSel'); const cur=S.cur;
+  sel.innerHTML = S.invs.length? S.invs.map(i=>`<option value="${esc(i.id)}" ${i.id===cur?'selected':''}>${esc(i.nombre)}</option>`).join('') : '<option value="">Sin inventario: ve a Bases</option>';
+  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos · ${(i.conExist||0).toLocaleString('es')} con existencia · ${esc(fmtTime(i.creado))}</div></div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
+}
+$('invList').onclick=async e=>{ const u=e.target.closest('[data-use]'), d=e.target.closest('[data-del]');
+  if(u){ selectInv(u.dataset.use); location.hash='#validar'; }
+  if(d){ const inv=S.invs.find(i=>i.id===d.dataset.del); if(await needPin()&&await ask(`¿Borrar la base "${inv?.nombre}" y todo su registro? No se puede deshacer.`)) deleteInv(d.dataset.del); } };
+$('invSel').onchange=e=>e.target.value&&selectInv(e.target.value);
+
+async function listInvs(){
+  if(S.db){
+    S.unsubInv?.();
+    const t=setTimeout(()=>status('La lista de bases tarda en cargar…'),10000);
+    S.unsubInv = S.db.collection('inventarios').onSnapshot(snap=>{ clearTimeout(t); S.invs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.creado-a.creado); renderInvs();
+      const want=lsGet('curInv',''); if(!S.cur){ const pick=S.invs.find(i=>i.id===want)||S.invs[0]; if(pick) selectInv(pick.id); else status('Sube una base en la pestaña Bases para empezar.'); }
+      else if(!S.invs.some(i=>i.id===S.cur)){ S.cur=null; S.ix=null; S.reg.clear(); render(); }
+    }, err=>{ clearTimeout(t); status('No se pudo leer la lista de bases: '+(err?.message||err),'bad'); });
+  } else {
+    S.invs=(await IDB.get('invs'))||[]; renderInvs();
+    const pick=S.invs.find(i=>i.id===lsGet('curInv',''))||S.invs[0]; if(pick) selectInv(pick.id); else status('Sube una base en la pestaña Bases para empezar.');
+  }
+}
+
+async function selectInv(id){
+  const meta=S.invs.find(i=>i.id===id); if(!meta) return;
+  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); status(`Cargando "${meta.nombre}"…`);
+  let rows=null; const ck='rows:'+id+':'+meta.creado;
+  rows=await IDB.get(ck);
+  if(!rows && S.db){
+    try{
+      rows=[]; for(let n=0;n<meta.chunks;n++){ const snap=await withTimeout(S.db.doc(`inventarios/${id}/chunks/c${String(n).padStart(4,'0')}`).get(),20000,'tiempo agotado'); if(!snap.exists) throw new Error('falta una parte de la base'); rows.push(...snap.data().r.map(([c,d,q,u])=>({c,d,q,u}))); status(`Cargando "${meta.nombre}"… ${Math.round((n+1)/meta.chunks*100)}%`); }
+      IDB.set(ck,rows);
+    }catch(e){ status('No se pudo cargar la base: '+e.message,'bad'); return; }
+  }
+  if(!rows){ status('Esta base no está en este dispositivo.','bad'); return; }
+  if(S.cur!==id) return;
+  S.ix=E.buildIndex(rows); status(`"${meta.nombre}" lista · ${rows.length.toLocaleString('es')} códigos.`,'ok');
+  subscribeReg(); loadInvRules(id); render(); renderRules();
+}
+
+async function deleteInv(id){
+  status('Borrando…');
+  try{
+    if(S.db){ const meta=S.invs.find(i=>i.id===id);
+      const regs=await S.db.collection(`inventarios/${id}/reg`).get(); for(const d of regs.docs) await S.db.doc(`inventarios/${id}/reg/${d.id}`).delete();
+      for(let n=0;n<(meta?.chunks||0);n++) await S.db.doc(`inventarios/${id}/chunks/c${String(n).padStart(4,'0')}`).delete();
+      const ls=await S.db.collection(`inventarios/${id}/aprend`).get(); for(const d of ls.docs) await S.db.doc(`inventarios/${id}/aprend/${d.id}`).delete();
+      await S.db.doc(`inventarios/${id}/cfg/reglas`).delete();
+      await S.db.doc(`inventarios/${id}`).delete();
+    } else { S.invs=S.invs.filter(i=>i.id!==id); await IDB.set('invs',S.invs); await IDB.del('reg:'+id); renderInvs(); }
+    if(S.cur===id){ S.cur=null; S.ix=null; S.reg.clear(); render(); }
+    status('Base borrada.','ok');
+  }catch(e){ status('No se pudo borrar: '+e.message,'bad'); }
+}
+
+/* ---------- registro ---------- */
+function subscribeReg(){
+  S.unsubReg?.(); S.unsubLearn?.(); S.unsubCnt?.(); S.reg.clear(); S.cnt=new Map(); S.learn=new Map(); const id=S.cur; S.pend=null; S.lastDone=null;
+  loadPin(id);
+  if(S.db) S.unsubCnt=S.db.collection(`inventarios/${id}/conteo`).onSnapshot(snap=>{ if(S.cur!==id)return; S.cnt=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); },()=>{});
+  else IDB.get('cnt:'+id).then(o=>{ S.cnt=new Map(Object.entries(o||{})); render(); });
+  if(S.db) S.unsubLearn=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ if(S.cur!==id)return; S.learn=new Map(snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})); if(!$('v-reglas').classList.contains('hide')) renderRules(); },()=>{});
+  else S.learn=new Map(Object.values(lsGet('learn:'+id,{})).map(v=>[E.key(v.lab),v]));
+  if(S.db){ S.unsubReg=S.db.collection(`inventarios/${id}/reg`).onSnapshot(snap=>{ if(S.cur!==id)return; S.reg=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); }, err=>status('No se pudo leer el registro: '+(err?.message||err),'bad')); }
+  else IDB.get('reg:'+id).then(o=>{ S.reg=new Map(Object.entries(o||{})); render(); });
+}
+async function putReg(entry){
+  const k=entry.id; S.reg.set(k,entry); render();
+  try{
+    if(S.db) await S.db.doc(`inventarios/${S.cur}/reg/${k}`).set(entry);
+    else await IDB.set('reg:'+S.cur,Object.fromEntries(S.reg));
+  }catch(e){ status('No se guardó: '+e.message,'bad'); }
+}
+async function putCnt(entry){
+  const k=entry.id; S.cnt.set(k,entry); render();
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/conteo/${k}`).set(entry); else await IDB.set('cnt:'+S.cur,Object.fromEntries(S.cnt)); }catch(e){ status('No se guardó el conteo: '+e.message,'bad'); }
+}
+async function delCnt(k){
+  S.cnt.delete(k); render();
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/conteo/${k}`).delete(); else await IDB.set('cnt:'+S.cur,Object.fromEntries(S.cnt)); }catch(e){ status('No se borró: '+e.message,'bad'); }
+}
+const cntTotal=c=>{ const k=E.key(c); let t=0; for(const e of S.cnt.values()) if(E.key(e.c)===k) t+=(+e.qty||0); return t; };
+async function delReg(k){
+  S.reg.delete(k); render();
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/reg/${k}`).delete(); else await IDB.set('reg:'+S.cur,Object.fromEntries(S.reg)); }catch(e){ status('No se borró: '+e.message,'bad'); }
+}
+async function putLearn(label,row){
+  const id='L'+docId(label); const v={id,lab:String(label),c:String(row.c),d:String(row.d??''),t:Date.now()};
+  S.learn.set(E.key(label),v);
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).set(v); else { const o=lsGet('learn:'+S.cur,{}); o[id]=v; lsSet('learn:'+S.cur,o); } }catch{}
+}
+async function delLearn(id){
+  for(const [k,v] of S.learn) if(v.id===id) S.learn.delete(k);
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).delete(); else { const o=lsGet('learn:'+S.cur,{}); delete o[id]; lsSet('learn:'+S.cur,o); } }catch{}
+  renderRules();
+}
+const needLoc=()=>$('reqLoc').checked && !$('loc').value.trim();
+function askLoc(row,how,label,opts={}){
+  S.pend={row,how,label,opts};
+  status('Falta la ubicación: escríbela o escanéala y se registra solo.','bad');
+  if(opts.r){ opts.r.needLoc=true; showResult(opts.r); }
+  nativeCard({kind:'warn',title:'Falta la ubicación',code:row?row.c:label,desc:row?row.d:'',extra:'Escanea o escribe la ubicación y se registra solo'});
+  if(!(NATIVE&&S.live)&&matchMedia('(pointer:fine)').matches) $('loc').focus();
+  return false;
+}
+function flushPend(){
+  if(!S.pend||!$('loc').value.trim()) return;
+  const p=S.pend; S.pend=null; if(p.opts?.r) p.opts.r.needLoc=false;
+  register(p.row,p.how,p.label,{...p.opts,focus:false});
+  if(p.opts?.r) nativeResult(p.opts.r);
+}
+function countReg(row,how,label,opts={}){
+  // En el conteo de inventario no cuenta la ubicación: un solo total por código
+  const code=row?row.c:label; const id=(row?'':'NC_')+docId(code);
+  const prev=S.cnt.get(id); const add=Math.max(1,+$('nlab').value||1);
+  const people={...(prev?.people||{})}; people[who()]=(people[who()]||0)+add;
+  const entry={id,c:String(code),d:row?String(row.d??''):'NO CATALOGADO',q:row?row.q??null:null,st:row?how:'nc',lab:label,qty:(+prev?.qty||0)+add,people,by:who(),t:Date.now(),ty:cType(code)};
+  putCnt(entry);
+  if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
+  const total=cntTotal(code); S.lastDone={kind:'cnt',id};
+  status(`Contado ${entry.c}: ${total}${entry.q!=null&&entry.q!==''?' de '+entry.q+' en sistema':''}`,'ok');
+  $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
+  if(opts.r){ opts.r.done={count:true,id,prev:prev||null,entry,add,total,auto:!!opts.auto}; showResult(opts.r); } else { S.last=null; $('result').innerHTML=''; }
+  return true;
+}
+function register(row, how, label, opts={}){
+  if(!S.cur) return status('Primero carga una base.','bad');
+  if(S.mode==='count') return countReg(row,how,label,opts);
+  if(needLoc()) return askLoc(row,how,label,opts);
+  const code=row?row.c:label; const loc=$('loc').value.trim().toUpperCase();
+  const id=(row?'':'NC_')+docId(code)+'__'+(E.norm(loc)||'SINUBIC');
+  const prev=S.reg.get(id);
+  const src=opts.r||S.last;
+  const entry={ id, c:String(code), d:row?String(row.d??''):'NO CATALOGADO', q:row?row.q??null:null, loc, st:row?how:'nc', lab:label, n:Math.max(1,+$('nlab').value||1), t:Date.now(), imp:!!prev?.imp, by:who(), ty:cType(code) };
+  if(prev?.impT) entry.impT=prev.impT; if(prev?.ver) { entry.ver=prev.ver; entry.verBy=prev.verBy; }
+  if(prev?.rev && prev.st===entry.st) entry.rev=prev.rev;
+  if(src?.sym) entry.sym=src.sym;
+  if(S.lastPhoto && S.lastPhoto.for===label) entry.ph=S.lastPhoto.url; else if(prev?.ph) entry.ph=prev.ph;
+  const otherLocs=[...S.reg.values()].filter(e=>e.id!==id&&E.key(e.c)===E.key(code)).map(e=>e.loc||'sin ubicación');
+  putReg(entry); S.lastDone={kind:'reg',id};
+  if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
+  status(prev?`Ya estaba registrado: se actualizó ${entry.c}${entry.loc?' en '+entry.loc:''}`:`Registrado: ${entry.c}${entry.loc?' en '+entry.loc:''}`,'ok');
+  $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
+  if(opts.r){ opts.r.done={id,prev:prev||null,entry,otherLocs,auto:!!opts.auto}; showResult(opts.r); }
+  else if(otherLocs.length) status(`Registrado ${entry.c} en ${entry.loc||'sin ubicación'} · también está en ${[...new Set(otherLocs)].join(', ')}`,'ok'); else { S.last=null; $('result').innerHTML=''; }
+}
+const LOC_RE=/^[A-Z]{1,2}\d{2}[A-Z]\d{3,4}$/i;
+const focusQ=f=>{ if(f===false){ document.activeElement?.blur?.(); return; } if(f===true||matchMedia('(pointer:fine)').matches) $('q').focus(); };
+function setLoc(v,why){ v=String(v||'').trim().toUpperCase(); if(!v) return; $('loc').value=v; lsSet('loc',v); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation(v); }catch{} if(why) status(`Ubicación ${v} ${why}.`,'ok'); flushPend(); }
+
+function stats(){
+  const rows=S.ix?.rows||[]; const hasQ=rows.some(r=>r.q!=null&&r.q!=='');
+  const target=hasQ?rows.filter(r=>+r.q>0):rows;
+  const tset=new Set(target.map(r=>E.key(r.c)));
+  const regs=[...S.reg.values()];
+  const done=new Set(regs.filter(e=>e.st!=='nc'&&tset.has(E.key(e.c))).map(e=>E.key(e.c)));
+  const now=Date.now(); const lastHour=regs.filter(e=>now-e.t<3600e3).length;
+  const ts=regs.map(e=>e.t).sort((a,b)=>a-b);
+  return { total:tset.size, done:done.size, doneSet:done, tset, regs:regs.length, nc:regs.filter(e=>e.st==='nc').length, conv:regs.filter(e=>e.st==='conv'||e.st==='manual').length, pend:regs.filter(e=>!e.imp&&e.st!=='nc').length, ver:regs.filter(e=>e.ver).length, impN:regs.filter(e=>e.imp&&e.st!=='nc').length, queue:regs.filter(needsReview).length, lastHour, first:ts[0], hasQ };
+}
+function render(){
+  const s=stats(); const pct=s.total?s.done/s.total*100:0;
+  $('pBar').style.width=pct.toFixed(1)+'%'; $('pTxt').textContent=`${s.done.toLocaleString('es')} / ${s.total.toLocaleString('es')}`;
+  const regs=[...S.reg.values()].sort((a,b)=>b.t-a.t).slice(0,12);
+  $('lastList').innerHTML = regs.length? regs.map(e=>`<li ${e.st!=='nc'?`data-lbar="${esc(e.id)}" style="cursor:pointer" title="Ver barra"`:''}><span><code>${esc(e.c)}</code><br><span class="small">${esc(e.d)}${e.loc?' · '+esc(e.loc):''}${e.by&&e.by!=='Sin nombre'?' · '+esc(e.by):''}</span></span><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span></li>`).join('') : '<li class="small">Aún no hay registros en este inventario.</li>';
+  if(!$('v-registro').classList.contains('hide')) renderReg();
+}
+const TAG={ok:'Correcta',conv:'Convertido',manual:'Elegido',multi:'Elegido',nc:'No catalogado'};
+const needsReview = e => !e.rev && (e.st==='nc'||e.st==='manual'||e.st==='multi');
+
+function renderReg(){
+  const s=stats(); const left=s.total-s.done;
+  const rate=s.lastHour; const eta=rate?left/rate:null;
+  $('kpis').innerHTML=[
+    ['Avance', s.total?(s.done/s.total*100).toFixed(1)+' %':'—', `${s.done.toLocaleString('es')} de ${s.total.toLocaleString('es')} ${s.hasQ?'con existencia':'códigos'}`],
+    ['Faltan', left.toLocaleString('es'), 'códigos por registrar'],
+    ['Ritmo última hora', rate.toLocaleString('es'), eta?`≈ ${eta.toFixed(1)} h de trabajo restantes a este ritmo`:'registra para calcular'],
+    ['No catalogados', s.nc.toLocaleString('es'), `${s.conv.toLocaleString('es')} convertidos o elegidos a mano`],
+    ['Sin imprimir', s.pend.toLocaleString('es'), 'pendientes de archivo o PDF'],
+    ['Verificadas', s.ver.toLocaleString('es'), `de ${s.impN.toLocaleString('es')} impresas`],
+    ['Por confirmar', s.queue.toLocaleString('es'), 'con el encargado']
+  ].map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(b)}</span><span class="small">${esc(c)}</span></div>`).join('');
+  $('qCount').textContent=s.queue?`(${s.queue})`:'';
+  const sub=S.sub||'reg';
+  ['reg','prod','queue','pend','locs','map','cnt'].forEach(x=>$('sub-'+x).classList.toggle('hide',x!==sub));
+  document.querySelectorAll('#subnav [data-sub]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sub===sub));
+  if(sub==='prod') return renderProd(s);
+  if(sub==='queue') return renderQueue();
+  if(sub==='pend') return renderPend(s);
+  if(sub==='locs') return renderLocs();
+  if(sub==='map') return renderMap();
+  if(sub==='cnt') return renderVar();
+  const list=regView();
+  const show=list.slice(0,300);
+  $('regTable').tBodies[0].innerHTML = show.map(e=>`<tr><td><code>${esc(e.c)}</code></td><td>${esc(e.d)}</td><td>${esc(e.loc)}</td><td><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span>${e.imp?' <span class="small">impresa</span>':''}${e.ver?' <span class="tag ver">verificada</span>':''}</td><td class="small">${esc(e.ty||cType(e.c))}</td><td class="small">${esc(e.lab)}</td><td class="small">${esc(e.by||'')}</td><td class="small">${esc(fmtTime(e.t))}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${e.st!=='nc'?`<button type="button" data-rbar="${esc(e.id)}">Ver barra</button>`:''}<button type="button" data-rdel="${esc(e.id)}">Quitar</button></div></td></tr>`).join('') || '<tr><td colspan="9" class="small">Nada que mostrar.</td></tr>';
+  $('regMore').textContent = list.length>300?`Mostrando 300 de ${list.length.toLocaleString('es')}. Usa la búsqueda para encontrar el resto o exporta a Excel.`:'';
+}
+/* ---------- productividad ---------- */
+function prodData(){
+  const regs=[...S.reg.values()];
+  const days=new Map();
+  for(const e of regs){ const k=dayKey(e.t); const p=e.by||'Sin nombre';
+    const d=days.get(k)||{k,codes:0,labels:0,nc:0,people:new Map(),first:e.t,last:e.t}; days.set(k,d);
+    const pp=d.people.get(p)||{p,codes:0,labels:0,nc:0,first:e.t,last:e.t}; d.people.set(p,pp);
+    for(const o of [d,pp]){ if(e.st==='nc') o.nc++; else { o.codes++; o.labels+=(e.n||1); } o.first=Math.min(o.first,e.t); o.last=Math.max(o.last,e.t); }
+  }
+  let pc=0,ph=0;
+  for(const d of days.values()){ let h=0; for(const pp of d.people.values()){ pp.h=Math.max(0.25,(pp.last-pp.first)/3.6e6); pp.rate=pp.codes/pp.h; h+=pp.h; } d.ph=h; d.rate=h?d.codes/h:0; pc+=d.codes; ph+=h; }
+  return { days:[...days.values()].sort((a,b)=>b.k.localeCompare(a.k)), rate:ph?pc/ph:0 };
+}
+function renderProd(s){
+  const P=prodData(); const today=P.days.find(d=>d.k===dayKey(Date.now()));
+  if(!$('cPeople').value) $('cPeople').value=today?today.people.size:4;
+  const rate=+$('cRate').value||P.rate; $('cRate').placeholder=P.rate?P.rate.toFixed(1)+' (medido)':'ej. 19';
+  const people=Math.max(1,+$('cPeople').value||1), hours=Math.max(1,+$('cHours').value||8), dd=Math.max(1,+$('cDays').value||1);
+  const left=s.total-s.done;
+  const perDay=rate*people*hours;
+  const daysNeed=perDay?left/perDay:null; const peopleNeed=rate?Math.ceil(left/(rate*hours*dd)):null;
+  $('calcOut').innerHTML=[
+    ['Faltan', left.toLocaleString('es'), 'códigos con existencia'],
+    ['Ritmo usado', rate?rate.toFixed(1):'—', $('cRate').value?'códigos por persona/hora (tuyo)':'códigos por persona/hora (medido)'],
+    ['Días necesarios', daysNeed!=null?daysNeed.toFixed(1):'—', `con ${people} ${people===1?'persona':'personas'} de ${hours} h · ${perDay?Math.round(perDay).toLocaleString('es'):'—'} por día`],
+    [`Para ${dd} ${dd===1?'día':'días'}`, peopleNeed!=null?peopleNeed.toLocaleString('es'):'—', peopleNeed!=null?`personas de ${hours} h (con margen: ${Math.ceil(peopleNeed*1.15)})`:'registra o pon un ritmo']
+  ].map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(b)}</span><span class="small">${esc(c)}</span></div>`).join('');
+  $('dayBody').innerHTML=P.days.map(d=>`<tr><td>${esc(dayLbl(d.k))}</td><td>${d.codes.toLocaleString('es')}</td><td>${d.labels.toLocaleString('es')}</td><td>${d.people.size}</td><td class="small">${hm(d.first)}–${hm(d.last)}</td><td>${d.rate.toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Sin registros todavía.</td></tr>';
+  const opts=P.days.map(d=>`<option value="${d.k}">${esc(dayLbl(d.k))}</option>`).join('')||'<option value="">Sin días</option>';
+  for(const id of ['pDay','cDay']){ const v=$(id).value; $(id).innerHTML=opts; if(v&&P.days.some(d=>d.k===v)) $(id).value=v; }
+  const sel=P.days.find(d=>d.k===$('pDay').value)||P.days[0];
+  $('perBody').innerHTML=sel?[...sel.people.values()].sort((a,b)=>b.codes-a.codes).map(p=>`<tr><td>${esc(p.p)}</td><td>${p.codes.toLocaleString('es')}</td><td>${p.labels.toLocaleString('es')}</td><td>${p.nc}</td><td class="small">${hm(p.first)}–${hm(p.last)}</td><td>${p.rate.toFixed(1)}</td></tr>`).join(''):'<tr><td colspan="6" class="small">Sin registros todavía.</td></tr>';
+}
+['cPeople','cHours','cDays','cRate','pDay'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
+$('subnav').onclick=e=>{ const b=e.target.closest('[data-sub]'); if(!b) return; S.sub=b.dataset.sub; renderReg(); };
+function cierreText(k){
+  const s=stats(); const P=prodData(); const d=P.days.find(x=>x.k===k);
+  const regs=[...S.reg.values()].filter(e=>dayKey(e.t)===k);
+  const people=d?[...d.people.values()].sort((a,b)=>b.codes-a.codes):[];
+  const rate=+$('cRate').value||P.rate, n=Math.max(1,+$('cPeople').value||people.length||1), h=Math.max(1,+$('cHours').value||8);
+  const left=s.total-s.done; const days=rate?left/(rate*n*h):null;
+  const printed=[...S.reg.values()].filter(e=>e.impT&&dayKey(e.impT)===k).length;
+  const verified=[...S.reg.values()].filter(e=>e.ver&&dayKey(e.ver)===k).length;
+  const locs=new Set(regs.map(e=>e.loc).filter(Boolean));
+  const L=[
+    `CIERRE DEL DÍA · ${S.meta?.nombre||''}`,
+    `${dayLbl(k)}${d?` · ${hm(d.first)} a ${hm(d.last)}`:''}`,
+    '',
+    `Códigos registrados: ${d?d.codes:0} (${d?d.labels:0} etiquetas)`,
+    `No catalogados: ${d?d.nc:0}`,
+    `Ubicaciones trabajadas: ${locs.size}`,
+    `Etiquetas enviadas a imprimir: ${printed}`,
+    `Etiquetas verificadas: ${verified}`,
+    '',
+    `Personas (${people.length}):`,
+    ...people.map(p=>`  • ${p.p}: ${p.codes} códigos · ${p.rate.toFixed(0)}/h`),
+    d?`Ritmo del día: ${d.rate.toFixed(1)} códigos por persona/hora`:'',
+    '',
+    `Avance acumulado: ${s.done.toLocaleString('es')} de ${s.total.toLocaleString('es')} (${s.total?(s.done/s.total*100).toFixed(1):0} %)`,
+    `Faltan: ${left.toLocaleString('es')} códigos`,
+    days!=null?`Estimado: ${days.toFixed(1)} días con ${n} personas de ${h} h`:'',
+    `Pendientes con el encargado: ${s.queue}`
+  ];
+  return L.filter((x,i,a)=>!(x===''&&a[i-1]==='')).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+$('btnCierre').onclick=()=>{ const k=$('cDay').value||dayKey(Date.now()); const t=cierreText(k); $('cierreTxt').value=t; $('cierreTxt').classList.remove('hide'); $('cierreBtns').classList.remove('hide'); $('cierreTxt').rows=Math.min(24,t.split('\n').length+1); };
+$('btnCierreCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('cierreTxt').value); status('Resumen copiado.','ok'); }catch{ $('cierreTxt').select(); status('Selecciona el texto y cópialo.','bad'); } };
+$('btnCierreShare').onclick=async()=>{ const text=$('cierreTxt').value; if(NATIVE){ Android.shareText(text); return; } try{ if(navigator.share){ await navigator.share({text}); return; } }catch(e){ if(e?.name==='AbortError') return; } try{ await navigator.clipboard.writeText(text); status('No se pudo abrir compartir: el resumen se copió para que lo pegues.','ok'); }catch{ status('Copia el texto manualmente.','bad'); } };
+
+/* ---------- cola del encargado ---------- */
+function renderQueue(){
+  const L=[...S.reg.values()].filter(needsReview).sort((a,b)=>b.t-a.t);
+  S.qmap=new Map();
+  $('queueList').innerHTML=L.slice(0,150).map(e=>{
+    let sims=[];
+    if(e.st==='nc'&&S.ix&&e.lab&&!String(e.lab).startsWith('(')){ const r=E.validate(S.ix,e.lab,S.rules,S.learn); sims=(r.matches.length?r.matches:r.similar||[]).slice(0,3); }
+    S.qmap.set(e.id,sims);
+    const real=e.lab&&!String(e.lab).startsWith('(')&&!/\s/.test(String(e.lab).trim());
+    return `<div class="qitem" data-q="${esc(e.id)}">${e.ph?`<img src="${esc(e.ph)}" alt="Foto de ${esc(e.c)}">`:'<div class="noimg">sin foto</div>'}
+      <div style="display:grid;gap:6px">
+        <div><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span> <span class="tag ty">${esc(e.ty||cType(e.c))}</span></div>
+        <div>${e.st==='nc'?`<code>${esc(e.c)}</code>`:(real?inlineDif(e.lab,e.c):`<code>${esc(e.c)}</code>`)} <span>${esc(e.d)}</span></div>
+        <div class="small">Leído: ${esc(e.lab)}${e.loc?' · '+esc(e.loc):''} · ${esc(e.by||'Sin nombre')} · ${esc(fmtTime(e.t))}</div>
+        ${sims.length?`<div class="small">¿Es alguno de estos?</div><div class="alt">${sims.map((m,i)=>`<button type="button" data-qpick="${i}"><span>${real?inlineDif(e.lab,m.row.c):`<code>${esc(m.row.c)}</code>`} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div>`:''}
+        <div class="row"><button type="button" class="pri" data-qok>${e.st==='nc'?'Confirmar: no está en el sistema':'Confirmar código'}</button><button type="button" data-qdel>Descartar</button></div>
+      </div></div>`; }).join('')||'<p class="small">Nada pendiente de confirmar.</p>';
+}
+$('queueList').onclick=async ev=>{
+  const it=ev.target.closest('[data-q]'); if(!it) return; const e=S.reg.get(it.dataset.q); if(!e) return;
+  if(ev.target.closest('[data-qok],[data-qdel],[data-qpick]') && !await needPin()) return;
+  const pick=ev.target.closest('[data-qpick]');
+  if(ev.target.closest('[data-qok]')){ await putReg({...e,rev:Date.now(),revBy:who()}); status('Confirmado.','ok'); }
+  else if(ev.target.closest('[data-qdel]')){ if(await ask(`¿Descartar ${e.c}${e.loc?' en '+e.loc:''}? Se quita del registro.`)){ await delReg(e.id); status('Descartado.','ok'); } }
+  else if(pick){ const m=S.qmap.get(e.id)[+pick.dataset.qpick]; if(!m) return;
+    if(!await ask(`¿El encargado confirma que es ${m.row.c} (${m.row.d})? Se cambia en el registro y la app recordará la equivalencia.`)) return;
+    const id=docId(m.row.c)+'__'+(E.norm(e.loc)||'SINUBIC');
+    const ne={...e,id,c:String(m.row.c),d:String(m.row.d??''),q:m.row.q??null,st:'manual',ty:cType(m.row.c),rev:Date.now(),revBy:who()};
+    await delReg(e.id); await putReg(ne);
+    if(e.lab&&!/\s/.test(e.lab.trim())&&E.key(e.lab)!==E.key(m.row.c)) putLearn(e.lab,m.row);
+    status(`Cambiado a ${m.row.c}.`,'ok'); }
+  renderReg();
+};
+
+/* ---------- pendientes y ubicaciones ---------- */
+function renderPend(s){
+  const seen=new Set(); const rows=(S.ix?.rows||[]).filter(r=>{ const k=E.key(r.c); if(!s.tset.has(k)||s.doneSet.has(k)||seen.has(k)) return false; if(s.hasQ&&!(+r.q>0)) return false; seen.add(k); return true; });
+  const hasU=rows.some(r=>r.u);
+  $('pendLocBox').classList.toggle('hide',!hasU);
+  if(hasU){ const v=$('pendLoc').value; const zs=new Map(); for(const r of rows){ const z=(r.u||'(sin ubicación)').slice(0,3); zs.set(z,(zs.get(z)||0)+1); }
+    $('pendLoc').innerHTML='<option value="">Todas</option>'+[...zs].sort((a,b)=>a[0].localeCompare(b[0])).map(([z,n])=>`<option value="${esc(z)}">${esc(z)} (${n})</option>`).join(''); $('pendLoc').value=v; }
+  const q=E.foldTxt($('pendq').value).trim(); const z=$('pendLoc').value;
+  const list=rows.filter(r=>(!z||(r.u||'(sin ubicación)').slice(0,3)===z)&&(!q||E.foldTxt(`${r.c} ${r.d} ${r.u}`).includes(q))).sort((a,b)=>String(a.u).localeCompare(String(b.u))||(+b.q||0)-(+a.q||0));
+  $('pendInfo').textContent=`${list.length.toLocaleString('es')} códigos sin registrar${z?' en '+z:''}.${hasU?'':' La base no trae columna de ubicación: para mandar gente por zona, sube la base con su ubicación o usa la búsqueda.'} Ordenados por ubicación y existencia.`;
+  $('pendBody').innerHTML=list.slice(0,300).map(r=>`<tr><td><code>${esc(r.c)}</code></td><td>${esc(r.d)}</td><td>${esc(r.q??'')}</td><td>${esc(r.u||'')}</td><td class="small">${esc(cType(r.c))}</td></tr>`).join('')||'<tr><td colspan="5" class="small">Nada pendiente con ese filtro.</td></tr>';
+}
+['pendq','pendLoc'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
+function renderLocs(){
+  const m=new Map(); for(const e of S.reg.values()){ const k=e.loc||'(sin ubicación)'; const o=m.get(k)||{k,codes:new Set(),labels:0,ver:0,by:new Set(),last:0}; m.set(k,o); o.codes.add(E.key(e.c)); o.labels+=(e.n||1); if(e.ver) o.ver++; o.by.add(e.by||'Sin nombre'); o.last=Math.max(o.last,e.t); }
+  $('locBody').innerHTML=[...m.values()].sort((a,b)=>a.k.localeCompare(b.k)).map(o=>`<tr><td><button type="button" data-loc="${esc(o.k)}">${esc(o.k)}</button></td><td>${o.codes.size}</td><td>${o.labels}</td><td>${o.ver}</td><td class="small">${esc([...o.by].join(', '))}</td><td class="small">${esc(fmtTime(o.last))}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Sin ubicaciones todavía.</td></tr>';
+}
+$('locBody').onclick=e=>{ const b=e.target.closest('[data-loc]'); if(!b) return; S.sub='reg'; $('regq').value=b.dataset.loc==='(sin ubicación)'?'':b.dataset.loc; $('regf').value=''; renderReg(); };
+
+function regView(){
+  const q=E.foldTxt($('regq').value).trim(); const f=$('regf').value;
+  return [...S.reg.values()].sort((a,b)=>b.t-a.t).filter(e=>{
+    if(f==='pend'){ if(e.imp||e.st==='nc') return false; } else if(f==='nover'){ if(!e.imp||e.ver) return false; } else if(f==='ver'){ if(!e.ver) return false; } else if(f==='manual'){ if(!(e.st==='manual'||e.st==='multi')) return false; } else if(f && e.st!==f) return false;
+    return !q || E.foldTxt(`${e.c} ${e.d} ${e.loc} ${e.lab} ${e.by||''} ${e.ty||''}`).includes(q);
+  });
+}
+$('regq').oninput=renderReg; $('regf').onchange=renderReg;
+$('regTable').onclick=async e=>{ const bb=e.target.closest('[data-rbar]'); if(bb) return showBar(S.reg.get(bb.dataset.rbar)); const b=e.target.closest('[data-rdel]'); if(b&&await needPin()&&await ask('¿Quitar este registro?')) delReg(b.dataset.rdel); };
+function showBar(e){ if(!e) return; S.bar=e; $('bcCode').textContent=e.c; $('bcDesc').textContent=e.d||''; $('bcInfo').textContent=[e.loc&&('Ubicación '+e.loc),e.ty||cType(e.c),e.n>1?e.n+' etiquetas':'',e.imp?'impresa':'sin imprimir',e.ver?'verificada':''].filter(Boolean).join(' · ');
+  $('bcDlg').classList.remove('hide'); try{ JsBarcode($('bcBig'),e.c,{format:'CODE128',width:2.4,height:90,fontSize:18,margin:8}); }catch{ $('bcInfo').textContent+=' · No se pudo dibujar la barra.'; } $('bcClose').focus(); }
+$('bcClose').onclick=()=>{ $('bcDlg').classList.add('hide'); S.bar=null; };
+$('bcDlg').onclick=e=>{ if(e.target.id==='bcDlg') $('bcClose').click(); };
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('bcDlg').classList.contains('hide')) $('bcClose').click(); });
+$('bcCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(S.bar.c); status('Código copiado.','ok'); }catch{ status('No se pudo copiar.','bad'); } };
+$('lastList').onclick=e=>{ const li=e.target.closest('[data-lbar]'); if(li) showBar(S.reg.get(li.dataset.lbar)); };
+addEventListener('claude:export',e=>e.detail.setRows('#regTable',regView().map(r=>({Código:r.c,Descripción:r.d,Ubicación:r.loc,Estado:TAG[r.st]||r.st,'Etiqueta leída':r.lab,Hora:fmtTime(r.t)}))));
+
+/* ---------- validar ---------- */
+function diffParts(a,b){
+  a=String(a).toUpperCase(); b=String(b).toUpperCase();
+  const n=a.length,m=b.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const A=[],B=[]; let i=0,j=0;
+  while(i<n||j<m){
+    if(i<n&&j<m&&a[i]===b[j]){A.push(['=',a[i]]);B.push(['=',b[j]]);i++;j++;}
+    else if(j<m&&(i>=n||L[i][j+1]>=L[i+1][j])){B.push(['+',b[j]]);j++;}
+    else {A.push(['-',a[i]]);i++;}
+  }
+  // same position replaced on both sides -> "changed"
+  const mark=(arr,t)=>arr.map(x=>x);
+  return {A:mark(A),B:mark(B)};
+}
+function difHtml(parts,cls){
+  let h='',cur=null,buf='';
+  const flush=()=>{ if(!buf) return; h+=cur==='='?esc(buf):`<span class="${cls}">${esc(buf)}</span>`; buf=''; };
+  for(const [t,c] of parts){ const k=t==='='?'=':'x'; if(k!==cur){flush();cur=k;} buf+=c; }
+  flush(); return h;
+}
+function cmpBox(label,code,{labA='Etiqueta',labB='Sistema',kind='conv'}={}){
+  const {A,B}=diffParts(label,code);
+  const bothChange=kind==='sim';
+  return `<div class="cmp"><span class="lb">${labA}</span><span class="dif">${difHtml(A,bothChange?'chg':'del')}</span><span class="lb">${labB}</span><span class="dif">${difHtml(B,bothChange?'chg':'add')}</span></div>`;
+}
+function bestBase(input,code){
+  // de todas las formas en que las reglas leen la etiqueta, compara contra la más cercana al código
+  let best=E.norm(input),bd=1e9;
+  try{ for(const v of E.variants(input,S.rules||E.PRESETS.generico).keys()){ const d=E.lev(E.norm(v),code.toUpperCase()); if(d<bd){bd=d;best=E.norm(v);} } }catch{}
+  return best;
+}
+function inlineDif(input,code){
+  const {A,B}=diffParts(bestBase(input,code),code);
+  // mezcla: lo que falta del leído tachado, lo distinto del sistema en amarillo
+  const out=[]; let i=0,j=0;
+  while(i<A.length||j<B.length){
+    if(i<A.length&&A[i][0]==='-'){ out.push(['-',A[i][1]]); i++; continue; }
+    if(j<B.length&&B[j][0]==='+'){ out.push(['+',B[j][1]]); j++; continue; }
+    out.push(['=',B[j][1]]); i++; j++;
+  }
+  let h='',cur=null,buf='';
+  const fl=()=>{ if(!buf) return; h+=cur==='='?esc(buf):cur==='-'?`<span class="del">${esc(buf)}</span>`:`<span class="chg">${esc(buf)}</span>`; buf=''; };
+  for(const [t,c] of out){ if(t!==cur){fl();cur=t;} buf+=c; } fl();
+  return `<span class="dif">${h}</span>`;
+}
+function showResult(r){
+  S.last=r; const box=$('result');
+  if(!r){ box.innerHTML=''; return; }
+  if(!S.ix){ box.innerHTML='<div class="card"><div class="st none">Carga una base en la pestaña Bases para validar.</div></div>'; return; }
+  const ST={ok:'Existe y la etiqueta ya está correcta',conv:'Existe con otro formato: imprime el código corregido',multi:'Hay más de un código que coincide: elige el correcto',none:'No está en la base'};
+  let h=`<div class="card">`;
+  if(r.needLoc&&!r.done) h+=`<div class="needloc">Falta la ubicación: escríbela o escanéala y este código se registra solo.</div>`;
+  if(r.done?.count){ const d=r.done, q=d.entry.q, sob=q!=null&&q!==''&&d.total>+q; h+=`<div class="st ${sob?'multi':'ok'}">Contado +${d.add} · total ${d.total}${q!=null&&q!==''?` de ${esc(q)} en sistema`:''}${sob?' · SOBRANTE':''}</div>`; }
+  else if(r.done) h+=`<div class="st ok">${r.done.prev?'Ya estaba registrado en esta ubicación: se actualizó':(r.done.auto?'Registrado automáticamente':'Registrado')}${r.done.entry.loc?' en '+esc(r.done.entry.loc):' sin ubicación'}${r.done.otherLocs?.length?` · también está en ${esc([...new Set(r.done.otherLocs)].join(', '))}`:''}</div>`;
+  h+=`<div class="st ${r.status}">${esc(r.picked?'Elegido a mano: este es el código a imprimir':ST[r.status])}${r.learned?' · equivalencia aprendida':''}</div><div class="small">Leído: <code>${esc(r.input)}</code></div><div class="row" style="gap:6px"><span class="tag ty">Tipo: ${esc(cType((r.status==='ok'||r.status==='conv')?r.matches[0].row.c:r.input))}</span>${r.sym?`<span class="tag ty">Barra: ${esc(r.sym)}</span>`:''}</div>`;
+  if(r.status==='ok'||r.status==='conv'){
+    const m=r.matches[0];
+    h+=`<div class="code" id="resCode">${esc(m.row.c)}</div><div class="desc">${esc(m.row.d)}</div>`;
+    h+=`<div class="small">${m.row.q!=null&&m.row.q!==''?'Existencia en base: <b>'+esc(m.row.q)+'</b>':''}${m.row.u?' · Ubicación en base: '+esc(m.row.u):''}</div>`;
+    if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span></div>`+cmpBox(r.input,m.row.c);
+    if(m.steps.length||r.notes.length) h+=`<ul class="steps">${[...m.steps,...r.notes].map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
+    h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>`;
+  }
+  if(r.status==='multi'){
+    h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${inlineDif(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.</p>`;
+  }
+  if(r.status==='none'){
+    h+=`<p style="margin:0">Regístralo como <b>no catalogado</b> o elige un parecido si el encargado confirma que es el mismo.</p><div class="row"><button type="button" class="pri" id="btnNC">Registrar como no catalogado</button></div>`;
+  }
+  const sims=(r.similar||[]);
+  const realIn=!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim());
+  if(sims.length && r.status!=='ok') h+=`<h3 style="font-size:16px">Parecidos en la base</h3>${realIn?'<div class="legend"><span><span class="dif"><span class="chg">amarillo</span></span> distinto a la etiqueta</span><span><span class="dif"><span class="del">tachado</span></span> está en la etiqueta y no en este código</span></div>':''}<div class="alt">${sims.map((s,i)=>`<button type="button" data-sim="${i}"><span>${realIn?inlineDif(E.norm(r.input),s.row.c):`<code>${esc(s.row.c)}</code>`} ${esc(s.row.d)}</span><span>${s.row.q!=null?'Exist. '+esc(s.row.q):''}</span></button>`).join('')}</div><p class="small">Un parecido no es el mismo código. Elígelo solo si confirmas que es la misma pieza.</p>`;
+  if(r.status==='ok'||r.status==='conv'){ const o=(r.others||[]).filter(x=>x.row!==r.matches[0].row).slice(0,4); if(o.length) h+=`<p class="small">También existe: ${o.map(x=>`<code>${esc(x.row.c)}</code> ${esc(x.row.d)}`).join(' · ')}</p>`; }
+  box.innerHTML=h+'</div>';
+  const svg=$('bcSvg'); if(svg&&window.JsBarcode){ try{ JsBarcode(svg,r.matches[0].row.c,{format:'CODE128',width:2,height:70,fontSize:16,margin:6}); }catch{ svg.outerHTML='<p class="small">No se pudo dibujar el código de barras.</p>'; } }
+}
+$('result').onclick=async e=>{
+  const r=S.last; if(!r) return;
+  const reg=e.target.closest('[data-reg]'), sim=e.target.closest('[data-sim]');
+  const picked=m=>({input:r.input,status:'conv',picked:true,matches:[{row:m.row,steps:[]}],notes:[],similar:[],others:[],sym:r.sym});
+  if(reg){ const m=r.matches[+reg.dataset.reg]; register(m.row, (r.status==='multi'||r.picked)?'manual':r.status, r.input, {r:r.status==='multi'?picked(m):r}); }
+  if(sim){ const s=r.similar[+sim.dataset.sim]; if(await ask(`¿Confirmas que la pieza es ${s.row.c} (${s.row.d})? Se registra como elegido a mano y la app recordará esta equivalencia para este inventario.`)){ register(s.row,'manual',r.input,{r:picked(s)}); $('descq').value=''; requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } }
+  if(e.target.id==='btnNC') register(null,'nc',r.input);
+  if(e.target.id==='btnUndo' && r.done){ const d=r.done; if(d.count){ if(d.prev) putCnt(d.prev); else delCnt(d.id); } else { if(d.prev) putReg(d.prev); else delReg(d.id); } delete r.done; showResult(r); status(d.count?'Conteo deshecho.':'Registro deshecho.','ok'); }
+  if(e.target.id==='btnCopy'){ try{ await navigator.clipboard.writeText(r.matches[0].row.c); status('Código copiado.','ok'); }catch{ status('No se pudo copiar. Mantén presionado el código para copiarlo.','bad'); } }
+};
+function handle(r,o={}){
+  if(r && (r.status==='ok'||r.status==='conv') && $('auto').checked && S.cur) register(r.matches[0].row, r.status, r.input, {r,focus:o.focus,auto:true});
+  else showResult(r);
+  if(o.focus===false) focusQ(false);
+  if(o.scroll) requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}));
+}
+function beep(ok){ try{ navigator.vibrate?.(ok?60:[120,80,120]); const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(); o.frequency.value=ok?880:220; o.connect(a.destination); o.start(); o.stop(a.currentTime+(ok?.12:.35)); }catch{} }
+function verifyPrinted(t){
+  const n=E.norm(t); $('q').value=''; focusQ();
+  const regs=[...S.reg.values()].filter(e=>e.st!=='nc'&&E.norm(e.c)===n);
+  let h='';
+  if(regs.length){
+    const loc=$('loc').value.trim().toUpperCase();
+    for(const e of regs) if(!e.ver) putReg({...e,ver:Date.now(),verBy:who()});
+    const here=!loc||regs.some(e=>e.loc===loc);
+    h=`<div class="vbig ${here?'ok':'warn'}">${here?'✓ Etiqueta correcta':'Etiqueta correcta, otra ubicación'}</div><div class="code">${esc(regs[0].c)}</div><div class="desc">${esc(regs[0].d)}</div><div class="small">Registrado en: ${esc(regs.map(e=>e.loc||'sin ubicación').join(', '))}${here?'':` · estás en ${esc(loc)}`}</div>`;
+    beep(here); nativeCard({kind:here?'ok':'warn',title:here?'✓ Etiqueta correcta':'Correcta, pero de otra ubicación',code:regs[0].c,desc:regs[0].d,extra:'Registrada en '+regs.map(e=>e.loc||'sin ubicación').join(', ')});
+  } else {
+    const r=S.ix?E.validate(S.ix,t,S.rules,S.learn):null;
+    if(r&&r.status==='ok') h=`<div class="vbig warn">Existe, pero no está registrado</div><div class="code">${esc(r.matches[0].row.c)}</div><div class="desc">${esc(r.matches[0].row.d)}</div><p class="small" style="margin:0">Quita el modo verificar y escanéalo para registrarlo.</p>`;
+    else if(r&&(r.status==='conv'||r.status==='multi')) h=`<div class="vbig bad">✗ La etiqueta impresa no coincide con el sistema</div><p style="margin:0">Debería decir:</p>${cmpBox(t,r.matches[0].row.c)}<div class="desc">${esc(r.matches[0].row.d)}</div><p class="small" style="margin:0">Reimprime esta etiqueta.</p>`;
+    else h=`<div class="vbig bad">✗ Este código no existe en la base</div><div class="code">${esc(t)}</div><p class="small" style="margin:0">Revisa si la etiqueta se imprimió con un código equivocado.</p>`;
+    beep(false);
+    if(r&&r.status==='ok') nativeCard({kind:'warn',title:'Existe, pero no está registrado',code:r.matches[0].row.c,desc:r.matches[0].row.d,extra:'Quita el modo verificar para registrarlo'});
+    else if(r&&(r.status==='conv'||r.status==='multi')) nativeCard({kind:'bad',title:'✗ Etiqueta impresa incorrecta',code:t,desc:'Debería decir: '+r.matches[0].row.c,extra:'Reimprime esta etiqueta · '+(r.matches[0].row.d||'')});
+    else nativeCard({kind:'bad',title:'✗ Este código no existe',code:t,extra:'La etiqueta se imprimió con un código equivocado'});
+  }
+  S.last=null; $('result').innerHTML=`<div class="card">${h}</div>`;
+}
+function setVerifyUI(){ const on=$('verify').checked; $('scanForm').classList.toggle('verify',on); $('qLabel').textContent=on?'Escanea la etiqueta ya impresa para verificarla':S.mode==='count'?'Escanea la pieza para contarla (o escribe el código)':'Código de la etiqueta (escribe, pega o usa el escáner de pistola)'; }
+function setMode(m){ S.mode=m==='count'?'count':'label'; lsSet('mode',S.mode); document.querySelectorAll('#modeSeg [data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode)); $('nlabLbl').textContent=S.mode==='count'?'Cantidad':'Etiquetas'; setVerifyUI(); S.pend=null; }
+$('modeSeg').onclick=e=>{ const b=e.target.closest('[data-mode]'); if(b){ setMode(b.dataset.mode); $('result').innerHTML=''; status(S.mode==='count'?'Modo contar: cada lectura suma la cantidad al total del código (sin ubicación).':'Modo etiquetar.','ok'); } };
+window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',title:'Primero escanea un código',count:false});
+  if(L.kind==='cnt'){ const e=S.cnt.get(L.id); if(!e) return; const q=Math.max(0,(+e.qty||0)+d);
+    if(q===0){ delCnt(e.id); S.lastDone=null; return nativeCard({kind:'warn',title:'Conteo quitado',code:e.c,desc:e.d,count:false}); }
+    const people={...(e.people||{})}; const w=who(); people[w]=Math.max(0,(people[w]||0)+(q-(+e.qty||0))); if(!people[w]) delete people[w];
+    putCnt({...e,qty:q,people,t:Date.now()}); nativeCard({kind:'ok',title:`Cantidad: ${q}`,code:e.c,desc:e.d,extra:`Contado ${q}${e.q!=null&&e.q!==''?' / Sistema '+e.q:''}`,count:false}); }
+  else { const e=S.reg.get(L.id); if(!e) return; const n=Math.max(1,(e.n||1)+d); if(n===(e.n||1)) return;
+    putReg({...e,n,imp:d>0?false:e.imp}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
+$('verify').onchange=()=>{ setVerifyUI(); $('result').innerHTML=''; focusQ(); };
+$('who').value=lsGet('who',''); $('who').onchange=()=>lsSet('who',$('who').value.trim());
+function runValidate(text,o={}){
+  const t=String(text||'').trim(); if(!t) return; if(!S.ix){ nativeSay('Primero carga una base','bad'); return showResult({input:t}); }
+  const f=o.focus??true;
+  if($('verify').checked){ if(LOC_RE.test(t)&&!S.ix.byKey.has(E.key(t))){ nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; return; } return verifyPrinted(t); }
+  const r=E.validate(S.ix,t,S.rules,S.learn); if(o.sym) r.sym=o.sym;
+  if(r.status==='none' && LOC_RE.test(t)){ $('q').value=''; nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; focusQ(f); return; }
+  handle(r,{focus:f,scroll:o.scroll});
+  nativeResult(r);
+}
+/* ---------- app Android: escáner en vivo y lectura de texto ---------- */
+function nativeCard(o){
+  if(!NATIVE||!S.live) return;
+  o.loc=o.loc??$('loc').value.trim().toUpperCase();
+  try{ if(typeof Android.scanResult==='function') Android.scanResult(JSON.stringify(o)); else Android.scanStatus(o.title+(o.code?' · '+o.code:''),o.kind); }catch{}
+}
+function nativeSay(msg,kind){ nativeCard(kind==='loc'?{kind,title:'Ubicación tomada',code:String(msg).replace(/^Ubicación\s*/,''),count:false}:{kind,title:String(msg)}); }
+function nativeResult(r){
+  if(!NATIVE||!S.live||!r||r.needLoc) return;
+  const m=r.matches?.[0]?.row;
+  if(r.done?.count){ const d=r.done, q=d.entry.q, hasQ=q!=null&&q!=='', sob=hasQ&&d.total>+q;
+    nativeCard({kind:sob||(hasQ&&+q<=0)?'warn':'ok',title:`✓ Contado +${d.add}${sob?' · sobrante':''}`,code:d.entry.c,desc:d.entry.d,extra:`Contado ${d.total}${hasQ?' / Sistema '+q:''}${hasQ&&d.total<+q?' · faltan '+(+q-d.total):''}`}); return; }
+  if(r.status==='ok'||r.status==='conv'){
+    const prev=r.done?.prev, others=[...new Set(r.done?.otherLocs||[])];
+    const extra=[r.status==='conv'?'Etiqueta: '+r.input:'', cType(m.c), m.q!=null&&m.q!==''?'Exist. '+m.q:'', others.length?'También en '+others.join(', '):'', r.done?'':(S.mode==='count'?'Toca Contar abajo':'Toca Registrar abajo')].filter(Boolean).join(' · ');
+    nativeCard({kind:prev||!r.done?'warn':'ok', title:r.done?(prev?'Ya estaba registrado aquí':(r.status==='conv'?'✓ Registrado (convertido)':'✓ Registrado')):(r.status==='conv'?'Existe con otro formato':'Existe en la base'), code:m.c, desc:m.d, extra});
+  }
+  else if(r.status==='multi') nativeCard({kind:'warn',title:`${r.matches.length} coincidencias: elige abajo`,code:r.input,desc:r.matches.slice(0,3).map(x=>x.row.c).join(' · ')});
+  else { const sm=r.similar||[]; nativeCard({kind:'bad',title:'✗ No está en la base',code:r.input,desc:sm.length?`${sm.length} parecido${sm.length>1?'s':''}: revisa abajo`:'Sin parecidos',extra:sm[0]?`Ej.: ${sm[0].row.c} · ${sm[0].row.d||''}`:'Puedes registrarlo como no catalogado abajo'}); }
+}
+window.nativeScan=(v,fmt)=>{ $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
+window.nativeScanClosed=()=>{ S.live=false; };
+window.nativeText=lines=>{
+  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
+  let locSet='';
+  for(const l of lines){ const c=l.replace(/[\s.]/g,'').toUpperCase(); if(LOC_RE.test(c)&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la etiqueta'); locSet=c; break; } }
+  if(!S.ix){ nativeSay(locSet?'Ubicación '+locSet:'Primero carga una base',locSet?'loc':'bad'); return; }
+  const cands=[...new Set(lines.flatMap(l=>[l,...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=5&&!LOC_RE.test(x)))];
+  let best=null; const rank={ok:0,conv:1,multi:2,none:3};
+  for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
+  if(best&&best.status!=='none'){ $('q').value=best.input; if($('verify').checked) return verifyPrinted(best.input); handle(best,{focus:false,scroll:true}); nativeResult(best); }
+  else nativeSay(locSet?`Ubicación ${locSet} · no encontré un código`:'No encontré un código ni ubicación en el texto',locSet?'loc':'bad');
+};
+if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('btnLive').onclick=()=>{ S.live=true; focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
+$('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
+$('scanForm').onsubmit=e=>{ e.preventDefault(); runValidate($('q').value); };
+$('loc').onchange=()=>{ lsSet('loc',$('loc').value); setTimeout(flushPend,0); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} };
+
+// búsqueda por descripción
+let dT; $('descq').oninput=()=>{ clearTimeout(dT); dT=setTimeout(()=>{ const q=$('descq').value.trim(); if(!q||!S.ix){ if(!q) showResult(S.last?.status?S.last:null); return; }
+  const res=E.searchDesc(S.ix,q,40);
+  S.last={input:$('q').value.trim()||q,status:'none',matches:[],similar:res.map(row=>({row}))};
+  $('result').innerHTML=`<div class="card"><div class="st conv">${res.length?`${res.length>=40?'Más de 40':res.length} resultados para “${esc(q)}”`:'Sin resultados'}</div><div class="alt">${res.map((row,i)=>`<button type="button" data-sim="${i}"><span><code>${esc(row.c)}</code> ${esc(row.d)}</span><span>${row.q!=null?'Exist. '+esc(row.q):''}</span></button>`).join('')}</div><p class="small">Las descripciones del sistema van abreviadas (ej. “PI#ON” es piñón, “D.” es “de”). Prueba con pocas palabras.</p></div>`;
+},250); };
+
+/* ---------- fotos con Claude ---------- */
+function thumbOf(c){ try{ const k=Math.min(1,320/Math.max(c.width,c.height)); const t=document.createElement('canvas'); t.width=Math.round(c.width*k); t.height=Math.round(c.height*k); t.getContext('2d').drawImage(c,0,0,t.width,t.height); return t.toDataURL('image/jpeg',0.6); }catch{ return null; } }
+async function shrink(file,max=1600){
+  const img=await createImageBitmap(file); const k=Math.min(1,max/Math.max(img.width,img.height));
+  const c=document.createElement('canvas'); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return { blob:await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)), canvas:c };
+}
+function parseJSON(t){ const m=String(t).match(/\{[\s\S]*\}/); try{ return m?JSON.parse(m[0]):null; }catch{ return null; } }
+$('btnPhotoLabel').onclick=()=>$('photoLabel').click();
+$('btnPhotoPiece').onclick=()=>{ if(!S.sample) return status('La lectura por foto no está disponible en esta vista. Usa la búsqueda por descripción.','bad'); $('photoPiece').click(); };
+$('photoLabel').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  focusQ(false); status('Leyendo la foto…');
+  try{
+    const {blob,canvas}=await shrink(f);
+    let bar=null, sym='';
+    if('BarcodeDetector' in window){ try{ const det=new BarcodeDetector(); const codes=await det.detect(canvas); const hit=codes.find(c=>c.rawValue&&c.rawValue.length>=4); if(hit){ bar=hit.rawValue.replace(/^\*|\*$/g,'')||null; sym=SYM[hit.format]||hit.format||''; } }catch{} }
+    const thumb=thumbOf(canvas);
+    if(!S.sample){ if(!bar) return status('No encontré un código de barras legible. Escribe el código a mano.','bad'); $('q').value=bar; S.lastPhoto={for:bar,url:thumb}; status('Código de barras leído.','ok'); const r0=E.validate(S.ix||E.buildIndex([]),bar,S.rules,S.learn); r0.sym=sym; return handle(r0,{focus:false,scroll:true}); }
+    status(bar?'Código de barras leído. Buscando la ubicación en la foto…':'Pidiendo a Claude que lea la etiqueta…');
+    const out=await S.sample(`Eres un auxiliar de inventario de repuestos. Lee la etiqueta de la foto.${bar?` El código de barras ya se leyó y dice "${bar}".`:''} Devuelve SOLO JSON: {"codigo":"número de parte principal tal como está impreso","otros":["otros números que podrían ser el código"],"descripcion":"descripción impresa si hay","marca":"marca si se ve","tipo_barra":"simbología del código de barras si estás seguro (Code 128, Code 39, EAN-13, QR…); si no, vacío","ubicacion":"ubicación de bodega si aparece: suele estar escrita a mano con marcador en un papel o cinta pegada, con forma de letra + 2 dígitos + letra + 4 dígitos (ej. A02B0517, A03E0307); si no aparece, vacío"}. No inventes: si algo no se lee, déjalo vacío. Ignora lotes, fechas, cantidades y números de fábrica.`,{images:[blob],modelTier:'default'});
+    const j=parseJSON(out.text)||{};
+    const ub=String(j.ubicacion||'').replace(/\s+/g,'').toUpperCase();
+    if(ub) setLoc(ub);
+    const tries=[bar,j.codigo,...(j.otros||[])].filter(Boolean);
+    if(!tries.length) return status(`No pude leer el código en la foto${ub?' (ubicación '+ub+' tomada)':''}. Intenta otra más cerca y enfocada.`,'bad');
+    let best=null; for(const t of tries){ const r=E.validate(S.ix||E.buildIndex([]),t,S.rules,S.learn); if(!best||(best.status==='none'&&r.status!=='none')) best=r; if(r.status==='ok') break; }
+    best.sym=sym||String(j.tipo_barra||'').trim(); S.lastPhoto={for:best.input,url:thumb};
+    $('q').value=best.input; handle(best,{focus:false,scroll:true});
+    status(`Leído: ${[...new Set(tries)].join(' / ')}${j.descripcion?' · '+j.descripcion:''}${ub?' · Ubicación '+ub+' tomada de la foto':''}. Revisa que coincida con la etiqueta.`,'ok');
+  }catch(err){ status(err?.code==='not_granted'?'Sin permiso para usar Claude en esta página.':'No se pudo leer la foto: '+(err?.message||err),'bad'); }
+};
+$('photoPiece').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f||!S.sample) return;
+  if(!S.ix) return status('Primero carga una base.','bad');
+  status('Claude está identificando la pieza…');
+  try{
+    const {blob,canvas}=await shrink(f); const thumb=thumbOf(canvas);
+    const out=await S.sample(`Eres experto en repuestos de motocicleta y auxiliar de inventario. La foto muestra una pieza SIN etiqueta. 1) Identifica qué pieza es (en español). 2) Usa la herramienta "buscar" varias veces con palabras abreviadas como están en el sistema (ej. "PESA MANUBRIO", "SELLO BARRAS", "EMPAQUE CILINDR", "PI#ON", "BALERO") para encontrar códigos candidatos en la base. 3) Devuelve SOLO JSON: {"pieza":"qué es","rasgos":"rasgos visibles que distinguen el modelo","candidatos":[{"codigo":"","descripcion":"","razon":""}]} con máximo 6 candidatos tomados SOLO de los resultados de la herramienta. Si no puedes distinguir el modelo, dilo en rasgos.`,{images:[blob],modelTier:'default',tools:[{name:'buscar',description:'Busca en la base de inventario por palabras de la descripción (todas deben aparecer) o por parte de un código. Devuelve hasta 25 filas.',inputSchema:{type:'object',properties:{q:{type:'string',description:'palabras a buscar'}},required:['q']},execute:({q})=>E.searchDesc(S.ix,q,25).map(r=>({codigo:r.c,descripcion:r.d,existencia:r.q}))}]});
+    const j=parseJSON(out.text);
+    if(!j) return status('Claude no pudo identificar la pieza. Busca por descripción.','bad');
+    const cands=(j.candidatos||[]).map(c=>({row:S.ix.rows[(S.ix.byKey.get(E.key(c.codigo))||[])[0]],razon:c.razon})).filter(c=>c.row);
+    S.last={input:'(sin código) '+(j.pieza||''),status:'none',matches:[],similar:cands.map(c=>({row:c.row}))}; S.lastPhoto={for:S.last.input,url:thumb};
+    $('result').innerHTML=`<div class="card"><div class="st conv">Posible pieza: ${esc(j.pieza||'no identificada')}</div><p class="small" style="margin:0">${esc(j.rasgos||'')}</p><div class="alt">${cands.map((c,i)=>`<button type="button" data-sim="${i}"><span><code>${esc(c.row.c)}</code> ${esc(c.row.d)}<br><span class="small">${esc(c.razon||'')}</span></span><span>${c.row.q!=null?'Exist. '+esc(c.row.q):''}</span></button>`).join('')||'<p class="small">Sin candidatos en la base.</p>'}</div><p class="small">Es una sugerencia por foto: confírmala con el encargado antes de imprimir. Si no se confirma, regístrala como no catalogada.</p><button type="button" id="btnNC">Registrar como no catalogado</button></div>`;
+    status('Sugerencias listas.','ok'); focusQ(false); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}));
+  }catch(err){ status(err?.code==='not_granted'?'Sin permiso para usar Claude en esta página.':'No se pudo identificar: '+(err?.message||err),'bad'); }
+};
+
+/* ---------- cargar bases ---------- */
+$('btnFile').onclick=()=>$('fileIn').click();
+$('fileIn').onchange=e=>{ const f=e.target.files[0]; e.target.value=''; f&&readFile(f); };
+['dragover','dragenter'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').style.borderColor='var(--blue2)'}));
+['dragleave','drop'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').style.borderColor=''}));
+$('drop').addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; f&&readFile(f); });
+async function readFile(f){
+  status(`Leyendo ${f.name}…`);
+  try{
+    await loadScript(XLSX_URL);
+    const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    S.parsed={wb,name:f.name.replace(/\.[^.]+$/,'')};
+    $('mPreset').innerHTML='<option value="generico">Genéricas (solo guiones, ceros y bloques finales)</option><option value="moto">Repuestos de moto (Suzuki, Haojue, Keeway)</option>'+S.invs.map(i=>`<option value="copy:${esc(i.id)}">Copiar de “${esc(i.nombre)}”</option>`).join('');
+  $('mName').value=S.parsed.name; $('mSheet').innerHTML=wb.SheetNames.map(n=>`<option>${esc(n)}</option>`).join('');
+    pickSheet(); $('mapper').classList.remove('hide'); status('Revisa las columnas y guarda la base.');
+  }catch(err){ status('No se pudo leer el archivo: '+err.message,'bad'); }
+}
+function pickSheet(){
+  const ws=S.parsed.wb.Sheets[$('mSheet').value]; const aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+  S.parsed.aoa=aoa;
+  const HR=/COD|SKU|ITEM|PARTE|DESC|NOMBRE|EXIST|CANT|QTY|STOCK|UBIC/;
+  let h=0,best=-1; for(let i=0;i<Math.min(15,aoa.length);i++){ const sc=aoa[i].filter(v=>typeof v==='string'&&HR.test(E.foldTxt(v))).length*10+aoa[i].filter(v=>typeof v==='string'&&v.trim()).length; if(sc>best){best=sc;h=i;} if(sc>=20)break; }
+  $('mHead').value=h+1; mapCols();
+}
+function mapCols(){
+  const aoa=S.parsed.aoa; const h=Math.max(0,(+$('mHead').value||1)-1); const head=(aoa[h]||[]).map(v=>String(v).trim());
+  const opts=head.map((n,i)=>`<option value="${i}">${esc(n||'Columna '+(i+1))}</option>`).join('');
+  const find=re=>head.findIndex(n=>re.test(E.foldTxt(n)));
+  const set=(id,re,opt)=>{ $(id).innerHTML=(opt?'<option value="-1">(ninguna)</option>':'')+opts; const i=find(re); $(id).value=i>=0?i:(opt?-1:0); };
+  set('mCode',/COD|SKU|ITEM|PARTE|PART|ARTICULO/); set('mDesc',/DESC|NOMBRE|DETALLE/); set('mQty',/EXIST|CANT|QTY|STOCK|UNDS|SALDO/,true); set('mLoc',/UBIC|LOC|BIN|ESTANTE/,true);
+  if($('mDesc').value===$('mCode').value && head.length>1) $('mDesc').value=1;
+  preview();
+}
+function buildRows(){
+  const aoa=S.parsed.aoa; const h=Math.max(0,(+$('mHead').value||1)-1);
+  const ci=+$('mCode').value, di=+$('mDesc').value, qi=+$('mQty').value, li=+$('mLoc').value;
+  const rows=[], meta=[], skipped=[]; let numCodes=0;
+  for(let i=h+1;i<aoa.length;i++){ const r=aoa[i]; const raw=r[ci];
+    if(raw===''||raw==null){ if(r.some(v=>v!==''&&v!=null)) skipped.push({fila:i+1,c:'',d:di>=0?String(r[di]??''):'',why:'Fila con datos pero sin código'}); continue; }
+    const c=String(raw).trim();
+    if(!c||/^TOTAL(ES)?\b/i.test(c)||/^FILTROS/i.test(c)||/^X+$/i.test(c)||/^[^0-9A-Z]+$/i.test(c)){ skipped.push({fila:i+1,c,d:di>=0?String(r[di]??''):'',why:/^TOTAL/i.test(c)?'Fila de total en medio de los datos':/^X+$/i.test(c)?'Código de relleno (XXX)':'Fila que no es un producto'}); continue; }
+    if(typeof raw==='number') numCodes++;
+    const qv=qi>=0?r[qi]:'';
+    rows.push({c,d:di>=0?String(r[di]??'').trim():'',q:qi>=0&&qv!==''?+qv:null,u:li>=0?String(r[li]??'').trim():''});
+    meta.push({fila:i+1,num:typeof raw==='number',qraw:qv}); }
+  return {rows,numCodes,meta,skipped};
+}
+function reviewBase(B){
+  const {rows,meta,skipped}=B; const F=[]; const obs=[];
+  const add=(i,why)=>obs.push({Fila:meta[i].fila,Código:rows[i].c,Descripción:rows[i].d,Existencia:rows[i].q,Observación:why});
+  const byK=new Map(); rows.forEach((r,i)=>{ const k=E.key(r.c); (byK.get(k)||byK.set(k,[]).get(k)).push(i); });
+  const dups=[...byK.values()].filter(g=>g.length>1);
+  dups.forEach(g=>g.forEach(i=>add(i,`Repetido: ${g.map(j=>rows[j].c).join(' / ')}`)));
+  const withQ=dups.filter(g=>g.filter(i=>+rows[i].q>0).length>1).length;
+  F.push(['bad',dups.length,`grupos de códigos repetidos (mismo código escrito con o sin guiones o ceros)${withQ?`, ${withQ} con existencia en más de una fila`:''}`,dups.slice(0,4).map(g=>g.map(i=>rows[i].c).join(' = '))]);
+  const pairs=[]; for(const [k,g] of byK) if(k.length>6&&k.endsWith('000')&&byK.has(k.slice(0,-3))) pairs.push([rows[g[0]].c,rows[byK.get(k.slice(0,-3))[0]].c]);
+  pairs.forEach(([a,b])=>{ const i=rows.findIndex(r=>r.c===a); add(i,`Mismo código con y sin -000: ${a} / ${b}`); });
+  F.push(['warn',pairs.length,'pares con y sin “000” al final (probable duplicado)',pairs.slice(0,4).map(p=>p.join(' / '))]);
+  const nums=meta.map((m,i)=>m.num?i:-1).filter(i=>i>=0);
+  const zl=new Set(rows.filter((r,j)=>!meta[j].num&&/^0\d+$/.test(r.c)).map(r=>r.c.length)); const lost=nums.filter(i=>zl.has(rows[i].c.length+1));
+  nums.forEach(i=>add(i,'Código guardado como número en Excel: puede haber perdido ceros al inicio'));
+  F.push(['warn',nums.length,`códigos guardados como número (pueden haber perdido ceros iniciales${lost.length?`; ${lost.length} muy probablemente`:''})`,(lost.length?lost:nums).slice(0,4).map(i=>rows[i].c)]);
+  const noD=rows.map((r,i)=>r.d?-1:i).filter(i=>i>=0); noD.forEach(i=>add(i,'Sin descripción'));
+  F.push(['warn',noD.length,'filas sin descripción',noD.slice(0,4).map(i=>rows[i].c)]);
+  if($('mQty').value!=='-1'){
+    const neg=rows.map((r,i)=>r.q!=null&&r.q<0?i:-1).filter(i=>i>=0); neg.forEach(i=>add(i,'Existencia negativa'));
+    F.push(['bad',neg.length,'existencias negativas',neg.slice(0,4).map(i=>rows[i].c+' ('+rows[i].q+')')]);
+    const nan=rows.map((r,i)=>r.q!=null&&isNaN(r.q)?i:-1).filter(i=>i>=0); nan.forEach(i=>add(i,`Existencia no numérica: “${meta[i].qraw}”`));
+    F.push(['bad',nan.length,'existencias que no son número',nan.slice(0,4).map(i=>rows[i].c+' ('+meta[i].qraw+')')]);
+    const zero=rows.filter(r=>r.q==null||+r.q===0).length;
+    F.push(['ok',zero,'códigos sin existencia (no cuentan para el avance)',[]]);
+  }
+  const odd=rows.map((r,i)=>/\s/.test(r.c)||/[^0-9A-Z.\-\/]/i.test(r.c)?i:-1).filter(i=>i>=0); odd.forEach(i=>add(i,'Código con espacios o caracteres raros'));
+  F.push(['warn',odd.length,'códigos con espacios o caracteres raros',odd.slice(0,4).map(i=>JSON.stringify(rows[i].c))]);
+  skipped.forEach(x=>obs.push({Fila:x.fila,Código:x.c,Descripción:x.d,Existencia:'',Observación:x.why+' (no se carga)'}));
+  F.push(['bad',skipped.length,'filas que no son productos (totales, XXX, sin código): no se cargan',skipped.slice(0,4).map(x=>`fila ${x.fila}: ${x.c||'(vacío)'}`)]);
+  obs.sort((a,b)=>a.Fila-b.Fila);
+  return {F,obs};
+}
+function renderReview(R){
+  const shown=R.F.filter(f=>f[1]>0);
+  $('mReview').innerHTML=`<h4 style="margin:6px 0">Revisión de la base</h4><ul class="find">${shown.map(([k,n,t,ex])=>`<li class="${k}"><b>${n.toLocaleString('es')}</b> ${esc(t)}${ex.length?`<br><span class="small">Ej.: ${esc(ex.join(' · '))}</span>`:''}</li>`).join('')||'<li class="ok">Sin problemas encontrados.</li>'}</ul><p class="small">Los repetidos se cargan igual: al validar la app te pedirá elegir cuál es. Descarga la revisión para mandarla al cliente.</p>`;
+}
+function preview(){
+  const B=buildRows(); const {rows,numCodes}=B; S.review=reviewBase(B); renderReview(S.review);
+  $('mPrev').textContent=rows.slice(0,6).map(r=>[r.c,r.d,r.q??'',r.u].join('  |  ')).join('\n');
+  const conQ=rows.filter(r=>+r.q>0).length; const keys=new Set(rows.map(r=>E.key(r.c)));
+  $('mInfo').textContent=`${rows.length.toLocaleString('es')} filas · ${keys.size.toLocaleString('es')} códigos distintos (sin contar guiones ni ceros iniciales)${$('mQty').value!=='-1'?` · ${conQ.toLocaleString('es')} con existencia`:''}${numCodes?` · Ojo: ${numCodes} códigos vienen como número y pudieron perder ceros iniciales`:''}`;
+}
+['mSheet'].forEach(id=>$(id).onchange=pickSheet); $('mHead').onchange=mapCols; ['mCode','mDesc','mQty','mLoc'].forEach(id=>$(id).onchange=preview);
+$('btnReviewXlsx').onclick=async()=>{
+  if(!S.review) return; await loadScript(XLSX_URL);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Archivo',S.parsed?.name||''],['Hoja',$('mSheet').value],['Revisado',new Date().toLocaleString('es')],[],['Hallazgo','Cantidad','Ejemplos'],...S.review.F.map(([k,n,t,ex])=>[t,n,ex.join(' · ')])]),'Resumen');
+  const ws=XLSX.utils.json_to_sheet(S.review.obs); ws['!cols']=[{wch:7},{wch:20},{wch:34},{wch:10},{wch:60}];
+  XLSX.utils.book_append_sheet(wb,ws,'Observaciones');
+  await save(`Revision ${($('mName').value||'base').replace(/[^\w .-]+/g,'')}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]));
+};
+$('btnCancelBase').onclick=()=>{ $('mapper').classList.add('hide'); S.parsed=null; };
+$('btnSaveBase').onclick=async()=>{
+  const {rows}=buildRows(); if(!rows.length) return status('No hay filas con código.','bad');
+  const name=$('mName').value.trim()||'Inventario'; const id='inv'+Date.now(); const chunks=Math.ceil(rows.length/CHUNK);
+  const meta={id,nombre:name,creado:Date.now(),filas:rows.length,conExist:rows.filter(r=>+r.q>0).length,chunks};
+  $('btnSaveBase').disabled=true;
+  let rules=presetFor($('mPreset').value);
+  if(!rules){ const src=$('mPreset').value.slice(5); if(S.db){ try{ const sn=await S.db.doc(`inventarios/${src}/cfg/reglas`).get(); rules=sn.exists?sn.data().rules:E.PRESETS.moto; }catch{ rules=E.PRESETS.generico; } } else rules=lsGet('rules:'+src,E.PRESETS.generico); }
+  try{
+    await saveInvRules(id,rules);
+    if(S.db){
+      for(let n=0;n<chunks;n++){ const part=rows.slice(n*CHUNK,(n+1)*CHUNK).map(r=>[r.c,r.d,r.q,r.u]); await S.db.doc(`inventarios/${id}/chunks/c${String(n).padStart(4,'0')}`).set({id:'c'+n,r:part}); status(`Guardando base… ${Math.round((n+1)/chunks*100)}%`); }
+      await IDB.set('rows:'+id+':'+meta.creado,rows);
+      await S.db.doc(`inventarios/${id}`).set(meta);
+    } else {
+      await IDB.set('rows:'+id+':'+meta.creado,rows); S.invs=[meta,...S.invs]; await IDB.set('invs',S.invs); renderInvs();
+    }
+    lsSet('curInv',id); S.cur=null; $('mapper').classList.add('hide'); S.parsed=null; status(`Base "${name}" guardada.`,'ok');
+    setTimeout(()=>{ if(S.invs.some(i=>i.id===id)) selectInv(id); },300);
+  }catch(err){ status('No se pudo guardar la base: '+err.message,'bad'); }
+  $('btnSaveBase').disabled=false;
+};
+
+/* ---------- exportar ---------- */
+async function save(filename,data){
+  if(!S.dl) return status('Las descargas no están disponibles en esta vista.','bad');
+  try{ await S.dl.save({filename,data}); status('Archivo listo.','ok'); return true; }catch(e){ if(e?.code!=='declined') status('No se pudo guardar: '+(e?.message||e?.code),'bad'); return false; }
+}
+$('btnXlsx').onclick=async()=>{
+  if(!S.cur) return;
+  status('Preparando Excel…');
+  try{
+    await loadScript(XLSX_URL);
+    const regs=[...S.reg.values()].sort((a,b)=>a.t-b.t);
+    const rowOut=e=>({Código:e.c,Descripción:e.d,Existencia:e.q,Ubicación:e.loc,Estado:TAG[e.st]||e.st,Tipo:e.ty||cType(e.c),'Etiqueta leída':e.lab,'Tipo de barra':e.sym||'',Etiquetas:e.n,Impresa:e.imp?'Sí':'No',Verificada:e.ver?'Sí':'No',Quién:e.by||'',Confirmado:e.rev?'Sí':'',Fecha:new Date(e.t).toLocaleString('es')});
+    const done=new Set(regs.filter(e=>e.st!=='nc').map(e=>E.key(e.c)));
+    const hq=stats().hasQ; const pend=S.ix.rows.filter(r=>(hq?+r.q>0:true)&&!done.has(E.key(r.c))).map(r=>({Código:r.c,Descripción:r.d,Existencia:r.q,Ubicación:r.u}));
+    const s=stats();
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Inventario',S.meta.nombre],['Códigos objetivo',s.total],['Registrados',s.done],['Avance %',s.total?+(s.done/s.total*100).toFixed(2):0],['Faltan',s.total-s.done],['No catalogados',s.nc],['Convertidos o elegidos',s.conv],['Impresas',s.impN],['Verificadas',s.ver],['Por confirmar',s.queue],['Ritmo medido (códigos por persona/hora)',+prodData().rate.toFixed(1)],['Generado',new Date().toLocaleString('es')]]),'Resumen');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(regs.filter(e=>e.st!=='nc').map(rowOut)),'Registrados');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(regs.filter(e=>e.st==='nc').map(rowOut)),'No catalogados');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(pend.map(p=>({...p,Tipo:cType(p.Código)}))),'Pendientes');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(regs.filter(needsReview).map(rowOut)),'Por confirmar');
+    const P=prodData();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P.days.map(d=>({Día:d.k,Códigos:d.codes,Etiquetas:d.labels,'No catalogados':d.nc,Personas:d.people.size,Inicio:hm(d.first),Fin:hm(d.last),'Ritmo por persona/hora':+d.rate.toFixed(1)}))),'Por día');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P.days.flatMap(d=>[...d.people.values()].map(p=>({Día:d.k,Persona:p.p,Códigos:p.codes,Etiquetas:p.labels,'No catalogados':p.nc,Inicio:hm(p.first),Fin:hm(p.last),'Ritmo/hora':+p.rate.toFixed(1)})))),'Por persona');
+    const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+    await save(`Registro ${S.meta.nombre.replace(/[^\w .-]+/g,'')}.xlsx`,new Blob([buf]));
+  }catch(err){ status('No se pudo exportar: '+err.message,'bad'); }
+};
+const printList=()=>($('lwhich').value==='pend'?[...S.reg.values()].filter(e=>!e.imp):regView()).filter(e=>e.st!=='nc').sort((a,b)=>a.t-b.t);
+$('btnLM').onclick=async()=>{
+  if(!S.cur) return;
+  const list=printList(); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
+  const one=$('lmQty').value==='rows';
+  const rows=[]; for(const e of list){ const r={CODIGO:String(e.c),DESCRIPCION:String(e.d||''),UBICACION:String(e.loc||''),CANTIDAD:one?1:(e.n||1)}; if(one) for(let k=0;k<(e.n||1);k++) rows.push(r); else rows.push(r); }
+  status('Preparando archivo para LabelMatrix…');
+  try{
+    let data, name='Etiquetas LabelMatrix';
+    const fmt=$('lmFmt').value;
+    if(fmt==='csv'){
+      const q=v=>/[",;\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+      data='\ufeff'+['CODIGO,DESCRIPCION,UBICACION,CANTIDAD',...rows.map(r=>[r.CODIGO,r.DESCRIPCION,r.UBICACION,r.CANTIDAD].map(q).join(','))].join('\r\n'); name+='.csv';
+    } else {
+      await loadScript(XLSX_URL);
+      const ws=XLSX.utils.json_to_sheet(rows,{header:['CODIGO','DESCRIPCION','UBICACION','CANTIDAD']});
+      if(fmt==='xls'){
+        rows.forEach((r,i)=>{ const c=ws[XLSX.utils.encode_cell({r:i+1,c:0})]; if(c){ c.t='s'; c.z='@'; } });
+        const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Etiquetas');
+        const xls=XLSX.write(wb,{bookType:'biff8',type:'array'});
+        if(NATIVE){ data=new Blob([xls]); name+='.xls'; }
+        else { await loadScript(ZIP_URL); const zip=new JSZip(); zip.file('Etiquetas LabelMatrix.xls',xls);
+        data=await zip.generateAsync({type:'blob'}); name+='.zip'; }
+      } else {
+      ws['!cols']=[{wch:22},{wch:30},{wch:12},{wch:10}];
+      rows.forEach((r,i)=>{ const c=ws[XLSX.utils.encode_cell({r:i+1,c:0})]; if(c){ c.t='s'; c.z='@'; } });
+      const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Etiquetas');
+      data=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]); name+='.xlsx';
+      }
+    }
+    const ok=await save(name,data);
+    if(ok){ for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now()}); status(`${list.length} códigos (${rows.reduce((a,r)=>a+(+r.CANTIDAD||1),0)} etiquetas) en el archivo y marcados como impresos.`,'ok'); }
+  }catch(err){ status('No se pudo generar el archivo: '+err.message,'bad'); }
+};
+$('btnPdf').onclick=async()=>{
+  if(!S.cur) return;
+  const list=printList();
+  if(!list.length) return status('No hay etiquetas por imprimir.','bad');
+  status('Generando PDF…');
+  try{
+    await loadScript(PDF_URL);
+    const W=+$('lw').value||50, H=+$('lh').value||25, opt=$('lopt').value;
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:[W,H],orientation:W>H?'landscape':'portrait'});
+    const cv=document.createElement('canvas'); let first=true, count=0;
+    for(const e of list){ for(let k=0;k<(e.n||1);k++){
+      if(!first) pdf.addPage([W,H],W>H?'landscape':'portrait'); first=false; count++;
+      JsBarcode(cv,e.c,{format:'CODE128',width:3,height:90,displayValue:false,margin:0});
+      const textH=opt==='code'?H*0.22:H*0.38; const bh=H-textH-3; const bw=W-4;
+      pdf.addImage(cv.toDataURL('image/png'),'PNG',2,1.5,bw,bh);
+      pdf.setFont('helvetica','bold'); pdf.setFontSize(Math.min(11,H*0.36)); pdf.text(String(e.c),W/2,bh+1.5+H*0.12,{align:'center',maxWidth:W-2});
+      if(opt!=='code'){ pdf.setFont('helvetica','normal'); pdf.setFontSize(Math.min(8,H*0.26)); const line=(opt==='descloc'&&e.loc?e.loc+' · ':'')+String(e.d||''); pdf.text(line.slice(0,48),W/2,bh+1.5+H*0.25,{align:'center',maxWidth:W-2}); }
+    } }
+    const ok=await save(`Etiquetas ${new Date().toLocaleDateString('es').replace(/\//g,'-')}.pdf`,pdf.output('blob'));
+    if(ok){ for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now()}); status(`${count} etiquetas en el PDF y marcadas como impresas.`,'ok'); }
+  }catch(err){ status('No se pudo generar el PDF: '+err.message,'bad'); }
+};
+
+/* ---------- mapa por pasillo ---------- */
+function renderMap(){
+  const L=+$('mapLen').value||3, what=$('mapWhat').value;
+  const z=new Map(); const zone=loc=>{ const k=(loc||'(sin ubicación)').slice(0,L); if(!z.has(k)) z.set(k,{k,reg:new Set(),ver:new Set(),cnt:new Set(),pz:0,base:new Set()}); return z.get(k); };
+  for(const e of S.reg.values()){ const o=zone(e.loc); if(e.st!=='nc') o.reg.add(E.key(e.c)); if(e.ver) o.ver.add(E.key(e.c)); }
+    const rows=S.ix?.rows||[]; const hasU=rows.some(r=>r.u); const hasQ=rows.some(r=>r.q!=null&&r.q!=='');
+  if(hasU) for(const r of rows){ if(!r.u||(hasQ&&!(+r.q>0))) continue; zone(r.u).base.add(E.key(r.c)); }
+  const list=[...z.values()].sort((a,b)=>a.k.localeCompare(b.k));
+  const val=o=>what==='ver'?o.ver.size:what==='cnt'?o.cnt.size:o.reg.size;
+  const max=Math.max(1,...list.map(val));
+  const word={reg:'etiquetados',ver:'verificados',cnt:'contados'}[what];
+  $('mapInfo').textContent=list.length?(hasU?'La barra es el avance contra los códigos que la base pone en cada zona. Toca una zona para ver su registro.':'La base no trae ubicaciones: la barra compara las zonas entre sí. Toca una zona para ver su registro.'):'Todavía no hay registros con ubicación.';
+  $('mapTiles').innerHTML=list.map(o=>{ const v=val(o), tot=o.base.size, pct=hasU&&tot?Math.min(1,v/tot):v/max, done=hasU&&tot&&v>=tot;
+    return `<button type="button" class="tile" data-zone="${esc(o.k)}" style="${done?'border-color:var(--ok);background:var(--okbg)':''}"><b>${esc(o.k)}</b><span class="small">${v} ${word}${hasU&&tot?' de '+tot:''}</span>${what==='cnt'?`<span class="small">${o.pz.toLocaleString('es')} piezas</span>`:''}<span class="bar2"><i style="width:${(pct*100).toFixed(0)}%"></i></span></button>`; }).join('');
+}
+['mapLen','mapWhat'].forEach(id=>$(id).addEventListener('change',()=>renderReg()));
+$('mapTiles').onclick=e=>{ const t=e.target.closest('[data-zone]'); if(!t) return; const k=t.dataset.zone; S.sub=$('mapWhat').value==='cnt'?'cnt':'reg'; if(S.sub==='cnt') $('vq').value=k==='(sin ubicación)'?'':k; else { $('regq').value=k==='(sin ubicación)'?'':k; $('regf').value=''; } renderReg(); };
+
+/* ---------- conteo y variaciones ---------- */
+function varData(){
+  const sys=new Map(); for(const r of S.ix?.rows||[]){ const k=E.key(r.c); const o=sys.get(k)||{c:r.c,d:r.d,q:0}; o.q+=(+r.q||0); sys.set(k,o); }
+  const by=new Map();
+  for(const e of S.cnt.values()){ const k=E.key(e.c); const o=by.get(k)||{k,c:e.c,d:e.d,q:0,cnt:0,locs:new Map(),nc:e.st==='nc'}; by.set(k,o); o.cnt+=(+e.qty||0); for(const [p,n] of Object.entries(e.people||{[e.by||'Sin nombre']:+e.qty||0})) o.locs.set(p,(o.locs.get(p)||0)+n); }
+  for(const o of by.values()){ const s=sys.get(o.k); if(s){ o.q=s.q; o.c=s.c; o.d=s.d||o.d; } }
+  if($('vUncounted').checked) for(const [k,s] of sys) if(s.q>0&&!by.has(k)) by.set(k,{k,c:s.c,d:s.d,q:s.q,cnt:0,locs:new Map(),unc:true});
+  return [...by.values()].map(o=>({...o,dif:o.cnt-o.q,locTxt:[...o.locs].map(([l,n])=>`${l} (${n})`).join(', ')}));
+}
+const VF={dif:o=>o.dif!==0,falt:o=>o.dif<0,sobr:o=>o.dif>0&&o.q>0,cero:o=>o.q<=0&&o.cnt>0,ok:o=>o.dif===0,all:()=>true};
+const VFL={dif:'Con diferencia',falt:'Faltantes',sobr:'Sobrantes',cero:'Existencia 0 encontrados',ok:'Cuadrados',all:'Todos los contados'};
+function varView(){ const all=varData(); const f=VF[$('vFilter').value]||VF.dif; const q=E.foldTxt($('vq').value).trim();
+  return {all,list:all.filter(o=>f(o)&&(!q||E.foldTxt(`${o.c} ${o.d} ${o.locTxt}`).includes(q))).sort((a,b)=>Math.abs(b.dif)-Math.abs(a.dif)||a.c.localeCompare(b.c))}; }
+function varSum(all){ const c=all.filter(o=>!o.unc); const f=all.filter(o=>o.dif<0), so=all.filter(o=>o.dif>0&&o.q>0), z=all.filter(o=>o.q<=0&&o.cnt>0), ok=c.filter(o=>o.dif===0);
+  return {codes:c.length,pz:c.reduce((a,o)=>a+o.cnt,0),falt:f.length,faltU:-f.reduce((a,o)=>a+o.dif,0),sobr:so.length,sobrU:so.reduce((a,o)=>a+o.dif,0),cero:z.length,ceroU:z.reduce((a,o)=>a+o.cnt,0),ok:ok.length,acc:c.length?ok.length/c.length*100:0}; }
+function renderVar(){
+  const {all,list}=varView(); const v=varSum(all);
+  $('cntKpis').innerHTML=[['Códigos contados',v.codes.toLocaleString('es'),`${v.pz.toLocaleString('es')} piezas`],['Faltantes',v.falt.toLocaleString('es'),`${v.faltU.toLocaleString('es')} unidades`],['Sobrantes',v.sobr.toLocaleString('es'),`${v.sobrU.toLocaleString('es')} unidades`],['Exist. 0 encontrados',v.cero.toLocaleString('es'),`${v.ceroU.toLocaleString('es')} unidades`],['Exactitud',v.acc.toFixed(1)+' %',`${v.ok.toLocaleString('es')} códigos cuadrados`]]
+    .map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(b)}</span><span class="small">${esc(c)}</span></div>`).join('');
+  $('varBody').innerHTML=list.slice(0,300).map(o=>`<tr><td><code>${esc(o.c)}</code>${o.nc?' <span class="tag nc">No catalogado</span>':''}</td><td>${esc(o.d)}</td><td>${o.q.toLocaleString('es')}</td><td>${o.cnt.toLocaleString('es')}</td><td style="font-weight:700;color:${o.dif<0?'var(--bad)':o.dif>0?'var(--warn)':'var(--ok)'}">${o.dif>0?'+':''}${o.dif.toLocaleString('es')}</td><td class="small">${esc(o.unc?'no contado':o.locTxt)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Nada que mostrar. Cambia a “Contar piezas” en Validar para empezar el conteo.</td></tr>';
+  $('varMore').textContent=list.length>300?`Se muestran 300 de ${list.length.toLocaleString('es')}. El PDF y el Excel llevan todos.`:'';
+}
+['vFilter','vq','vUncounted'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
+$('btnVarPdf').onclick=async()=>{
+  if(!S.cur) return; const {all,list}=varView(); if(!list.length) return status('No hay variaciones con ese filtro.','bad');
+  status('Generando Reporte de Variaciones…');
+  try{
+    await loadScript(PDF_URL); const v=varSum(all);
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'landscape'}); const W=297,H=210,M=12;
+    const cols=[['Código',38],['Descripción',86],['Sistema',22],['Contado',22],['Diferencia',24],['Contado por',W-2*M-192]];
+    const head=y=>{ pdf.setFillColor(18,64,224); pdf.rect(M,y,W-2*M,7,'F'); pdf.setTextColor(255); pdf.setFont('helvetica','bold'); pdf.setFontSize(9); let x=M; for(const [t,w] of cols){ pdf.text(t,x+1.5,y+4.8); x+=w; } pdf.setTextColor(20); return y+7; };
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(18); pdf.setTextColor(20); pdf.text('Reporte de Variaciones',M,M+6);
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(10); pdf.setTextColor(90);
+    pdf.text(`${S.meta?.nombre||''} · ${new Date().toLocaleString('es')} · ${VFL[$('vFilter').value]}${$('vUncounted').checked?' · no contados como faltantes':''}`,M,M+12);
+    pdf.text(`Contados: ${v.codes} códigos (${v.pz} piezas) · Faltantes: ${v.falt} (${v.faltU} u) · Sobrantes: ${v.sobr} (${v.sobrU} u) · Exist. 0 encontrados: ${v.cero} · Exactitud: ${v.acc.toFixed(1)} %`,M,M+17);
+    let y=head(M+21); pdf.setFont('helvetica','normal'); pdf.setFontSize(8.5);
+    list.forEach((o,i)=>{
+      if(y>H-M-6){ pdf.addPage(); y=head(M); pdf.setFont('helvetica','normal'); pdf.setFontSize(8.5); }
+      if(i%2){ pdf.setFillColor(242,244,250); pdf.rect(M,y,W-2*M,6,'F'); }
+      let x=M; const cells=[o.c,o.d||'',String(o.q),String(o.cnt),(o.dif>0?'+':'')+o.dif,o.unc?'no contado':o.locTxt];
+      cells.forEach((t,j)=>{ const w=cols[j][1]; if(j===4) pdf.setTextColor(o.dif<0?179:o.dif>0?138:11,o.dif<0?38:o.dif>0?90:107,o.dif<0?30:o.dif>0?0:53); let s=String(t); while(s.length>2&&pdf.getTextWidth(s)>w-3) s=s.slice(0,-2); if(s!==String(t)) s=s.slice(0,-1)+'…'; pdf.text(s,j>=2&&j<=4?x+w-2:x+1.5,y+4.2,{align:j>=2&&j<=4?'right':'left'}); pdf.setTextColor(20); x+=w; });
+      y+=6;
+    });
+    const n=pdf.getNumberOfPages(); for(let i=1;i<=n;i++){ pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(120); pdf.text(`Página ${i} de ${n}`,W-M,H-6,{align:'right'}); }
+    await save(`Reporte de Variaciones ${new Date().toLocaleDateString('es').replace(/\//g,'-')}.pdf`,pdf.output('blob'));
+  }catch(err){ status('No se pudo generar el PDF: '+err.message,'bad'); }
+};
+$('btnVarXlsx').onclick=async()=>{
+  if(!S.cur) return; const {all,list}=varView(); status('Preparando Excel…');
+  try{ await loadScript(XLSX_URL); const v=varSum(all); const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Reporte de Variaciones'],['Inventario',S.meta?.nombre||''],['Fecha',new Date().toLocaleString('es')],['Filtro',VFL[$('vFilter').value]],[],['Códigos contados',v.codes],['Piezas contadas',v.pz],['Faltantes (códigos)',v.falt],['Faltantes (unidades)',v.faltU],['Sobrantes (códigos)',v.sobr],['Sobrantes (unidades)',v.sobrU],['Existencia 0 encontrados',v.cero],['Exactitud %',+v.acc.toFixed(1)]]),'Resumen');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(list.map(o=>({Código:o.c,Descripción:o.d,Sistema:o.q,Contado:o.cnt,Diferencia:o.dif,'Contado por':o.unc?'no contado':o.locTxt}))),'Variaciones');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([...S.cnt.values()].sort((a,b)=>String(a.c).localeCompare(String(b.c))).map(e=>({Código:e.c,Descripción:e.d,Contado:e.qty,Sistema:e.q,Diferencia:(+e.qty||0)-(+e.q||0),'Contado por':Object.entries(e.people||{}).map(([p,n])=>`${p} (${n})`).join(', '),'Etiqueta leída':e.lab,'Último':new Date(e.t).toLocaleString('es')}))),'Conteo');
+    await save(`Variaciones ${(S.meta?.nombre||'').replace(/[^\w .-]+/g,'')}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]));
+  }catch(err){ status('No se pudo generar el Excel: '+err.message,'bad'); }
+};
+
+/* ---------- pistola Bluetooth (modo teclado) ---------- */
+(()=>{ let buf='', last=0;
+  addEventListener('keydown',e=>{
+    if(!$('gunOn').checked) return;
+    const a=document.activeElement, tag=a&&a.tagName;
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||a?.isContentEditable) return;
+    if(!$('pinDlg').classList.contains('hide')||!$('dlg').classList.contains('hide')) return;
+    const now=performance.now();
+    if(e.key==='Enter'||e.key==='Tab'){
+      if(buf.length>=3&&now-last<250){ e.preventDefault(); const v=buf; buf=''; if(location.hash&&location.hash!=='#validar') location.hash='#validar'; $('q').value=v; runValidate(v,{focus:false,scroll:true}); }
+      buf=''; return; }
+    if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ if(now-last>150) buf=''; buf+=e.key; last=now; }
+  });
+})();
+['reqLoc','gunOn'].forEach(id=>$(id).addEventListener('change',()=>{ lsSet(id,$(id).checked); if(id==='reqLoc'&&!$(id).checked) S.pend=null; }));
+
+/* ---------- etiquetas de ubicación ---------- */
+function luList(){
+  const lines=$('luList').value.split('\n').map(x=>x.trim().toUpperCase()).filter(Boolean);
+  if(lines.length) return {list:lines};
+  const a=$('luFrom').value.trim().toUpperCase(), b=$('luTo').value.trim().toUpperCase();
+  if(!a) return {list:[]}; if(!b) return {list:[a]};
+  const ma=a.match(/^(.*?)(\d+)$/), mb=b.match(/^(.*?)(\d+)$/);
+  if(!ma||!mb||ma[1]!==mb[1]) return {err:'“Desde” y “Hasta” deben empezar igual y terminar en número (ej. A01A0001 y A01A0050).',list:[]};
+  const w=ma[2].length, x=+ma[2], y=+mb[2], st=Math.max(1,+$('luStep').value||1);
+  if(y<x) return {err:'“Hasta” es menor que “Desde”.',list:[]};
+  if((y-x)/st>3000) return {err:'Son demasiadas: máximo 3000 por vez.',list:[]};
+  const out=[]; for(let i=x;i<=y;i+=st) out.push(ma[1]+String(i).padStart(w,'0')); return {list:out};
+}
+function luRefresh(){ const {list,err}=luList(); const cp=Math.max(1,+$('luCopies').value||1); const bad=list.filter(l=>!LOC_RE.test(l));
+  $('luInfo').innerHTML=err?`<span style="color:var(--bad)">${esc(err)}</span>`:list.length?`${list.length.toLocaleString('es')} ubicaciones · ${(list.length*cp).toLocaleString('es')} etiquetas · de ${esc(list[0])} a ${esc(list[list.length-1])}${bad.length?`<br><span style="color:var(--warn)">${bad.length} no tienen el formato que la app reconoce como ubicación al escanear (letra, 2 números, letra, 3 o 4 números, ej. A02B0517): ${esc(bad.slice(0,3).join(', '))}</span>`:''}`:'Escribe un rango o una lista.'; }
+['luFrom','luTo','luStep','luCopies','luList'].forEach(id=>$(id).addEventListener('input',luRefresh));
+async function saveTable(rows,header,base){
+  const fmt=$('lmFmt').value; let data,name=base;
+  if(fmt==='csv'){ const q=v=>/[",;\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':String(v); data='\ufeff'+[header.join(','),...rows.map(r=>header.map(h=>q(r[h]??'')).join(','))].join('\r\n'); name+='.csv'; }
+  else { await loadScript(XLSX_URL); const ws=XLSX.utils.json_to_sheet(rows,{header}); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Etiquetas');
+    if(fmt==='xls'){ const x=XLSX.write(wb,{bookType:'biff8',type:'array'}); if(NATIVE){ data=new Blob([x]); name+='.xls'; } else { await loadScript(ZIP_URL); const z=new JSZip(); z.file(base+'.xls',x); data=await z.generateAsync({type:'blob'}); name+='.zip'; } }
+    else { data=new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]); name+='.xlsx'; } }
+  return save(name,data);
+}
+$('luLM').onclick=async()=>{ const {list,err}=luList(); if(err||!list.length) return status(err||'Escribe un rango o una lista.','bad'); const cp=Math.max(1,+$('luCopies').value||1);
+  await saveTable(list.map(l=>({UBICACION:l,CANTIDAD:cp})),['UBICACION','CANTIDAD'],'Ubicaciones LabelMatrix'); };
+$('luPdf').onclick=async()=>{ const {list,err}=luList(); if(err||!list.length) return status(err||'Escribe un rango o una lista.','bad');
+  const cp=Math.max(1,+$('luCopies').value||1); status('Generando PDF de ubicaciones…');
+  try{ await loadScript(PDF_URL); const W=+$('lw').value||50, H=+$('lh').value||25;
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:[W,H],orientation:W>H?'landscape':'portrait'}); const cv=document.createElement('canvas'); let first=true;
+    for(const l of list) for(let k=0;k<cp;k++){ if(!first) pdf.addPage([W,H],W>H?'landscape':'portrait'); first=false;
+      pdf.setFont('helvetica','bold'); pdf.setFontSize(Math.min(28,H*0.9)); pdf.text(l,W/2,H*0.32,{align:'center',maxWidth:W-2});
+      JsBarcode(cv,l,{format:'CODE128',width:3,height:80,displayValue:false,margin:0}); pdf.addImage(cv.toDataURL('image/png'),'PNG',3,H*0.42,W-6,H*0.5); }
+    await save(`Ubicaciones ${list[0]}${list.length>1?' a '+list[list.length-1]:''}.pdf`,pdf.output('blob'));
+  }catch(err2){ status('No se pudo generar el PDF: '+err2.message,'bad'); } };
+$('luPrint').onclick=async()=>{ const {list,err}=luList(); if(err||!list.length) return status(err||'Escribe un rango o una lista.','bad'); const cp=Math.max(1,+$('luCopies').value||1);
+  await printItems(list.map(l=>({c:l,n:cp,isLoc:true}))); };
+
+/* ---------- impresora directa (app Android) ---------- */
+const PR_DEF={lang:'zpl',conn:'tcp',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50,h:25,opt:'desc'};
+const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
+const prReady=()=>{ const c=prCfg(); return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
+const ascii=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?');
+const bcMods=code=>11*String(code).length+35;
+function zplLabel(it,c){
+  const dpm=c.dpi/25.4, W=Math.round(c.w*dpm), H=Math.round(c.h*dpm), m=Math.round(1.5*dpm), ze=t=>String(t??'').replace(/[\^~]/g,' ');
+  const code=String(it.c), n=Math.max(1,it.n||1);
+  const fit=(avail)=>Math.max(1,Math.min(4,Math.floor(avail/bcMods(code))));
+  if(it.isLoc){ const fs=Math.round(H*0.3), bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
+    return `^XA^CI28^PW${W}^LL${H}^LH0,0^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS^PQ${n}^XZ`; }
+  const hasD=c.opt!=='code', txt=c.opt==='descloc'&&it.loc?`${it.loc} · ${it.d||''}`:(it.d||'');
+  const bh=Math.round(H*(hasD?0.42:0.6)), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2)), fs=Math.round(H*0.15), fs2=Math.round(H*0.12);
+  let z=`^XA^CI28^PW${W}^LL${H}^LH0,0^FO${x},${m}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS^FO0,${m+bh+Math.round(dpm)}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS`;
+  if(hasD&&txt) z+=`^FO${m},${m+bh+fs+Math.round(1.5*dpm)}^A0N,${fs2},${fs2}^FB${W-2*m},2,0,C^FD${ze(txt.slice(0,70))}^FS`;
+  return z+`^PQ${n}^XZ`;
+}
+function tsplLabel(it,c){
+  const dpm=c.dpi/25.4, W=Math.round(c.w*dpm), H=Math.round(c.h*dpm), m=Math.round(1.5*dpm), tq=t=>ascii(t).replace(/"/g,"'");
+  const code=String(it.c), n=Math.max(1,it.n||1), big=c.dpi>=300?2:1;
+  const fit=(avail)=>Math.max(1,Math.min(4,Math.floor(avail/bcMods(code))));
+  let t=`SIZE ${c.w} mm,${c.h} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n`;
+  if(it.isLoc){ const bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
+    t+=`TEXT ${Math.round(W/2)},${m},"5",0,${big},${big},2,"${tq(code)}"\r\nBARCODE ${x},${Math.round(H*0.45)},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\n`; }
+  else { const hasD=c.opt!=='code', txt=c.opt==='descloc'&&it.loc?`${it.loc} - ${it.d||''}`:(it.d||'');
+    const bh=Math.round(H*(hasD?0.42:0.6)), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
+    t+=`BARCODE ${x},${m},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\nTEXT ${Math.round(W/2)},${m+bh+Math.round(dpm)},"3",0,${big},${big},2,"${tq(code)}"\r\n`;
+    if(hasD&&txt) t+=`TEXT ${Math.round(W/2)},${m+bh+Math.round(5*dpm)},"2",0,${big},${big},2,"${tq(txt.slice(0,Math.round(c.w*0.9)))}"\r\n`; }
+  return t+`PRINT 1,${n}\r\n`;
+}
+function sendPrint(data){ const c=prCfg(); return new Promise(res=>{ const id='p'+Date.now()+Math.random().toString(36).slice(2,6); (window.__pr||(window.__pr={}))[id]=res; Android.printRaw(id,JSON.stringify({conn:c.conn,ip:c.ip,port:+c.port||9100,bt:c.bt}),data); setTimeout(()=>{ if(window.__pr[id]){ delete window.__pr[id]; res('ERROR:la impresora no respondió'); } },60000); }); }
+window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window.__pr[id]; f(r); } };
+async function printItems(items){
+  if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
+  const c=prCfg(), total=items.reduce((a,b)=>a+Math.max(1,b.n||1),0);
+  const data=items.map(it=>c.lang==='tspl'?tsplLabel(it,c):zplLabel(it,c)).join(c.lang==='tspl'?'':'\n');
+  status(`Enviando ${total} etiquetas a la impresora…`);
+  const r=await sendPrint(data);
+  if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora.`,'ok'); return true; }
+  status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); return false;
+}
+$('btnPrint').onclick=async()=>{ if(!S.cur) return; const list=printList(); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
+  if(await printItems(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1})))) for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now()}); };
+function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt;
+  if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
+function prConnUI(){ const bt=$('prConn').value==='bt'; $('prIpBox').classList.toggle('hide',bt); $('prPortBox').classList.toggle('hide',bt); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); }
+function prVis(){ const r=prReady(); $('btnPrint').classList.toggle('hide',!r); $('luPrint').classList.toggle('hide',!r); }
+$('prConn').onchange=prConnUI;
+$('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.error){ $('prMsg').textContent=j.error; return; }
+  $('prBt').innerHTML=j.devices.length?j.devices.map(d=>`<option value="${esc(d.address)}">${esc(d.name||d.address)}</option>`).join(''):'<option value="">No hay impresoras emparejadas: emparéjala en Ajustes › Bluetooth</option>';
+  $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
+$('prSave').onclick=()=>{ const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value});
+  prVis(); $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
+$('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const ok=await printItems([{c:'17700M67P00',d:'ETIQUETA DE PRUEBA',loc:'A01A0001',n:1}]); $('prMsg').textContent=ok?'Prueba enviada. Si sale cortada, ajusta ancho, alto y resolución.':'No llegó a la impresora: revisa IP, puerto, que esté encendida y en la misma red.'; };
+
+/* ---------- PIN del encargado ---------- */
+async function sha(t){ const raw='validador:'+t; try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }catch{ let h=5381; for(const ch of raw) h=((h*33)^ch.charCodeAt(0))>>>0; return 'd'+h.toString(16); } }
+function askPin(msg){ return new Promise(res=>{ $('pinMsg').textContent=msg||'Esta acción la autoriza el encargado.'; $('pinIn').value=''; $('pinDlg').classList.remove('hide'); setTimeout(()=>$('pinIn').focus(),60);
+  const done=v=>{ $('pinDlg').classList.add('hide'); $('pinForm').onsubmit=null; $('pinNo').onclick=null; res(v); };
+  $('pinForm').onsubmit=e=>{ e.preventDefault(); done($('pinIn').value.trim()); }; $('pinNo').onclick=()=>done(null); }); }
+async function needPin(){ if(!S.pinHash||Date.now()<S.pinUntil) return true;
+  for(let i=0;i<3;i++){ const p=await askPin(i?'PIN incorrecto. Intenta otra vez.':''); if(p==null) return false; if(await sha(p)===S.pinHash){ S.pinUntil=Date.now()+600000; return true; } }
+  status('PIN incorrecto.','bad'); return false; }
+async function loadPin(id){ S.pinHash=null; S.pinUntil=0;
+  try{ if(S.db){ const sn=await withTimeout(S.db.doc(`inventarios/${id}/cfg/seguridad`).get(),8000,'tiempo'); if(sn.exists) S.pinHash=sn.data().pin||null; } else S.pinHash=lsGet('pin:'+id,null); }catch{}
+  if(S.cur===id) renderPinState(); }
+function renderPinState(){ $('pinState').textContent=!S.cur?'Carga una base para ponerle PIN.':S.pinHash?`“${S.meta?.nombre||''}” tiene PIN de encargado.`:`“${S.meta?.nombre||''}” no tiene PIN: cualquiera puede confirmar y borrar.`; }
+async function savePin(h){ if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/seguridad`).set({id:'seguridad',pin:h,t:Date.now()}); else lsSet('pin:'+S.cur,h); S.pinHash=h; renderPinState(); }
+$('pinSet').onclick=async()=>{ if(!S.cur) return status('Primero carga una base.','bad'); const v=$('pinNew').value.trim();
+  if(!/^\d{4,12}$/.test(v)) return status('El PIN debe tener de 4 a 12 números.','bad'); if(S.pinHash&&!await needPin()) return;
+  await savePin(await sha(v)); S.pinUntil=Date.now()+600000; $('pinNew').value=''; status('PIN guardado.','ok'); };
+$('pinOff').onclick=async()=>{ if(!S.cur||!S.pinHash) return; if(!await needPin()) return; if(!await ask('¿Quitar el PIN de este inventario?')) return; await savePin(null); status('PIN quitado.','ok'); };
+
+/* ---------- Firebase y actualizaciones (app Android) ---------- */
+function fbRender(){ let o=null; try{ o=JSON.parse(localStorage.getItem('fbcfg')||'null'); }catch{} const off=lsGet('fbOff',false); const cfg=off?null:(o&&o.apiKey?o:(window.FIREBASE_CONFIG&&!/PEGA/i.test(window.FIREBASE_CONFIG.apiKey||'')?window.FIREBASE_CONFIG:null));
+  $('fbState').textContent=S.db?`Conectado a Firebase (proyecto ${cfg?.projectId||'?'}). El avance se comparte con los otros teléfonos.`:cfg?`Configurado para el proyecto ${cfg.projectId}, pero no se pudo conectar (¿sin internet la primera vez?). Los datos quedan en este teléfono.`:'Sin Firebase: los datos quedan solo en este teléfono.'; }
+$('fbSave').onclick=async()=>{ const t=$('fbCfg').value; const o={}; for(const m of t.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g)) o[m[1]]=m[2];
+  if(!o.apiKey||!o.projectId) return status('No encontré apiKey y projectId en lo que pegaste.','bad');
+  if(!await ask(`¿Conectar con el proyecto ${o.projectId}? La app se reinicia. Lo que hiciste sin Firebase se queda solo en este teléfono: vuelve a subir la base ya conectado.`)) return;
+  localStorage.setItem('fbcfg',JSON.stringify(o)); lsSet('fbOff',false); location.reload(); };
+$('fbClear').onclick=async()=>{ if(!await ask('¿Dejar de sincronizar y trabajar solo en este teléfono? La app se reinicia.')) return; lsSet('fbOff',true); location.reload(); };
+const verCode=()=>{ try{ return +Android.versionCode(); }catch{ return 0; } };
+function updRender(){ try{ $('updState').textContent=`Versión instalada: ${Android.version()} (${verCode()}).`; }catch{} $('updUrl').value=lsGet('updUrl',''); }
+async function checkUpdate(silent){ const url=$('updUrl').value.trim()||lsGet('updUrl',''); if(!url){ if(!silent) status('Escribe la dirección del archivo de versión.','bad'); return; } lsSet('updUrl',url);
+  let j; try{ const t=Android.httpGet(url); if(String(t).startsWith('ERROR')) throw new Error(t.slice(6)); j=JSON.parse(t); }catch(e){ if(!silent) status('No se pudo revisar: '+e.message,'bad'); return; }
+  if(!(+j.versionCode>verCode())){ if(!silent) status(`Ya tienes la última versión (${Android.version()}).`,'ok'); return; }
+  if(await ask(`Hay una versión nueva: ${j.versionName||j.versionCode}${j.notas?'\n\n'+j.notas:''}\n\n¿Descargar e instalar?`)){ status('Descargando actualización…'); Android.installUpdate(String(j.url)); } }
+window.nativeUpdate=(msg,kind)=>status(msg,kind);
+$('updCheck').onclick=()=>checkUpdate(false);
+function setupMas(){
+  document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
+  $('natNote').textContent=NATIVE?'':'Impresora directa, Firebase y actualizaciones están en la app Android.';
+  if(NATIVE){ prLoad(); fbRender(); updRender(); if(lsGet('updUrl','')) setTimeout(()=>checkUpdate(true),4000); }
+  luRefresh(); renderPinState();
+}
+
+/* ---------- arranque ---------- */
+$('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); $('reqLoc').checked=lsGet('reqLoc',true); $('gunOn').checked=lsGet('gunOn',true);
+loadRules(); route();
+status('Conectando…');
+(async()=>{
+  const c=window.claude;
+  const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
+  S.db=db; S.dl=dl; S.sample=sm;
+  $('btnPhotoPiece').classList.toggle('hide',!sm);
+  if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
+  $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;
+  if(!db) status('Sin conexión a la nube: los datos se guardan solo en este dispositivo.');
+  listInvs(); setupMas();
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q,#loc,#nlab,#descq,#regq,#lw,#lh,#lmFmt,#lmQty,#who,#cPeople,#cHours,#cDays,#cRate,#pendq').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Validador" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/cobalto</item>
+        <item name="colorPrimaryDark">@color/cobalto</item>
+        <item name="colorAccent">@color/cobalto</item>
+        <item name="android:statusBarColor">@color/cobalto</item>
+        <item name="android:windowBackground">@color/blanco</item>
+    </style>
+</resources>

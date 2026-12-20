@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo la app (con sesión anónima de Firebase) puede leer y escribir
+    match /inventarios/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

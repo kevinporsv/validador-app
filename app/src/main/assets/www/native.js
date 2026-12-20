@@ -1,0 +1,88 @@
+/* Puente entre la página y la app Android: base de datos en Firebase, guardar archivos y librerías locales. */
+window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf: 'vendor/jspdf.umd.min.js' };
+(function () {
+  const A = window.Android;
+  const toB64 = data => new Promise((res, rej) => {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: 'text/plain;charset=utf-8' });
+    const fr = new FileReader();
+    fr.onload = () => res(String(fr.result).split(',')[1] || '');
+    fr.onerror = () => rej(fr.error);
+    fr.readAsDataURL(blob);
+  });
+  const mimeOf = n =>
+    /\.xlsx$/i.test(n) ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' :
+    /\.xls$/i.test(n) ? 'application/vnd.ms-excel' :
+    /\.csv$/i.test(n) ? 'text/csv' :
+    /\.pdf$/i.test(n) ? 'application/pdf' :
+    /\.zip$/i.test(n) ? 'application/zip' : 'application/octet-stream';
+
+  const downloads = {
+    async save({ filename, data }) {
+      if (!A) throw new Error('Solo disponible en la app');
+      const r = A.saveFile(filename, await toB64(data), mimeOf(filename));
+      if (String(r).startsWith('ERROR')) throw new Error(String(r).slice(6));
+      return true;
+    }
+  };
+
+  // Las escrituras quedan guardadas en el teléfono al instante y se suben solas cuando hay internet.
+  // No esperamos la confirmación del servidor para que la app no se quede trabada sin señal.
+  const quick = p => Promise.race([p, new Promise(r => setTimeout(r, 1500))]);
+  // Firestore no acepta listas dentro de listas (las filas de la base y las reglas lo son):
+  // esas se guardan como texto JSON y se reconstruyen al leer.
+  const enc = v => {
+    if (Array.isArray(v)) return v.some(x => Array.isArray(x)) ? { __json: JSON.stringify(v) } : v.map(enc);
+    if (v && typeof v === 'object' && !(v instanceof Date)) { const o = {}; for (const k in v) if (v[k] !== undefined) o[k] = enc(v[k]); return o; }
+    return v;
+  };
+  const dec = v => {
+    if (Array.isArray(v)) return v.map(dec);
+    if (v && typeof v === 'object') {
+      const ks = Object.keys(v);
+      if (ks.length === 1 && ks[0] === '__json' && typeof v.__json === 'string') return JSON.parse(v.__json);
+      const o = {}; for (const k of ks) o[k] = dec(v[k]); return o;
+    }
+    return v;
+  };
+  const snapDoc = s => ({ id: s.id, exists: s.exists, data: () => dec(s.data()) });
+  const snapCol = q => ({ docs: q.docs.map(snapDoc), size: q.size, empty: q.empty });
+  const wrap = fs => ({
+    doc: path => {
+      const d = fs.doc(path);
+      return { get: () => d.get().then(snapDoc), set: v => quick(d.set(enc(v))), delete: () => quick(d.delete()) };
+    },
+    collection: path => {
+      const c = fs.collection(path);
+      return { get: () => c.get().then(snapCol), onSnapshot: (ok, err) => c.onSnapshot(q => ok(snapCol(q)), err) };
+    }
+  });
+
+  let dbP = null;
+  function db() {
+    return dbP ||= (async () => {
+      let cfg = window.FIREBASE_CONFIG;
+      try {
+        const o = JSON.parse(localStorage.getItem('fbcfg') || 'null');
+        if (o && o.apiKey) cfg = o;
+        if (JSON.parse(localStorage.getItem('fbOff') || 'false')) cfg = null;
+      } catch (e) { /* configuración local dañada: se usa la del archivo */ }
+      if (!window.firebase || !cfg || !cfg.apiKey || /PEGA/i.test(cfg.apiKey) || !cfg.projectId) throw new Error('Firebase sin configurar');
+      firebase.initializeApp(cfg);
+      const fs = firebase.firestore();
+      try { fs.settings({ ignoreUndefinedProperties: true, merge: true }); } catch (e) { }
+      try { await fs.enablePersistence({ synchronizeTabs: false }); } catch (e) { /* ya activa o no soportada */ }
+      const auth = firebase.auth();
+      const user = await new Promise(res => { const un = auth.onAuthStateChanged(u => { un(); res(u); }); });
+      if (!user) await Promise.race([auth.signInAnonymously(), new Promise((_, r) => setTimeout(() => r(new Error('sin internet')), 15000))]);
+      return wrap(fs);
+    })();
+  }
+
+  window.claude = {
+    use(name) {
+      if (name === 'db') return db();
+      if (name === 'downloads') return Promise.resolve(downloads);
+      return Promise.reject(new Error('no disponible'));
+    }
+  };
+})();

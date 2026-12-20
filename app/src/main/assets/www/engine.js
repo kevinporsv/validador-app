@@ -1,0 +1,191 @@
+// Motor de conversión y búsqueda de códigos.
+// Funciona en el navegador (window.Engine) y en Node (module.exports) para pruebas.
+(function (root) {
+  const norm = s => String(s ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const key = s => norm(s).replace(/^0+/, '');
+  const foldTxt = s => String(s ?? '').toUpperCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/#/g, 'N').replace(/Ñ/g, 'N').replace(/[^0-9A-Z ]+/g, ' ');
+
+  const DEFAULT_RULES = {
+    prefixes: [['P16', '20B'], ['P16', ''], ['20A', ''], ['20B', ''], ['', '20B']],
+    dropLastBlock: true,   // quita el último bloque tras guion (-000, -001)
+    trimZeros: true,       // 0000 -> 000, 00001 -> 001
+    drop000: true,         // Suzuki pegado: ...00000 -> ...00
+    haojueColorH: true,    // 12151H23400H0E0 -> 12151H234000E0
+    haojueAddH: true,      // 42211-36504 -> 42211H36504
+    maxDepth: 3,
+    regex: [],
+    // Tipos de código: [patrón (regex, sin distinguir mayúsculas), nombre]. Se prueba sobre el código tal cual y sin guiones.
+    types: [
+      ['SL[IJ]F', 'Keeway SLJF/SLIF'],
+      ['LS30M', 'Keeway LS30M'],
+      ['^(P16|20B|20A)', 'Keeway'],
+      ['^\\d{5}H[0-9A-Z]{5,}$', 'Haojue'],
+      ['^\\d{5}-\\d{5}(-[0-9A-Z]{3})?$', 'Haojue o Suzuki numérico'],
+      ['^\\d{5}-?[A-Z]{3}-?[0-9A-Z]{3}', 'Honda'],
+      ['^\\d{5}-?[0-9A-Z]{2,3}[A-Z][0-9A-Z]{2}', 'Suzuki SGP'],
+      ['^(BKR|BPR|BPMR|BR|CR|CPR|DR|DPR|DCPR|LKAR|LMAR|IMR|MR|BP|C\\d+HSA|D\\d+EA)', 'NGK (bujía)'],
+      ['^\\d{9}-\\d{4}$', 'Formato 9-4 (lleva guion)'],
+      ['^1M1JCT', '1M1JCT (lleva guion)']
+    ]
+  };
+  const PRESETS = {
+    generico: { types: [], prefixes: [], regex: [], dropLastBlock: true, trimZeros: true, drop000: false, haojueColorH: false, haojueAddH: false, maxDepth: 3 },
+    moto: DEFAULT_RULES
+  };
+
+  // Cada transformación: [nombre legible, función que devuelve variantes]
+  function transforms(rules) {
+    const T = [];
+    if (rules.prefixes?.length) T.push(['prefijo', s => rules.prefixes
+      .filter(([a, b]) => a ? s.startsWith(a) : (b && !s.startsWith(b)))
+      .map(([a, b]) => [(b || '') + s.slice(a.length), !a ? `agregar "${b}" al inicio` : b ? `cambiar "${a}" por "${b}" al inicio` : `quitar "${a}" del inicio`])]);
+    if (rules.dropLastBlock) T.push(['bloque', s => {
+      const p = s.split('-'); return p.length > 1 && p[0] ? [[p.slice(0, -1).join('-'), `quitar "-${p[p.length - 1]}" del final`]] : [];
+    }]);
+    if (rules.trimZeros) T.push(['ceros', s => {
+      const p = s.split('-'); const last = p[p.length - 1];
+      if (p.length > 1 && /^0{2,}\d*$/.test(last)) { p[p.length - 1] = last.slice(1); return [[p.join('-'), `quitar un cero a "${last}"`]]; }
+      return [];
+    }]);
+    if (rules.drop000) T.push(['000', s => {
+      const n = s.replace(/-/g, '');
+      return /^[0-9A-Z]{10,}000$/.test(n) && !s.includes('-') ? [[n.slice(0, -3), 'quitar "000" del final']] : [];
+    }]);
+    if (rules.haojueColorH) T.push(['colorH', s => {
+      const n = s.replace(/-/g, ''); const m = n.match(/^(\d{5}H\w{5})H(\w{3})$/);
+      return m ? [[m[1] + m[2], 'quitar la H antes del color']] : [];
+    }]);
+    if (rules.haojueAddH) T.push(['addH', s => {
+      const n = s.replace(/-/g, '');
+      return /^\d{6}/.test(n) ? [[n.slice(0, 5) + 'H' + n.slice(5), 'agregar H después de los 5 primeros dígitos']] : [];
+    }]);
+    for (const [pat, rep] of rules.regex || []) {
+      let re; try { re = new RegExp(pat); } catch { continue; }
+      T.push(['regex', s => { const v = s.replace(re, rep ?? ''); return v !== s ? [[v, `regla: ${pat} → ${rep || 'nada'}`]] : []; }]);
+    }
+    return T;
+  }
+
+  // Compara etiqueta y código confirmado y propone una regla de prefijo o de final
+  function suggestRule(label, code) {
+    const a = norm(label), b = norm(code);
+    if (!a || !b || key(a) === key(b)) return null;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
+      if ((i || j) && a.length - i >= 6 && a.slice(i, i + 6) === b.slice(j, j + 6) && a.slice(0, i) !== b.slice(0, j))
+        return { type: 'prefix', from: a.slice(0, i), to: b.slice(0, j) };
+    }
+    let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    const sa = a.slice(p), sb = b.slice(p);
+    if (p >= 5 && sa.length <= 5 && !sb) return { type: 'suffix', from: sa, to: '' };
+    return null;
+  }
+
+  function variants(raw, rules) {
+    const s0 = String(raw).toUpperCase().trim().replace(/\s+/g, '').replace(/^\*|\*$/g, '');
+    const seen = new Map([[s0, []]]);
+    let frontier = [s0];
+    const T = transforms(rules);
+    for (let d = 0; d < (rules.maxDepth || 3); d++) {
+      const next = [];
+      for (const s of frontier) for (const [, fn] of T) for (const [v, why] of fn(s)) {
+        if (v && !seen.has(v) && seen.size < 500) { seen.set(v, [...seen.get(s), why]); next.push(v); }
+      }
+      frontier = next;
+    }
+    return seen;
+  }
+
+  function lev(a, b) {
+    if (a === b) return 0;
+    const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  }
+
+  // rows: [{c, d, q, u}]
+  function buildIndex(rows) {
+    const byKey = new Map(), byFam = new Map();
+    rows.forEach((r, i) => {
+      const k = key(r.c); if (!k) return;
+      (byKey.get(k) || byKey.set(k, []).get(k)).push(i);
+      const f = k.slice(0, 5); (byFam.get(f) || byFam.set(f, []).get(f)).push(i);
+      r._t = foldTxt(r.d);
+    });
+    return { rows, byKey, byFam };
+  }
+
+  function similar(ix, raw, rules, limit = 8) {
+    const vs = [...variants(raw, rules).keys()].map(key).filter(Boolean);
+    const out = new Map();
+    for (const v of new Set(vs)) {
+      for (const i of ix.byFam.get(v.slice(0, 5)) || []) {
+        const d = lev(v, key(ix.rows[i].c));
+        if (d <= Math.max(3, Math.ceil(v.length * 0.3)) && (!out.has(i) || out.get(i) > d)) out.set(i, d);
+      }
+    }
+    return [...out].sort((a, b) => a[1] - b[1]).slice(0, limit).map(([i, d]) => ({ row: ix.rows[i], dist: d }));
+  }
+
+  function validate(ix, raw, rules = DEFAULT_RULES, learned) {
+    const input = String(raw || '').trim();
+    if (!input) return null;
+    const lk = learned && learned.get(key(input));
+    if (lk) {
+      const idx = ix.byKey.get(key(lk.c)) || [];
+      const row = idx.map(i => ix.rows[i]).find(r => r.c === lk.c) || ix.rows[idx[0]];
+      if (row) return { input, status: row.c.toUpperCase() === input.toUpperCase() ? 'ok' : 'conv', learned: true, matches: [{ row, steps: ['equivalencia confirmada antes por el equipo'] }], others: [], notes: [], similar: [] };
+    }
+    const vs = variants(input, rules);
+    const hits = new Map(); // rowIndex -> steps
+    for (const [v, steps] of vs) {
+      for (const i of ix.byKey.get(key(v)) || []) {
+        if (!hits.has(i) || hits.get(i).length > steps.length) hits.set(i, steps);
+      }
+    }
+    if (!hits.size) return { input, status: 'none', matches: [], similar: similar(ix, input, rules) };
+    const min = Math.min(...[...hits.values()].map(s => s.length));
+    const matches = [...hits].filter(([, s]) => s.length === min).map(([i, steps]) => ({ row: ix.rows[i], steps }));
+    const others = [...hits].filter(([, s]) => s.length > min).map(([i, steps]) => ({ row: ix.rows[i], steps }));
+    const exact = matches.some(m => String(m.row.c).toUpperCase() === input.toUpperCase());
+    const sameChars = matches.some(m => norm(m.row.c) === norm(input));
+    const status = matches.length > 1 ? 'multi' : exact ? 'ok' : 'conv';
+    const notes = [];
+    if (!exact && sameChars) notes.push('mismo código con otros guiones, puntos o espacios');
+    if (!exact && !sameChars && key(matches[0].row.c) === key(input)) notes.push('diferencia de ceros al inicio');
+    return { input, status, matches, others, notes, similar: status === 'ok' ? [] : similar(ix, input, rules, 6).filter(s => !matches.some(m => m.row === s.row)) };
+  }
+
+  function searchDesc(ix, q, limit = 60) {
+    const toks = foldTxt(q).split(/\s+/).filter(Boolean);
+    const nq = norm(q);
+    if (!toks.length) return [];
+    const res = [];
+    for (const r of ix.rows) {
+      const codeHit = nq.length >= 4 && norm(r.c).includes(nq);
+      if (codeHit || toks.every(t => r._t.includes(t))) { res.push(r); if (res.length >= limit) break; }
+    }
+    return res;
+  }
+
+  function codeType(code, rules) {
+    const raw = String(code ?? '').toUpperCase().trim(), n = norm(raw);
+    for (const [p, name] of (rules?.types || [])) {
+      try { const re = new RegExp(p, 'i'); if (re.test(raw) || re.test(n)) return name; } catch (e) {}
+    }
+    const gtin = d => { const a = d.split('').map(Number), chk = a.pop(); let sum = 0; a.reverse().forEach((x, i) => sum += x * (i % 2 ? 1 : 3)); return (10 - sum % 10) % 10 === chk; };
+    if (/^\d{13}$/.test(raw) && gtin(raw)) return 'EAN-13';
+    if (/^\d{12}$/.test(raw) && gtin(raw)) return 'UPC-A';
+    if (/^\d{8}$/.test(raw) && gtin(raw)) return 'EAN-8';
+    if (/^\d+$/.test(n)) return 'Numérico';
+    return n ? 'Alfanumérico' : '';
+  }
+  const api = { codeType, PRESETS, suggestRule, norm, key, foldTxt, DEFAULT_RULES, variants, validate, buildIndex, searchDesc, similar, lev };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
+})(typeof self !== 'undefined' ? self : this);
