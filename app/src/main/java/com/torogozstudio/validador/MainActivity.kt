@@ -10,6 +10,8 @@ import java.net.Socket
 import java.net.URL
 import java.util.UUID
 import android.content.ContentUris
+import android.app.PendingIntent
+import android.content.pm.PackageInstaller
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -294,6 +296,12 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- actualizaciones ---------------- */
 
+    private fun archivoActualizacion() = File(cacheDir, "actualizacion.apk")
+
+    /**
+     * Instala con PackageInstaller. En Android 12 o más nuevo, una vez que la app se actualizó a sí misma
+     * la primera vez, las siguientes actualizaciones se instalan sin preguntar.
+     */
     private fun instalarApk(f: File) {
         if (!packageManager.canRequestPackageInstalls()) {
             apkPendiente = f
@@ -301,11 +309,33 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
-        val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
-        startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        try {
+            val pi = packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setAppPackageName(packageName)
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            val id = pi.createSession(params)
+            pi.openSession(id).use { sesion ->
+                f.inputStream().use { entrada ->
+                    sesion.openWrite("validador.apk", 0, f.length()).use { salida ->
+                        entrada.copyTo(salida)
+                        sesion.fsync(salida)
+                    }
+                }
+                val aviso = PendingIntent.getBroadcast(
+                    this, id, Intent(this, Instalacion::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                )
+                sesion.commit(aviso.intentSender)
+            }
+        } catch (e: Exception) {
+            // Si PackageInstaller falla, se usa el instalador de siempre
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+            startActivity(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -704,21 +734,34 @@ class MainActivity : AppCompatActivity() {
             "ERROR:" + (e.message ?: "sin conexión")
         }
 
-        /** Descarga el APK nuevo y abre el instalador de Android. */
+        /** Descarga el APK nuevo en segundo plano y avisa con nativeUpdateReady() cuando está listo. */
         @JavascriptInterface fun installUpdate(url: String) {
             Thread {
                 try {
-                    val f = File(cacheDir, "actualizacion.apk")
-                    val c = URL(url).openConnection() as HttpURLConnection
-                    c.instanceFollowRedirects = true
-                    c.connectTimeout = 10000; c.readTimeout = 60000
-                    c.inputStream.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
-                    js("window.nativeUpdate && window.nativeUpdate('Actualización descargada: acepta la instalación', 'ok')")
-                    runOnUiThread { instalarApk(f) }
+                    val f = archivoActualizacion()
+                    val prefs = getSharedPreferences("actualizacion", MODE_PRIVATE)
+                    // Si ya se había descargado esta misma versión, no se baja otra vez
+                    if (!(f.exists() && prefs.getString("url", "") == url && prefs.getLong("bytes", -1) == f.length())) {
+                        val tmp = File(cacheDir, "actualizacion.tmp")
+                        val c = URL(url).openConnection() as HttpURLConnection
+                        c.instanceFollowRedirects = true
+                        c.connectTimeout = 15000; c.readTimeout = 60000
+                        c.inputStream.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                        if (!tmp.renameTo(f)) { tmp.copyTo(f, true); tmp.delete() }
+                        prefs.edit().putString("url", url).putLong("bytes", f.length()).apply()
+                    }
+                    js("window.nativeUpdateReady && window.nativeUpdateReady()")
                 } catch (e: Exception) {
-                    js("window.nativeUpdate && window.nativeUpdate(${JSONObject.quote("No se pudo descargar: " + (e.message ?: ""))}, 'bad')")
+                    js("window.nativeUpdate && window.nativeUpdate(${JSONObject.quote("No se pudo descargar la actualización: " + (e.message ?: ""))}, 'bad')")
                 }
             }.start()
+        }
+
+        /** Instala la actualización ya descargada (la app se cierra y queda la versión nueva). */
+        @JavascriptInterface fun applyUpdate() = runOnUiThread {
+            val f = archivoActualizacion()
+            if (f.exists()) instalarApk(f)
+            else js("window.nativeUpdate && window.nativeUpdate('No hay actualización descargada', 'bad')")
         }
     }
 }

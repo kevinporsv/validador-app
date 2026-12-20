@@ -359,6 +359,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <p class="small" style="margin:0" id="updState"></p>
     <label for="updUrl">Dirección del archivo de versión (JSON)</label>
     <input id="updUrl" placeholder="https://raw.githubusercontent.com/usuario/repo/main/version.json" autocomplete="off" inputmode="url">
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="autoUpd" checked style="width:22px;min-height:22px">Actualizar automáticamente (revisa al abrir la app y al volver a ella)</label>
     <div class="row"><button type="button" class="pri" id="updCheck">Buscar actualización</button></div>
   </div>
   <p class="small" id="natNote" style="margin:0"></p>
@@ -371,6 +372,9 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 #dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
 #dlg .box{background:var(--bg);border-radius:12px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px}
 </style>
+<div id="updBar" class="hide" role="status" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:8;background:#101418;color:#fff;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 20px #0006">
+  <span id="updTxt" style="flex:1 1 200px"></span><button type="button" id="updLater" style="background:transparent;color:#fff;border-color:#fff6">Después</button><button type="button" class="pri" id="updNow">Actualizar ahora</button>
+</div>
 <div id="pinDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="pinTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="pinForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
   <h3 id="pinTitle" style="font-size:20px;margin:0">PIN del encargado</h3><p class="small" id="pinMsg" style="margin:0">Esta acción la autoriza el encargado.</p>
   <label for="pinIn" class="hide">PIN</label><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:24px;letter-spacing:.3em;text-align:center">
@@ -1475,13 +1479,29 @@ function updRender(){ try{ $('updState').textContent=`Versión instalada: ${Andr
 async function checkUpdate(silent){ const url=$('updUrl').value.trim()||lsGet('updUrl',UPD_DEF); if(!url){ if(!silent) status('Escribe la dirección del archivo de versión.','bad'); return; } lsSet('updUrl',url);
   let j; try{ const t=Android.httpGet(url); if(String(t).startsWith('ERROR')) throw new Error(t.slice(6)); j=JSON.parse(t); }catch(e){ if(!silent) status('No se pudo revisar: '+e.message,'bad'); return; }
   if(!(+j.versionCode>verCode())){ if(!silent) status(`Ya tienes la última versión (${Android.version()}).`,'ok'); return; }
-  if(await ask(`Hay una versión nueva: ${j.versionName||j.versionCode}${j.notas?'\n\n'+j.notas:''}\n\n¿Descargar e instalar?`)){ status('Descargando actualización…'); Android.installUpdate(String(j.url)); } }
+  S.upd=j; lsSet('updLast',Date.now());
+  const auto=$('autoUpd').checked;
+  if(auto||await ask(`Hay una versión nueva: ${j.versionName||j.versionCode}${j.notas?'\n\n'+j.notas:''}\n\n¿Descargar e instalar?`)){
+    if(typeof Android.applyUpdate!=='function'){ status('Descargando actualización…'); Android.installUpdate(String(j.url)); return; }
+    if(!S.updDl){ S.updDl=true; status(`Descargando la versión ${j.versionName||j.versionCode} en segundo plano…`); Android.installUpdate(String(j.url)); } } }
+// La actualización ya se descargó: se instala sola en 15 s (o al tocar), salvo que esté escaneando o la pospongan
+let updT=null;
+window.nativeUpdateReady=()=>{ S.updDl=false; const j=S.upd||{};
+  if(typeof Android.applyUpdate!=='function') return;
+  const go=()=>{ clearInterval(updT); $('updBar').classList.add('hide'); status('Instalando la actualización: la app se cierra un momento; vuelve a abrirla.','ok'); setTimeout(()=>Android.applyUpdate(),600); };
+  let n=15; $('updTxt').textContent=`Versión ${j.versionName||''} lista. Se actualiza en ${n} s (tus datos quedan guardados).`; $('updBar').classList.remove('hide');
+  $('updNow').onclick=go; $('updLater').onclick=()=>{ clearInterval(updT); $('updBar').classList.add('hide'); lsSet('updPostponed',true); status('Se actualizará la próxima vez que abras la app.','ok'); };
+  if(lsGet('updPostponed',false)&&!S.updAtStart){ return; }
+  clearInterval(updT); updT=setInterval(()=>{ if(S.live){ $('updTxt').textContent=`Versión ${j.versionName||''} lista: se instala al cerrar la cámara.`; return; } n--; $('updTxt').textContent=`Versión ${j.versionName||''} lista. Se actualiza en ${n} s (tus datos quedan guardados).`; if(n<=0) go(); },1000); };
+// Revisa al abrir y cada vez que se vuelve a la app (máximo cada 20 min)
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&NATIVE&&Date.now()-lsGet('updLast',0)>20*60000) checkUpdate(true); });
 window.nativeUpdate=(msg,kind)=>status(msg,kind);
 $('updCheck').onclick=()=>checkUpdate(false);
+$('autoUpd').addEventListener('change',()=>lsSet('autoUpd',$('autoUpd').checked));
 function setupMas(){
   document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
   $('natNote').textContent=NATIVE?'':'Impresora directa, Firebase y actualizaciones están en la app Android.';
-  if(NATIVE){ prLoad(); fbRender(); updRender(); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),4000); }
+  if(NATIVE){ prLoad(); fbRender(); updRender(); $('autoUpd').checked=lsGet('autoUpd',true); S.updAtStart=true; lsSet('updPostponed',false); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),3000); setTimeout(()=>{ S.updAtStart=false; },120000); }
   luRefresh(); renderPinState();
 }
 
