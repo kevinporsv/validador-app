@@ -1,4 +1,4 @@
-# Disparo: 2026-12-21
+# Disparo: 2026-12-21 (2)
 # Compila y publica la app en la nube cada vez que cambia el código.
 # Si la versión (versionName en app/build.gradle.kts) ya tiene release, no hace nada.
 # Necesita el secreto KEYSTORE_PASSWORD (Settings › Secrets and variables › Actions).
@@ -52,9 +52,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-        if: steps.v.outputs.existe != '1'
-
       - name: Crear la llave de firma (solo la primera vez)
         if: steps.v.outputs.existe != '1'
         run: |
@@ -75,6 +72,8 @@ jobs:
         if: steps.v.outputs.existe != '1'
         run: |
           chmod +x gradlew
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk validador.apk
           ls -lh validador.apk
