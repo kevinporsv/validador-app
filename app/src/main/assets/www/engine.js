@@ -8,7 +8,7 @@
     .replace(/#/g, 'N').replace(/Ñ/g, 'N').replace(/[^0-9A-Z ]+/g, ' ');
 
   const DEFAULT_RULES = {
-    prefixes: [['P16', '20B'], ['P16', ''], ['20A', ''], ['20B', ''], ['', '20B']],
+    prefixes: [['P16', '20B'], ['P16', ''], ['P06', ''], ['20A', ''], ['20B', ''], ['', '20B']],
     dropLastBlock: true,   // quita el último bloque tras guion (-000, -001)
     trimZeros: true,       // 0000 -> 000, 00001 -> 001
     drop000: true,         // Suzuki pegado: ...00000 -> ...00
@@ -125,9 +125,14 @@
     const vs = [...variants(raw, rules).keys()].map(key).filter(Boolean);
     const out = new Map();
     for (const v of new Set(vs)) {
-      for (const i of ix.byFam.get(v.slice(0, 5)) || []) {
-        const d = lev(v, key(ix.rows[i].c));
-        if (d <= Math.max(3, Math.ceil(v.length * 0.3)) && (!out.has(i) || out.get(i) > d)) out.set(i, d);
+      // La familia son los 5 primeros caracteres; también se busca saltando un prefijo de 1 a 4 (P06…, P16…, 20B…)
+      for (let k = 0; k <= 4 && v.length - k >= 7; k++) {
+        for (const i of ix.byFam.get(v.slice(k, k + 5)) || []) {
+          const c = key(ix.rows[i].c);
+          let d = lev(v, c);
+          if (k && v.slice(k) === c) d = Math.min(d, 1); // la etiqueta es el código con algo delante
+          if (d <= Math.max(3, Math.ceil(v.length * 0.3)) && (!out.has(i) || out.get(i) > d)) out.set(i, d);
+        }
       }
     }
     return [...out].sort((a, b) => a[1] - b[1]).slice(0, limit).map(([i, d]) => ({ row: ix.rows[i], dist: d }));
