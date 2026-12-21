@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.5/validador.apk",
-  "notas": "1.5: comparación clara cuando la cámara confunde O/0, I/1 (solo se tacha lo que de verdad se quita)"
+  "versionCode": 7,
+  "versionName": "1.6",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.6/validador.apk",
+  "notas": "1.6: regla P06 (Keeway) y parecidos aunque la etiqueta traiga un prefijo delante"
 }
