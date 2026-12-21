@@ -1,3 +1,4 @@
+# Disparo: 2026-12-21
 # Compila y publica la app en la nube cada vez que cambia el código.
 # Si la versión (versionName en app/build.gradle.kts) ya tiene release, no hace nada.
 # Necesita el secreto KEYSTORE_PASSWORD (Settings › Secrets and variables › Actions).
