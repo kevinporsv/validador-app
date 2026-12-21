@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.2/app-debug.apk",
-  "notas": "Se actualiza sola, APK m\u00e1s liviano"
+  "versionCode": 4,
+  "versionName": "1.3",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.3/validador.apk",
+  "notas": "Existencias visibles, maestro + stock, Texto auto con parecidos, ubicación desde la cámara"
 }
