@@ -186,7 +186,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
   </div>
   <div id="sub-locs" class="hide" style="display:grid;gap:12px">
     <p class="small" style="margin:0">Ubicaciones donde ya se registraron códigos. Toca una para ver qué hay en ella.</p>
-    <div class="scroll"><table class="stack"><thead><tr><th>Ubicación</th><th>Códigos</th><th>Etiquetas</th><th>Verificadas</th><th>Quién</th><th>Último</th></tr></thead><tbody id="locBody"></tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Ubicación</th><th>Códigos</th><th>Etiquetas</th><th>Verificadas</th><th>Quién</th><th>Último</th><th></th></tr></thead><tbody id="locBody"></tbody></table></div>
   </div>
   <div id="sub-map" class="hide" style="display:grid;gap:12px">
     <div class="row"><div style="flex:0 1 200px"><label for="mapLen">Agrupar por los primeros</label><select id="mapLen"><option value="2">2 caracteres (A0)</option><option value="3" selected>3 caracteres (A02)</option><option value="4">4 caracteres (A02B)</option><option value="5">5 caracteres (A02B0)</option></select></div><div style="flex:0 1 200px"><label for="mapWhat">Mostrar</label><select id="mapWhat"><option value="reg">Etiquetado</option><option value="ver">Verificado</option></select></div></div>
@@ -388,6 +388,11 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="bc"><svg id="bcBig"></svg></div>
   <div class="row" style="justify-content:flex-end"><button type="button" id="bcCopy">Copiar código</button><button type="button" class="pri" id="bcClose">Cerrar</button></div>
 </div></div>
+<div id="txtDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="txtTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="txtForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
+  <h3 id="txtTitle" style="font-size:20px;margin:0"></h3><p class="small" id="txtMsg" style="margin:0"></p>
+  <input id="txtIn" autocomplete="off" autocapitalize="characters" style="font-size:22px;text-align:center" aria-labelledby="txtMsg">
+  <div class="row" style="justify-content:flex-end"><button type="button" id="txtNo">Cancelar</button><button type="submit" class="pri">Guardar</button></div>
+</form></div>
 <div id="dlg" class="hide" role="dialog" aria-modal="true"><div class="box"><p id="dlgMsg" style="margin:0"></p><div class="row" style="justify-content:flex-end"><button type="button" id="dlgNo">Cancelar</button><button type="button" class="pri" id="dlgYes">Aceptar</button></div></div></div>
 
 <script src="engine.js"></script>
@@ -643,6 +648,10 @@ function register(row, how, label, opts={}){
   else if(otherLocs.length) status(`Registrado ${entry.c} en ${entry.loc||'sin ubicación'} · también está en ${[...new Set(otherLocs)].join(', ')}`,'ok'); else { S.last=null; $('result').innerHTML=''; }
 }
 const LOC_RE=/^[A-Z]{1,2}\d{2}[A-Z]\d{3,4}$/i;
+// Lotes de fábrica (Batch NO: SL24X3005) tienen la misma forma que una ubicación: no se toman como ubicación
+const LOTE_RE=/^SL\d{2}[A-Z]\d{3,4}$/i;
+function loteTokens(lines){ const t=new Set(); lines.forEach((l,i)=>{ if(/BATCH|LOTE|\bLOT\b/i.test(l)){ const after=(l.split(/BATCH\s*NO|BATCH|LOTE|\bLOT\b/i).pop()||'')+' '+(lines[i+1]||''); for(const w of after.split(/[\s:.#]+/)) if(w) t.add(w.toUpperCase()); } }); return t; }
+function locOf(l,lotes){ if(/BATCH|LOTE|\bLOT\b|QTY|MODEL|P\s*\/\s*N/i.test(l)) return ''; const c=l.replace(/[\s.]/g,'').toUpperCase(); return LOC_RE.test(c)&&!LOTE_RE.test(c)&&!lotes.has(c)?c:''; }
 const focusQ=f=>{ if(f===false){ document.activeElement?.blur?.(); return; } if(f===true||matchMedia('(pointer:fine)').matches) $('q').focus(); };
 function setLoc(v,why){ v=String(v||'').trim().toUpperCase(); if(!v) return; $('loc').value=v; lsSet('loc',v); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation(v); }catch{} if(why) status(`Ubicación ${v} ${why}.`,'ok'); flushPend(); }
 
@@ -811,10 +820,28 @@ function renderPend(s){
 ['pendq','pendLoc'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
 function renderLocs(){
   const m=new Map(); for(const e of S.reg.values()){ const k=e.loc||'(sin ubicación)'; const o=m.get(k)||{k,codes:new Set(),labels:0,ver:0,by:new Set(),last:0}; m.set(k,o); o.codes.add(E.key(e.c)); o.labels+=(e.n||1); if(e.ver) o.ver++; o.by.add(e.by||'Sin nombre'); o.last=Math.max(o.last,e.t); }
-  $('locBody').innerHTML=[...m.values()].sort((a,b)=>a.k.localeCompare(b.k)).map(o=>`<tr><td><button type="button" data-loc="${esc(o.k)}">${esc(o.k)}</button></td><td>${o.codes.size}</td><td>${o.labels}</td><td>${o.ver}</td><td class="small">${esc([...o.by].join(', '))}</td><td class="small">${esc(fmtTime(o.last))}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Sin ubicaciones todavía.</td></tr>';
+  $('locBody').innerHTML=[...m.values()].sort((a,b)=>a.k.localeCompare(b.k)).map(o=>`<tr><td><button type="button" data-loc="${esc(o.k)}">${esc(o.k)}</button></td><td>${o.codes.size}</td><td>${o.labels}</td><td>${o.ver}</td><td class="small">${esc([...o.by].join(', '))}</td><td class="small">${esc(fmtTime(o.last))}</td><td><button type="button" data-mvloc="${esc(o.k)}">Corregir</button></td></tr>`).join('')||'<tr><td colspan="7" class="small">Sin ubicaciones todavía.</td></tr>';
 }
-$('locBody').onclick=e=>{ const b=e.target.closest('[data-loc]'); if(!b) return; S.sub='reg'; $('regq').value=b.dataset.loc==='(sin ubicación)'?'':b.dataset.loc; $('regf').value=''; renderReg(); };
+$('locBody').onclick=async e=>{ const mv=e.target.closest('[data-mvloc]'); if(mv) return moveLoc(mv.dataset.mvloc==='(sin ubicación)'?'':mv.dataset.mvloc);
+  const b=e.target.closest('[data-loc]'); if(!b) return; S.sub='reg'; $('regq').value=b.dataset.loc==='(sin ubicación)'?'':b.dataset.loc; $('regf').value=''; renderReg(); };
 
+// Corrige la ubicación de todos los registros de una ubicación (p. ej. un lote tomado por error)
+function askText(title,msg,val){ return new Promise(res=>{ $('txtTitle').textContent=title; $('txtMsg').textContent=msg; $('txtIn').value=val||''; $('txtDlg').classList.remove('hide'); setTimeout(()=>{ $('txtIn').focus(); $('txtIn').select(); },60);
+  const done=v=>{ $('txtDlg').classList.add('hide'); $('txtForm').onsubmit=$('txtNo').onclick=null; res(v); };
+  $('txtForm').onsubmit=ev=>{ ev.preventDefault(); done($('txtIn').value.trim().toUpperCase()); }; $('txtNo').onclick=()=>done(null); }); }
+async function moveLoc(old){
+  const list=[...S.reg.values()].filter(e=>(e.loc||'')===old); if(!list.length) return;
+  if(!await needPin()) return;
+  const nv=await askText('Corregir ubicación',`${list.length} registro(s) en ${old||'(sin ubicación)'}. Escribe la ubicación correcta:`,'');
+  if(nv===null) return; if(!nv){ status('Escribe una ubicación.','bad'); return; }
+  if(nv===old) return;
+  if(!LOC_RE.test(nv)&&!await ask(`"${nv}" no tiene forma de ubicación (ej. A02D0803). ¿Usarla de todos modos?`)) return;
+  let n=0;
+  for(const e of list){ const nid=e.id.replace(/__[^_]*$/,'')+'__'+(E.norm(nv)||'SINUBIC'); const prev=S.reg.get(nid);
+    const ne={...e,id:nid,loc:nv}; if(prev&&prev!==e) ne.n=(+prev.n||1)+(+e.n||1);
+    await putReg(ne); if(nid!==e.id) await delReg(e.id); n++; }
+  status(`${n} registro(s) pasaron de ${old||'(sin ubicación)'} a ${nv}.`,'ok');
+}
 function regView(){
   const q=E.foldTxt($('regq').value).trim(); const f=$('regf').value;
   return [...S.reg.values()].sort((a,b)=>b.t-a.t).filter(e=>{
@@ -965,11 +992,11 @@ $('who').value=lsGet('who',''); $('who').onchange=()=>lsSet('who',$('who').value
 function runValidate(text,o={}){
   const t=String(text||'').trim(); if(!t) return; if(!S.ix){ nativeSay('Primero carga una base','bad'); return showResult({input:t}); }
   const f=o.focus??true;
-  if($('verify').checked){ if(LOC_RE.test(t)&&!S.ix.byKey.has(E.key(t))){ nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; return; } return verifyPrinted(t); }
+  if($('verify').checked){ if(LOC_RE.test(t)&&!LOTE_RE.test(t)&&!S.ix.byKey.has(E.key(t))){ nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; return; } return verifyPrinted(t); }
   const r=E.validate(S.ix,t,S.rules,S.learn); if(o.sym) r.sym=o.sym;
   // Sin parecidos por el inicio: busca uno que solo cambie letras y números que se confunden (I/1, O/0, S/5…)
   if(r.status==='none'&&!(r.similar||[]).length){ const m=confMatch(t); if(m){ r.similar=[{row:m.row}]; r.notes=[...(r.notes||[]),'Parecido: cambia letras por números que se confunden (I/1, O/0, S/5…)']; } }
-  if(r.status==='none' && LOC_RE.test(t)){ $('q').value=''; nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; focusQ(f); return; }
+  if(r.status==='none' && LOC_RE.test(t) && !LOTE_RE.test(t)){ $('q').value=''; nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; focusQ(f); return; }
   handle(r,{focus:f,scroll:o.scroll});
   nativeResult(r);
 }
@@ -999,9 +1026,10 @@ window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; na
 window.nativeText=lines=>{
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
   let locSet='';
-  for(const l of lines){ const c=l.replace(/[\s.]/g,'').toUpperCase(); if(LOC_RE.test(c)&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la etiqueta'); locSet=c; break; } }
+  const lotes=loteTokens(lines);
+  for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la etiqueta'); locSet=c; break; } }
   if(!S.ix){ nativeSay(locSet?'Ubicación '+locSet:'Primero carga una base',locSet?'loc':'bad'); return; }
-  const cands=[...new Set(lines.flatMap(l=>[l,...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=5&&!LOC_RE.test(x)))];
+  const cands=[...new Set(lines.flatMap(l=>[l,...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=5&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))];
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
   for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status!=='none'){ $('q').value=best.input; if($('verify').checked) return verifyPrinted(best.input); handle(best,{focus:false,scroll:true}); nativeResult(best); }
@@ -1026,9 +1054,10 @@ window.nativeTextAuto=lines=>{
   if(!S.ix||!S.live) return;
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
   const now=Date.now(), cur=$('loc').value.trim().toUpperCase();
-  for(const l of lines){ const c=l.replace(/[\s.]/g,'').toUpperCase();
-    if(LOC_RE.test(c)&&!S.ix.byKey.has(E.key(c))&&c!==cur){ try{ Android.beep(); }catch{} nativeSay('Ubicación '+c,'loc'); setLoc(c,'leída de la etiqueta'); return; } }
-  const cands=[...new Set(lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=6&&!LOC_RE.test(x)))];
+  const lotes=loteTokens(lines);
+  for(const l of lines){ const c=locOf(l,lotes);
+    if(c&&!S.ix.byKey.has(E.key(c))&&c!==cur){ try{ Android.beep(); }catch{} nativeSay('Ubicación '+c,'loc'); setLoc(c,'leída de la etiqueta'); return; } }
+  const cands=[...new Set(lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=6&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))];
   let best=null;
   for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
   // La cámara confunde letras y números parecidos (O/0, I/1, S/5, B/8…): se prueba sin esa diferencia
