@@ -66,7 +66,7 @@ class Marco @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null)
         val bot = if (zonaAbajo > 0 && zonaAbajo > top) zonaAbajo - 8 * dp else h
         val alto = bot - top
         val mw = w * 0.86f
-        val mh = (alto * 0.86f).coerceAtMost(mw * 0.6f).coerceAtLeast(minOf(70 * dp, alto))
+        val mh = (alto * 0.8f).coerceAtMost(mw * 0.45f).coerceAtLeast(minOf(70 * dp, alto))
         val cy = top + alto / 2
         marco.set((w - mw) / 2, cy - mh / 2, (w + mw) / 2, cy + mh / 2)
     }
@@ -81,6 +81,17 @@ class Marco @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null)
         detectada = RectF(r.left * esc + dx, r.top * esc + dy, r.right * esc + dx, r.bottom * esc + dy).apply { inset(-8 * dp, -8 * dp) }
         hastaCaja = System.currentTimeMillis() + 1800
         postInvalidate()
+    }
+
+    /** ¿El centro de este recuadro (coordenadas de la imagen) cae dentro del marco de lectura? */
+    fun dentro(r: Rect?): Boolean {
+        if (r == null || anchoImg == 0 || altoImg == 0 || width == 0) return true
+        val esc = maxOf(width.toFloat() / anchoImg, height.toFloat() / altoImg)
+        val dx = (width - anchoImg * esc) / 2f
+        val dy = (height - altoImg * esc) / 2f
+        val x = r.exactCenterX() * esc + dx
+        val y = r.exactCenterY() * esc + dy
+        return x >= marco.left - 12 * dp && x <= marco.right + 12 * dp && y >= marco.top - 12 * dp && y <= marco.bottom + 12 * dp
     }
 
     /** tipo: ok | warn | bad | loc | info */

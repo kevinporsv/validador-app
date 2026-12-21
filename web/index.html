@@ -23,6 +23,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;min-height:44px;background:var(--bg)}.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.exist{display:inline-flex;gap:6px;align-items:baseline;border-radius:10px;padding:6px 12px;font-size:16px;background:var(--okbg);color:var(--ok)}.exist b{font-family:"Space Grotesk";font-size:24px}.exist.zero{background:var(--badbg);color:var(--bad)}.exist.nd{background:var(--zone);color:var(--mute)}
 .needloc{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 12px;font-weight:600}
 .tiles{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
 .tile{border-radius:10px;padding:10px;border:1px solid var(--line);text-align:start;display:grid;gap:2px;min-height:auto;background:var(--bg)}
@@ -240,7 +241,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 </style>
 <section id="v-bases" class="hide">
   <h2 style="font-size:26px;margin-bottom:6px">Bases de inventario</h2>
-  <p class="small" style="max-width:70ch">Sube el Excel o CSV del inventario (stock o maestro). La app usa la columna de código para validar, la descripción para buscar y la existencia para medir el avance. Puedes cargar varias bases y cambiar entre ellas arriba.</p>
+  <p class="small" style="max-width:70ch">Puedes subir el <b>maestro</b> (todos los códigos, para validar) y después las <b>existencias</b> (stock) del mismo inventario: al subir el segundo archivo elige “Existencias para…”. La app valida contra el maestro y mide el avance con lo que tiene existencia. También puedes subir un solo archivo con todo.</p><p class="small" style="max-width:70ch;display:none"> La app usa la columna de código para validar, la descripción para buscar y la existencia para medir el avance. Puedes cargar varias bases y cambiar entre ellas arriba.</p>
   <div class="drop" id="drop">
     <p style="margin:0 0 10px">Arrastra aquí el archivo o</p>
     <label for="fileIn" class="hide">Archivo de inventario</label>
@@ -250,14 +251,15 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div id="mapper" class="card hide" style="margin-top:16px">
     <h3 style="font-size:20px">Configura la base</h3>
     <div class="map">
-      <div><label for="mName">Nombre del inventario</label><input id="mName"></div>
+      <div><label for="mKind">¿Qué es este archivo?</label><select id="mKind"></select></div>
+      <div id="mNameBox"><label for="mName">Nombre del inventario</label><input id="mName"></div>
       <div><label for="mSheet">Hoja</label><select id="mSheet"></select></div>
       <div><label for="mHead">Fila de encabezados</label><input id="mHead" type="number" min="1"></div>
       <div><label for="mCode">Columna de código</label><select id="mCode"></select></div>
       <div><label for="mDesc">Columna de descripción</label><select id="mDesc"></select></div>
       <div><label for="mQty">Columna de existencia (opcional)</label><select id="mQty"></select></div>
       <div><label for="mLoc">Columna de ubicación (opcional)</label><select id="mLoc"></select></div>
-      <div><label for="mPreset">Reglas iniciales</label><select id="mPreset"></select></div>
+      <div id="mPresetBox"><label for="mPreset">Reglas iniciales</label><select id="mPreset"></select></div>
     </div>
     <pre class="prev" id="mPrev"></pre>
     <p class="small" id="mInfo"></p>
@@ -487,7 +489,7 @@ addEventListener('hashchange',route);
 function renderInvs(){
   const sel=$('invSel'); const cur=S.cur;
   sel.innerHTML = S.invs.length? S.invs.map(i=>`<option value="${esc(i.id)}" ${i.id===cur?'selected':''}>${esc(i.nombre)}</option>`).join('') : '<option value="">Sin inventario: ve a Bases</option>';
-  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos · ${(i.conExist||0).toLocaleString('es')} con existencia · ${esc(fmtTime(i.creado))}</div></div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
+  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos · ${(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')} con existencia · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?`<div class="small">Existencias: ${esc(i.stockNombre||'archivo de stock')} (${(i.stockFilas||0).toLocaleString('es')} filas) · ${esc(fmtTime(i.stockCreado))}</div>`:'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
 }
 $('invList').onclick=async e=>{ const u=e.target.closest('[data-use]'), d=e.target.closest('[data-del]');
   if(u){ selectInv(u.dataset.use); location.hash='#validar'; }
@@ -501,6 +503,7 @@ async function listInvs(){
     S.unsubInv = S.db.collection('inventarios').onSnapshot(snap=>{ clearTimeout(t); S.invs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.creado-a.creado); renderInvs();
       const want=lsGet('curInv',''); if(!S.cur){ const pick=S.invs.find(i=>i.id===want)||S.invs[0]; if(pick) selectInv(pick.id); else status('Sube una base en la pestaña Bases para empezar.'); }
       else if(!S.invs.some(i=>i.id===S.cur)){ S.cur=null; S.ix=null; S.reg.clear(); render(); }
+      else { const m=S.invs.find(i=>i.id===S.cur); if(m&&JSON.stringify([m.creado,m.stockCreado||0])!==S.metaLoaded){ S.meta=m; selectInv(S.cur); } }
     }, err=>{ clearTimeout(t); status('No se pudo leer la lista de bases: '+(err?.message||err),'bad'); });
   } else {
     S.invs=(await IDB.get('invs'))||[]; renderInvs();
@@ -511,6 +514,7 @@ async function listInvs(){
 async function selectInv(id){
   const meta=S.invs.find(i=>i.id===id); if(!meta) return;
   S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); status(`Cargando "${meta.nombre}"…`);
+  S.metaLoaded=JSON.stringify([meta.creado,meta.stockCreado||0]);
   let rows=null; const ck='rows:'+id+':'+meta.creado;
   rows=await IDB.get(ck);
   if(!rows && S.db){
@@ -520,8 +524,14 @@ async function selectInv(id){
     }catch(e){ status('No se pudo cargar la base: '+e.message,'bad'); return; }
   }
   if(!rows){ status('Esta base no está en este dispositivo.','bad'); return; }
+  let extra='';
+  if(meta.stockChunks){
+    let st=await IDB.get(stockKey(meta));
+    if(!st&&S.db){ try{ st=[]; for(let n=0;n<meta.stockChunks;n++){ const snap=await withTimeout(S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).get(),20000,'tiempo agotado'); if(!snap.exists) throw new Error('falta una parte de las existencias'); st.push(...snap.data().r.map(([c,d,q,u])=>({c,d,q,u}))); status(`Cargando existencias… ${Math.round((n+1)/meta.stockChunks*100)}%`); } IDB.set(stockKey(meta),st); }catch(e){ st=null; status('No se pudieron cargar las existencias: '+e.message,'bad'); } }
+    if(st){ const m=mergeStock(rows,st); rows=m.rows; extra=` · existencias: ${(meta.stockConExist||0).toLocaleString('es')} códigos${m.solo?` (${m.solo} no están en el maestro)`:''}`; }
+  }
   if(S.cur!==id) return;
-  S.ix=E.buildIndex(rows); status(`"${meta.nombre}" lista · ${rows.length.toLocaleString('es')} códigos.`,'ok');
+  S.ix=E.buildIndex(rows); status(`"${meta.nombre}" lista · ${rows.length.toLocaleString('es')} códigos${extra}.`,'ok');
   subscribeReg(); loadInvRules(id); render(); renderRules();
 }
 
@@ -531,6 +541,7 @@ async function deleteInv(id){
     if(S.db){ const meta=S.invs.find(i=>i.id===id);
       const regs=await S.db.collection(`inventarios/${id}/reg`).get(); for(const d of regs.docs) await S.db.doc(`inventarios/${id}/reg/${d.id}`).delete();
       for(let n=0;n<(meta?.chunks||0);n++) await S.db.doc(`inventarios/${id}/chunks/c${String(n).padStart(4,'0')}`).delete();
+      for(let n=0;n<(meta?.stockChunks||0);n++) await S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).delete();
       const ls=await S.db.collection(`inventarios/${id}/aprend`).get(); for(const d of ls.docs) await S.db.doc(`inventarios/${id}/aprend/${d.id}`).delete();
       await S.db.doc(`inventarios/${id}/cfg/reglas`).delete();
       await S.db.doc(`inventarios/${id}`).delete();
@@ -881,7 +892,8 @@ function showResult(r){
   if(r.status==='ok'||r.status==='conv'){
     const m=r.matches[0];
     h+=`<div class="code" id="resCode">${esc(m.row.c)}</div><div class="desc">${esc(m.row.d)}</div>`;
-    h+=`<div class="small">${m.row.q!=null&&m.row.q!==''?'Existencia en base: <b>'+esc(m.row.q)+'</b>':''}${m.row.u?' · Ubicación en base: '+esc(m.row.u):''}</div>`;
+    const hq=m.row.q!=null&&m.row.q!=='';
+    h+=`<div class="row" style="gap:8px;align-items:center"><span class="exist ${hq?(+m.row.q>0?'':'zero'):'nd'}">${hq?`Existencia <b>${esc(Number(m.row.q).toLocaleString('es'))}</b>`:'Sin dato de existencia'}</span>${r.done?.count?`<span class="exist ${r.done.total>+m.row.q?'zero':''}">Contado <b>${r.done.total.toLocaleString('es')}</b></span>`:''}${m.row.u?`<span class="small">Ubicación en base: ${esc(m.row.u)}</span>`:''}</div>`;
     if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span></div>`+cmpBox(r.input,m.row.c);
     if(m.steps.length||r.notes.length) h+=`<ul class="steps">${[...m.steps,...r.notes].map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
     h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>`;
@@ -925,7 +937,7 @@ function verifyPrinted(t){
     for(const e of regs) if(!e.ver) putReg({...e,ver:Date.now(),verBy:who()});
     const here=!loc||regs.some(e=>e.loc===loc);
     h=`<div class="vbig ${here?'ok':'warn'}">${here?'✓ Etiqueta correcta':'Etiqueta correcta, otra ubicación'}</div><div class="code">${esc(regs[0].c)}</div><div class="desc">${esc(regs[0].d)}</div><div class="small">Registrado en: ${esc(regs.map(e=>e.loc||'sin ubicación').join(', '))}${here?'':` · estás en ${esc(loc)}`}</div>`;
-    beep(here); nativeCard({kind:here?'ok':'warn',title:here?'✓ Etiqueta correcta':'Correcta, pero de otra ubicación',code:regs[0].c,desc:regs[0].d,extra:'Registrada en '+regs.map(e=>e.loc||'sin ubicación').join(', ')});
+    beep(here); nativeCard({exist:regs[0].q!=null&&regs[0].q!==''?+regs[0].q:null,kind:here?'ok':'warn',title:here?'✓ Etiqueta correcta':'Correcta, pero de otra ubicación',code:regs[0].c,desc:regs[0].d,extra:'Registrada en '+regs.map(e=>e.loc||'sin ubicación').join(', ')});
   } else {
     const r=S.ix?E.validate(S.ix,t,S.rules,S.learn):null;
     if(r&&r.status==='ok') h=`<div class="vbig warn">Existe, pero no está registrado</div><div class="code">${esc(r.matches[0].row.c)}</div><div class="desc">${esc(r.matches[0].row.d)}</div><p class="small" style="margin:0">Quita el modo verificar y escanéalo para registrarlo.</p>`;
@@ -955,6 +967,8 @@ function runValidate(text,o={}){
   const f=o.focus??true;
   if($('verify').checked){ if(LOC_RE.test(t)&&!S.ix.byKey.has(E.key(t))){ nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; return; } return verifyPrinted(t); }
   const r=E.validate(S.ix,t,S.rules,S.learn); if(o.sym) r.sym=o.sym;
+  // Sin parecidos por el inicio: busca uno que solo cambie letras y números que se confunden (I/1, O/0, S/5…)
+  if(r.status==='none'&&!(r.similar||[]).length){ const m=confMatch(t); if(m){ r.similar=[{row:m.row}]; r.notes=[...(r.notes||[]),'Parecido: cambia letras por números que se confunden (I/1, O/0, S/5…)']; } }
   if(r.status==='none' && LOC_RE.test(t)){ $('q').value=''; nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; focusQ(f); return; }
   handle(r,{focus:f,scroll:o.scroll});
   nativeResult(r);
@@ -970,17 +984,18 @@ function nativeResult(r){
   if(!NATIVE||!S.live||!r||r.needLoc) return;
   const m=r.matches?.[0]?.row;
   if(r.done?.count){ const d=r.done, q=d.entry.q, hasQ=q!=null&&q!=='', sob=hasQ&&d.total>+q;
-    nativeCard({kind:sob||(hasQ&&+q<=0)?'warn':'ok',title:`✓ Contado +${d.add}${sob?' · sobrante':''}`,code:d.entry.c,desc:d.entry.d,extra:`Contado ${d.total}${hasQ?' / Sistema '+q:''}${hasQ&&d.total<+q?' · faltan '+(+q-d.total):''}`}); return; }
+    nativeCard({exist:hasQ?+q:null,kind:sob||(hasQ&&+q<=0)?'warn':'ok',title:`✓ Contado +${d.add}${sob?' · sobrante':''}`,code:d.entry.c,desc:d.entry.d,extra:`Contado ${d.total}${hasQ&&d.total<+q?' · faltan '+(+q-d.total):''}`}); return; }
   if(r.status==='ok'||r.status==='conv'){
     const prev=r.done?.prev, others=[...new Set(r.done?.otherLocs||[])];
-    const extra=[r.status==='conv'?'Etiqueta: '+r.input:'', cType(m.c), m.q!=null&&m.q!==''?'Exist. '+m.q:'', others.length?'También en '+others.join(', '):'', r.done?'':(S.mode==='count'?'Toca Contar abajo':'Toca Registrar abajo')].filter(Boolean).join(' · ');
-    nativeCard({kind:prev||!r.done?'warn':'ok', title:r.done?(prev?'Ya estaba registrado aquí':(r.status==='conv'?'✓ Registrado (convertido)':'✓ Registrado')):(r.status==='conv'?'Existe con otro formato':'Existe en la base'), code:m.c, desc:m.d, extra});
+    const extra=[r.status==='conv'?'Etiqueta: '+r.input:'', cType(m.c), others.length?'También en '+others.join(', '):'', r.done?'':(S.mode==='count'?'Toca Contar abajo':'Toca Registrar abajo')].filter(Boolean).join(' · ');
+    nativeCard({exist:m.q!=null&&m.q!==''?+m.q:null, kind:prev||!r.done?'warn':'ok', title:r.done?(prev?'Ya estaba registrado aquí':(r.status==='conv'?'✓ Registrado (convertido)':'✓ Registrado')):(r.status==='conv'?'Existe con otro formato':'Existe en la base'), code:m.c, desc:m.d, extra});
   }
   else if(r.status==='multi') nativeCard({kind:'warn',title:`${r.matches.length} coincidencias: elige abajo`,code:r.input,desc:r.matches.slice(0,3).map(x=>x.row.c).join(' · ')});
   else { const sm=r.similar||[]; nativeCard({kind:'bad',title:'✗ No está en la base',code:r.input,desc:sm.length?`${sm.length} parecido${sm.length>1?'s':''}: revisa abajo`:'Sin parecidos',extra:sm[0]?`Ej.: ${sm[0].row.c} · ${sm[0].row.d||''}`:'Puedes registrarlo como no catalogado abajo'}); }
 }
 window.nativeScan=(v,fmt)=>{ $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
 window.nativeScanClosed=()=>{ S.live=false; };
+window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
 window.nativeText=lines=>{
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
   let locSet='';
@@ -990,7 +1005,56 @@ window.nativeText=lines=>{
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
   for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status!=='none'){ $('q').value=best.input; if($('verify').checked) return verifyPrinted(best.input); handle(best,{focus:false,scroll:true}); nativeResult(best); }
-  else nativeSay(locSet?`Ubicación ${locSet} · no encontré un código`:'No encontré un código ni ubicación en el texto',locSet?'loc':'bad');
+  else { const sm=cands.map(c=>({c,r:E.validate(S.ix,c,S.rules,S.learn)})).find(x=>x.r.similar?.[0]&&simClose(x.c,x.r.similar[0].row.c));
+    if(sm){ $('q').value=sm.c; showResult(sm.r); const p0=sm.r.similar[0]; nativeCard({kind:'warn',title:'Parecido, no igual: confirma abajo',code:sm.c,desc:`¿${p0.row.c}? ${p0.row.d||''}`,extra:'No se registra hasta que alguien lo confirme'}); return; }
+    nativeCard({kind:locSet?'loc':'bad',title:locSet?`Ubicación ${locSet} · no encontré un código`:'No encontré un código en el texto',code:'',desc:lines.length?'Leí: '+lines.slice(0,3).join(' | ').slice(0,80):'No se leyó texto',extra:'La letra a mano casi no se lee: escribe el código abajo'}); }
+};
+const CONF={O:'0',Q:'0',D:'0',I:'1',L:'1',S:'5',B:'8',Z:'2',G:'6',T:'7'};
+// ¿Es un parecido cercano? Cuenta las diferencias sin importar letras/números que se confunden; los códigos largos toleran una más
+function simClose(read,code){ const a=bestBase(read,code), b=String(code).toUpperCase(); const lim=E.norm(b).length>=12?3:2;
+  return Math.min(E.lev(a,b),E.lev(conf(a),conf(b)))<=lim; }
+const conf=k=>String(k).replace(/[OQDILSBZGT]/g,ch=>CONF[ch]);
+function confMatch(c){
+  if(!S.ix) return null;
+  if(!S.ix.byConf){ const m=new Map(); for(const r of S.ix.rows){ const k=conf(E.key(r.c)); if(m.has(k)) m.set(k,null); else m.set(k,r); } S.ix.byConf=m; }
+  let vs=[E.norm(c)]; try{ vs=[...new Set([...vs,...[...E.variants(c,S.rules).keys()].map(E.norm)])]; }catch{}
+  for(const v of vs){ const r=S.ix.byConf.get(conf(E.key(v))); if(r) return {row:r,v:E.norm(r.c)}; }
+  return null;
+}
+// Texto automático: solo actúa si encuentra un código que existe en la base (exacto o convertible)
+window.nativeTextAuto=lines=>{
+  if(!S.ix||!S.live) return;
+  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
+  const now=Date.now(), cur=$('loc').value.trim().toUpperCase();
+  for(const l of lines){ const c=l.replace(/[\s.]/g,'').toUpperCase();
+    if(LOC_RE.test(c)&&!S.ix.byKey.has(E.key(c))&&c!==cur){ try{ Android.beep(); }catch{} nativeSay('Ubicación '+c,'loc'); setLoc(c,'leída de la etiqueta'); return; } }
+  const cands=[...new Set(lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=6&&!LOC_RE.test(x)))];
+  let best=null;
+  for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
+  // La cámara confunde letras y números parecidos (O/0, I/1, S/5, B/8…): se prueba sin esa diferencia
+  if(!best) for(const c of cands){ const m=confMatch(c); if(m){ best={input:c,status:'conv',matches:[{row:m.row,steps:[`texto corregido: “${m.v}” se leyó como “${E.norm(c)}”`]}],notes:[],similar:[],others:[]}; break; } }
+  if(!best){
+    // Parecido real (otra versión, un carácter distinto): se avisa, pero no se registra
+    let sim=null;
+    for(const c of cands){ if((c.match(/\d/g)||[]).length<3||E.norm(c).length<8) continue; const r=E.validate(S.ix,c,S.rules,S.learn); const s0=r.similar?.[0]; if(r.status==='multi'){ sim=r; break; } if(s0&&simClose(c,s0.row.c)){ sim=r; break; } }
+    if(!sim){ S.txtSim=null; return; }
+    const k='S'+E.norm(sim.input);
+    // Debe leerse igual dos veces seguidas, para no avisar por una mala lectura
+    if(!S.txtSim||S.txtSim.k!==k||now-S.txtSim.t>2500){ S.txtSim={k,t:now,n:1}; return; }
+    S.txtSim.t=now; if(S.txtSim.n++>1) return;
+    if(S.txt&&S.txt.k===k&&now-S.txt.t<6000){ S.txt.t=now; return; }
+    S.txt={k,t:now}; $('q').value=sim.input; showResult(sim); try{ Android.beep(); }catch{}
+    const p0=sim.status==='multi'?sim.matches[0]:sim.similar[0];
+    nativeCard({kind:'warn',title:sim.status==='multi'?'Varias coincidencias: elige abajo':'Parecido, no igual: confirma abajo',code:sim.input,desc:p0?`¿${p0.row.c}? ${p0.row.d||''}`:'',extra:'No se registra hasta que alguien lo confirme'}); return;
+  }
+  const k=E.key(best.matches[0].row.c);
+  // La misma etiqueta sigue frente a la cámara: no se vuelve a leer
+  if(S.txt&&S.txt.k===k&&now-S.txt.t<6000){ S.txt.t=now; return; }
+  S.txt={k,t:now};
+  try{ Android.beep(); }catch{}
+  $('q').value=best.input;
+  if($('verify').checked) return verifyPrinted(best.input);
+  best.sym='Texto'; handle(best,{focus:false}); nativeResult(best);
 };
 if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('btnLive').onclick=()=>{ S.live=true; focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
 $('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
@@ -1066,6 +1130,9 @@ async function readFile(f){
     S.parsed={wb,name:f.name.replace(/\.[^.]+$/,'')};
     $('mPreset').innerHTML='<option value="generico">Genéricas (solo guiones, ceros y bloques finales)</option><option value="moto">Repuestos de moto (Suzuki, Haojue, Keeway)</option>'+S.invs.map(i=>`<option value="copy:${esc(i.id)}">Copiar de “${esc(i.nombre)}”</option>`).join('');
   $('mName').value=S.parsed.name; $('mSheet').innerHTML=wb.SheetNames.map(n=>`<option>${esc(n)}</option>`).join('');
+    $('mKind').innerHTML='<option value="new">Base nueva: maestro o inventario completo</option>'+S.invs.map(i=>`<option value="stock:${esc(i.id)}">Existencias (stock) para “${esc(i.nombre)}”</option>`).join('');
+    if(S.cur&&/stock|exist|inv/i.test(S.parsed?.name||'')) $('mKind').value='stock:'+S.cur;
+    kindUI();
     pickSheet(); $('mapper').classList.remove('hide'); status('Revisa las columnas y guarda la base.');
   }catch(err){ status('No se pudo leer el archivo: '+err.message,'bad'); }
 }
@@ -1151,8 +1218,40 @@ $('btnReviewXlsx').onclick=async()=>{
   await save(`Revision ${($('mName').value||'base').replace(/[^\w .-]+/g,'')}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]));
 };
 $('btnCancelBase').onclick=()=>{ $('mapper').classList.add('hide'); S.parsed=null; };
+function kindUI(){ const st=$('mKind').value.startsWith('stock:'); $('mNameBox').classList.toggle('hide',st); $('mPresetBox').classList.toggle('hide',st); $('btnSaveBase').textContent=st?'Guardar existencias':'Guardar base'; }
+$('mKind').onchange=kindUI;
+const stockKey=m=>'stock:'+m.id+':'+m.stockCreado;
+async function saveStock(id,rows){
+  const meta=S.invs.find(i=>i.id===id); if(!meta) throw new Error('no encontré el inventario');
+  if($('mQty').value==='-1') throw new Error('elige la columna de existencia');
+  const old=meta.stockChunks||0; const chunks=Math.ceil(rows.length/CHUNK); const creado=Date.now();
+  if(S.db){
+    for(let n=0;n<chunks;n++){ const part=rows.slice(n*CHUNK,(n+1)*CHUNK).map(r=>[r.c,r.d,r.q,r.u]); await S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).set({id:'c'+n,r:part}); status(`Guardando existencias… ${Math.round((n+1)/chunks*100)}%`); }
+    for(let n=chunks;n<old;n++) S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).delete();
+  }
+  const nm={...meta,stockChunks:chunks,stockCreado:creado,stockFilas:rows.length,stockNombre:S.parsed?.name||'',stockConExist:new Set(rows.filter(r=>+r.q>0).map(r=>E.key(r.c))).size};
+  await IDB.set(stockKey(nm),rows);
+  if(S.db) await S.db.doc(`inventarios/${id}`).set(nm);
+  else { S.invs=S.invs.map(i=>i.id===id?nm:i); await IDB.set('invs',S.invs); renderInvs(); }
+  return nm;
+}
+// Une maestro y existencias: valida contra todos los códigos del maestro y mide el avance con los que tienen existencia
+function mergeStock(master,stock){
+  const q=new Map(), info=new Map();
+  for(const r of stock){ const k=E.key(r.c); q.set(k,(q.get(k)||0)+(+r.q||0)); if(!info.has(k)) info.set(k,r); }
+  const used=new Set();
+  const out=master.map(r=>{ const k=E.key(r.c); const first=!used.has(k); used.add(k); return {...r,q:first&&q.has(k)?q.get(k):0,u:r.u||info.get(k)?.u||''}; });
+  let solo=0; for(const [k,r] of info) if(!used.has(k)){ out.push({c:r.c,d:r.d||'',q:q.get(k),u:r.u||'',solo:1}); solo++; }
+  return {rows:out,solo};
+}
 $('btnSaveBase').onclick=async()=>{
   const {rows}=buildRows(); if(!rows.length) return status('No hay filas con código.','bad');
+  if($('mKind').value.startsWith('stock:')){
+    const id=$('mKind').value.slice(6); $('btnSaveBase').disabled=true;
+    try{ const nm=await saveStock(id,rows); $('mapper').classList.add('hide'); S.parsed=null; status(`Existencias guardadas en “${nm.nombre}”.`,'ok'); if(S.cur===id){ S.meta=nm; selectInv(id); } else setTimeout(()=>selectInv(id),300); }
+    catch(err){ status('No se pudieron guardar las existencias: '+err.message,'bad'); }
+    $('btnSaveBase').disabled=false; return;
+  }
   const name=$('mName').value.trim()||'Inventario'; const id='inv'+Date.now(); const chunks=Math.ceil(rows.length/CHUNK);
   const meta={id,nombre:name,creado:Date.now(),filas:rows.length,conExist:rows.filter(r=>+r.q>0).length,chunks};
   $('btnSaveBase').disabled=true;

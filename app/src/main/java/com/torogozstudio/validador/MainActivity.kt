@@ -110,6 +110,8 @@ class MainActivity : AppCompatActivity() {
     private val lectorBarras = BarcodeScanning.getClient()
     private val lectorTexto = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     private val pedirTexto = AtomicBoolean(false)
+    @Volatile private var textoAuto = false
+    @Volatile private var ultimoOcr = 0L
     @Volatile private var ultimoValor = ""
     @Volatile private var ultimoTiempo = 0L
 
@@ -183,12 +185,30 @@ class MainActivity : AppCompatActivity() {
             btnLuz.text = if (linterna) "Linterna ✓" else "Linterna"
         }
         findViewById<Button>(R.id.btnAyuda).setOnClickListener { ayuda() }
+        findViewById<Button>(R.id.btnAmpliar).setOnClickListener { b ->
+            // Cámara a pantalla completa: oculta la página; otra vez la muestra
+            val completa = web.visibility == View.VISIBLE
+            web.visibility = if (completa) View.GONE else View.VISIBLE
+            (b as Button).text = if (completa) "⤡" else "⤢"
+        }
+        ubic.setOnClickListener { pedirUbicacion() }
         findViewById<Button>(R.id.btnMenos).setOnClickListener { js("window.nativeQty && window.nativeQty(-1)") }
         findViewById<Button>(R.id.btnMas).setOnClickListener { js("window.nativeQty && window.nativeQty(1)") }
-        findViewById<Button>(R.id.btnTexto).setOnClickListener {
+        val btnTexto = findViewById<Button>(R.id.btnTexto)
+        // Toque: enciende o apaga la lectura automática de códigos escritos. Mantener presionado: lee una sola vez.
+        btnTexto.setOnClickListener {
+            textoAuto = !textoAuto
+            btnTexto.text = if (textoAuto) "Texto auto ✓" else "Texto auto"
+            getSharedPreferences("escaner", MODE_PRIVATE).edit().putBoolean("textoAuto", textoAuto).apply()
+            ponerEstado(if (textoAuto) "Lectura de códigos escritos encendida" else "Solo barras", "info")
+        }
+        btnTexto.setOnLongClickListener {
             pedirTexto.set(true)
             ponerEstado("Leyendo texto… mantén quieto el teléfono", "info")
+            true
         }
+        textoAuto = getSharedPreferences("escaner", MODE_PRIVATE).getBoolean("textoAuto", false)
+        btnTexto.text = if (textoAuto) "Texto auto ✓" else "Texto auto"
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         val cargador = WebViewAssetLoader.Builder()
@@ -371,6 +391,8 @@ class MainActivity : AppCompatActivity() {
             principal.removeCallbacks(vigilante)
             pista.visibility = View.GONE
             panel.visibility = View.GONE
+            web.visibility = View.VISIBLE
+            findViewById<Button>(R.id.btnAmpliar).text = "⤢"
             web.requestFocus()
             js("window.nativeScanClosed && window.nativeScanClosed()")
         }
@@ -410,15 +432,23 @@ class MainActivity : AppCompatActivity() {
         val alto = if (rot == 90 || rot == 270) proxy.width else proxy.height
         marco.anchoImg = ancho; marco.altoImg = alto
 
-        if (pedirTexto.getAndSet(false)) {
+        val ahoraA = System.currentTimeMillis()
+        val manual = pedirTexto.getAndSet(false)
+        // Texto automático: solo cuando no se ha visto una barra en el último segundo y medio, una vez por segundo
+        val auto = !manual && textoAuto && ahoraA - ultimaDeteccion > 1500 && ahoraA - ultimoOcr > 1000
+        if (manual || auto) {
+            ultimoOcr = ahoraA
             lectorTexto.process(imagen)
                 .addOnSuccessListener { t ->
                     val lineas = JSONArray()
-                    t.textBlocks.forEach { b -> b.lines.forEach { lineas.put(it.text) } }
-                    if (lineas.length() == 0) ponerEstado("No se ve texto: acércate y vuelve a intentar", "bad")
-                    else js("window.nativeText && window.nativeText($lineas)")
+                    // Solo el texto que está dentro del marco
+                    t.textBlocks.forEach { b -> b.lines.forEach { if (marco.dentro(it.boundingBox)) lineas.put(it.text) } }
+                    if (manual) {
+                        if (lineas.length() == 0) ponerEstado("No se ve texto dentro del marco: acércate y vuelve a intentar", "bad")
+                        else js("window.nativeText && window.nativeText($lineas)")
+                    } else if (lineas.length() > 0) js("window.nativeTextAuto && window.nativeTextAuto($lineas)")
                 }
-                .addOnFailureListener { ponerEstado("No se pudo leer el texto", "bad") }
+                .addOnFailureListener { if (manual) ponerEstado("No se pudo leer el texto", "bad") }
                 .addOnCompleteListener { proxy.close() }
             return
         }
@@ -510,6 +540,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Tocar la ubicación arriba a la derecha permite escribirla sin salir de la cámara. */
+    private fun pedirUbicacion() {
+        val campo = android.widget.EditText(this).apply {
+            hint = "Ej. A02B0517"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setSingleLine()
+            val actual = ubic.text.toString().removePrefix("📍").trim()
+            if (actual.isNotEmpty() && actual != "Sin ubicación") setText(actual)
+        }
+        val contenedor = android.widget.FrameLayout(this).apply {
+            val p = (20 * resources.displayMetrics.density).toInt()
+            setPadding(p, p / 2, p, 0); addView(campo)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Ubicación")
+            .setView(contenedor)
+            .setPositiveButton("Aceptar") { _, _ ->
+                val v = campo.text.toString().trim().uppercase()
+                if (v.isNotEmpty()) js("window.nativeSetLoc && window.nativeSetLoc(${JSONObject.quote(v)})")
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+        campo.requestFocus()
+    }
+
     private fun ayuda() {
         AlertDialog.Builder(this)
             .setTitle("Cómo escanear")
@@ -520,9 +575,11 @@ class MainActivity : AppCompatActivity() {
                 "   Ámbar: hay que elegir abajo, o ya estaba en otra ubicación\n" +
                 "   Rojo: no está en la base o la etiqueta impresa está mal\n" +
                 "   Azul: se tomó como ubicación\n" +
-                "• Toca la pantalla para enfocar y pellizca para acercar.\n" +
+                "• Toca la pantalla para enfocar y pellizca para acercar. ⤢ pone la cámara en pantalla completa.\n" +
+                "• Toca la ubicación (arriba a la derecha) para escribirla sin salir de la cámara.\n" +
                 "• Con poca luz usa Linterna.\n" +
-                "• Leer texto: toma el código y la ubicación impresos. La ubicación a mano casi nunca la lee: escríbela abajo.\n" +
+                "• Texto auto: además de barras, lee los códigos escritos dentro del marco. Solo acepta los que existen en la base. Mantén presionado para leer una sola vez.\n" +
+                "• La letra a mano casi nunca la lee: la ubicación escríbela tocando el chip azul.\n" +
                 "• Una etiqueta se lee una sola vez mientras siga frente a la cámara. Para volver a leerla, sácala de la vista un segundo."
             )
             .setPositiveButton("Entendido", null)
@@ -561,6 +618,13 @@ class MainActivity : AppCompatActivity() {
         poner(codigo, j.optString("code"))
         poner(desc, j.optString("desc"))
         poner(extra, j.optString("extra"))
+        val ex = findViewById<TextView>(R.id.existencia)
+        if (j.has("exist") && !j.isNull("exist") && j.optString("code").isNotBlank()) {
+            val n = j.optDouble("exist", 0.0)
+            ex.text = "Exist. " + (if (n % 1.0 == 0.0) n.toLong().toString() else n.toString())
+            ex.background.mutate().setTint(Color.parseColor(if (n > 0) "#E60B6B35" else "#E6B3261E"))
+            ex.visibility = View.VISIBLE
+        } else ex.visibility = View.GONE
         findViewById<View>(R.id.filaCantidad).visibility = if (j.optString("code").isNotBlank() && tipo != "loc" && tipo != "bad") View.VISIBLE else View.GONE
         val l = j.optString("loc")
         ubic.text = if (l.isBlank()) "Sin ubicación" else "📍 $l"
@@ -683,6 +747,9 @@ class MainActivity : AppCompatActivity() {
             val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, texto) }
             startActivity(Intent.createChooser(i, "Compartir resumen"))
         }
+
+        /** Pitido corto cuando la página acepta un código leído como texto. */
+        @JavascriptInterface fun beep() { tono?.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
 
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun versionCode(): String = BuildConfig.VERSION_CODE.toString()
