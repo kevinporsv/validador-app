@@ -50,6 +50,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       - name: Crear la llave de firma (solo la primera vez)
         if: steps.v.outputs.existe != '1'
@@ -73,7 +74,12 @@ jobs:
           chmod +x gradlew
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          ./gradlew --no-daemon assembleRelease
+          # Maven Central a veces responde 429 (demasiadas peticiones): se reintenta con pausa
+          for i in 1 2 3; do
+            ./gradlew --no-daemon assembleRelease && break
+            if [ "$i" = 3 ]; then exit 1; fi
+            echo "Reintento $i en $((i*60)) s"; sleep $((i*60))
+          done
           cp app/build/outputs/apk/release/app-release.apk validador.apk
           ls -lh validador.apk
 
