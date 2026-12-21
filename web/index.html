@@ -864,10 +864,11 @@ addEventListener('claude:export',e=>e.detail.setRows('#regTable',regView().map(r
 function diffParts(a,b){
   a=String(a).toUpperCase(); b=String(b).toUpperCase();
   const n=a.length,m=b.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
-  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) L[i][j]=a[i]===b[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const eq=(x,y)=>x===y||(CONF[x]||x)===(CONF[y]||y);
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--) L[i][j]=eq(a[i],b[j])?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
   const A=[],B=[]; let i=0,j=0;
   while(i<n||j<m){
-    if(i<n&&j<m&&a[i]===b[j]){A.push(['=',a[i]]);B.push(['=',b[j]]);i++;j++;}
+    if(i<n&&j<m&&eq(a[i],b[j])){ if(a[i]===b[j]){A.push(['=',a[i]]);B.push(['=',b[j]]);} else {A.push(['~',a[i]]);B.push(['~',b[j]]);} i++;j++;}
     else if(j<m&&(i>=n||L[i][j+1]>=L[i+1][j])){B.push(['+',b[j]]);j++;}
     else {A.push(['-',a[i]]);i++;}
   }
@@ -877,8 +878,8 @@ function diffParts(a,b){
 }
 function difHtml(parts,cls){
   let h='',cur=null,buf='';
-  const flush=()=>{ if(!buf) return; h+=cur==='='?esc(buf):`<span class="${cls}">${esc(buf)}</span>`; buf=''; };
-  for(const [t,c] of parts){ const k=t==='='?'=':'x'; if(k!==cur){flush();cur=k;} buf+=c; }
+  const flush=()=>{ if(!buf) return; h+=cur==='='?esc(buf):cur==='~'?`<span class="chg" title="la cámara confunde estos caracteres">${esc(buf)}</span>`:`<span class="${cls}">${esc(buf)}</span>`; buf=''; };
+  for(const [t,c] of parts){ const k=t; if(k!==cur){flush();cur=k;} buf+=c; }
   flush(); return h;
 }
 function cmpBox(label,code,{labA='Etiqueta',labB='Sistema',kind='conv'}={}){
@@ -921,7 +922,7 @@ function showResult(r){
     h+=`<div class="code" id="resCode">${esc(m.row.c)}</div><div class="desc">${esc(m.row.d)}</div>`;
     const hq=m.row.q!=null&&m.row.q!=='';
     h+=`<div class="row" style="gap:8px;align-items:center"><span class="exist ${hq?(+m.row.q>0?'':'zero'):'nd'}">${hq?`Existencia <b>${esc(Number(m.row.q).toLocaleString('es'))}</b>`:'Sin dato de existencia'}</span>${r.done?.count?`<span class="exist ${r.done.total>+m.row.q?'zero':''}">Contado <b>${r.done.total.toLocaleString('es')}</b></span>`:''}${m.row.u?`<span class="small">Ubicación en base: ${esc(m.row.u)}</span>`:''}</div>`;
-    if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span></div>`+cmpBox(r.input,m.row.c);
+    if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span>${/class="chg"/.test(cmpBox(r.input,m.row.c))?'<span><span class="dif"><span class="chg">amarillo</span></span> la cámara confundió letra y número</span>':''}</div>`+cmpBox(r.input,m.row.c);
     if(m.steps.length||r.notes.length) h+=`<ul class="steps">${[...m.steps,...r.notes].map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
     h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>`;
   }
@@ -1045,8 +1046,10 @@ const conf=k=>String(k).replace(/[OQDILSBZGT]/g,ch=>CONF[ch]);
 function confMatch(c){
   if(!S.ix) return null;
   if(!S.ix.byConf){ const m=new Map(); for(const r of S.ix.rows){ const k=conf(E.key(r.c)); if(m.has(k)) m.set(k,null); else m.set(k,r); } S.ix.byConf=m; }
-  let vs=[E.norm(c)]; try{ vs=[...new Set([...vs,...[...E.variants(c,S.rules).keys()].map(E.norm)])]; }catch{}
-  for(const v of vs){ const r=S.ix.byConf.get(conf(E.key(v))); if(r) return {row:r,v:E.norm(r.c)}; }
+  const vs=new Map([[E.norm(c),[]]]); try{ for(const [v,st] of E.variants(c,S.rules)) if(!vs.has(E.norm(v))) vs.set(E.norm(v),st); }catch{}
+  for(const [v,st] of vs){ const r=S.ix.byConf.get(conf(E.key(v))); if(r){ const a=E.key(v),b=E.key(r.c),ch=[];
+      if(a.length===b.length) for(let i=0;i<a.length;i++) if(a[i]!==b[i]) ch.push(`${a[i]} por ${b[i]}`);
+      return {row:r,v:E.norm(r.c),steps:[...st,ch.length?`la cámara leyó ${ch.join(', ')} (se corrige)`:'letras y números parecidos corregidos']}; } }
   return null;
 }
 // Texto automático: solo actúa si encuentra un código que existe en la base (exacto o convertible)
@@ -1061,7 +1064,7 @@ window.nativeTextAuto=lines=>{
   let best=null;
   for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
   // La cámara confunde letras y números parecidos (O/0, I/1, S/5, B/8…): se prueba sin esa diferencia
-  if(!best) for(const c of cands){ const m=confMatch(c); if(m){ best={input:c,status:'conv',matches:[{row:m.row,steps:[`texto corregido: “${m.v}” se leyó como “${E.norm(c)}”`]}],notes:[],similar:[],others:[]}; break; } }
+  if(!best) for(const c of cands){ const m=confMatch(c); if(m){ best={input:c,status:'conv',matches:[{row:m.row,steps:m.steps}],notes:[],similar:[],others:[]}; break; } }
   if(!best){
     // Parecido real (otra versión, un carácter distinto): se avisa, pero no se registra
     let sim=null;
