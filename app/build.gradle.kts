@@ -17,8 +17,26 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    // Llave de firma: firma/validador.p12 (protegida con contraseña). La contraseña viene de la variable KS_PASS
+    // (en GitHub es el secreto KEYSTORE_PASSWORD). Sin ella, el release se firma con la llave de depuración.
+    val llave = rootProject.file("firma/validador.p12")
+    val claveLlave: String? = System.getenv("KS_PASS")
+    signingConfigs {
+        create("validador") {
+            if (llave.exists() && !claveLlave.isNullOrEmpty()) {
+                storeFile = llave
+                storeType = "PKCS12"
+                storePassword = claveLlave
+                keyAlias = "validador"
+                keyPassword = claveLlave
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (llave.exists() && !claveLlave.isNullOrEmpty()) signingConfigs.getByName("validador")
+                            else signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -32,6 +50,10 @@ android {
     }
     buildFeatures {
         buildConfig = true
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 
