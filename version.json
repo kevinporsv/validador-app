@@ -1,6 +1,6 @@
 {
-  "versionCode": 21,
-  "versionName": "3.3",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.3/validador.apk",
-  "notas": "3.3: botón Imprimir en el resultado y cola por parejas para rollo de 2 por fila"
+  "versionCode": 22,
+  "versionName": "3.4",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.4/validador.apk",
+  "notas": "3.4: ML Kit por Play services, APK mucho más liviano"
 }
