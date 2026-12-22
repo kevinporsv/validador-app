@@ -1194,6 +1194,11 @@ function handle(r,o={}){
   if(o.focus===false) focusQ(false);
   if(o.scroll){ const go=()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}); requestAnimationFrame(go); setTimeout(go,350); }
 }
+// Sonidos de impresión: enviado (2 notas que suben), terminado (3 notas), problema (2 notas graves)
+function prSound(kind){ try{ const AC=window.AudioContext||window.webkitAudioContext; S.ac=S.ac||new AC(); const a=S.ac; a.resume?.();
+  const seq={sent:[[660,.09],[990,.14]],done:[[784,.1],[988,.1],[1319,.22]],err:[[330,.22],[220,.38]]}[kind]||[]; let t=a.currentTime+.02;
+  for(const [f,d] of seq){ const o=a.createOscillator(), g=a.createGain(); o.type=kind==='err'?'square':'sine'; o.frequency.value=f; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(kind==='err'?.25:.5,t+.015); g.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+d+.02); t+=d+.03; }
+  navigator.vibrate?.(kind==='err'?[200,100,200]:kind==='done'?[60,60,60]:50); }catch{} }
 function beep(ok){ try{ navigator.vibrate?.(ok?60:[120,80,120]); const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(); o.frequency.value=ok?880:220; o.connect(a.destination); o.start(); o.stop(a.currentTime+(ok?.12:.35)); }catch{} }
 function verifyPrinted(t){
   const n=E.norm(t); $('q').value=''; focusQ();
@@ -1976,9 +1981,9 @@ async function checkPrinted(n){
   for(let i=0;i<4;i++){ const s=await printerStatus(); if(!s) return;
     if(s.err){ status(`${n} etiquetas enviadas. La impresora no informó si las terminó (${s.err}).`,'ok'); return; }
     const p=psText(s);
-    if(p.length){ status('⚠ La impresora '+p.join(', ')+'.','bad'); try{ Android.beep&&Android.beep(false); navigator.vibrate?.([200,100,200,100,200]); }catch{}
+    if(p.length){ status('⚠ La impresora '+p.join(', ')+'.','bad'); prSound('err');
       await ask(`⚠ La impresora ${p.join(', ')}.\n\nRevísala: ${s.left||s.queue?`faltan ${Math.max(s.left,s.queue)} por imprimir; salen solas al corregirlo.`:'puede que no hayan salido todas.'}`); return; }
-    if(!s.queue&&!s.left){ status(`✓ Impresas ${n} ${n===1?'etiqueta':'etiquetas'} · impresora lista.`,'ok'); try{ navigator.vibrate?.(80); }catch{} return; }
+    if(!s.queue&&!s.left){ status(`✓ Impresas ${n} ${n===1?'etiqueta':'etiquetas'} · impresora lista.`,'ok'); prSound('done'); return; }
     status(`Imprimiendo… faltan ${Math.max(s.left,s.queue)}.`); await new Promise(r=>setTimeout(r,2500)); }
   status(`${n} etiquetas enviadas; la impresora sigue trabajando.`,'ok'); }
 $('prState')?.addEventListener('click',async()=>{ $('prMsg').textContent='Consultando la impresora…'; const s=await printerStatus(); if(!s) return $('prMsg').textContent='Solo disponible por red.';
@@ -1991,8 +1996,8 @@ async function printItems(items){
   const data=buildPrint(items,c);
   status(`Enviando ${total} etiquetas a la impresora…`);
   const r=await sendPrint(data);
-  if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora…`,'ok'); checkPrinted(total); return true; }
-  status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); return false;
+  if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora…`,'ok'); prSound('sent'); checkPrinted(total); return true; }
+  status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); prSound('err'); return false;
 }
 $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x=>x.id)); const list=printList().filter(e=>!inQ.has(e.id)); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
   printNow(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1,id:e.id}))); };
@@ -2151,6 +2156,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['4.7','Sonido al imprimir: dos notas al enviar, tres notas cuando la impresora termina y un tono grave si hay un problema'],
   ['4.6','Escritos a mano: corrige el prefijo mal leído (ZOA/2OA → 20A), une el código si quedó en dos líneas y propone el código aunque tenga un cero de más o de menos'],
   ['4.5','Al escribir un código y tocar Validar, se cierra el teclado y baja a la información. Códigos escritos a mano: si un número se confunde (7 que es 1, 9 que es 4…), propone el código correcto, también con la cámara'],
   ['4.4','Al imprimir, la lista se vacía y los botones vuelven a “+ Añadir a la lista” e “Imprimir”; ya no se duplica la etiqueta que añadiste antes de imprimir'],
