@@ -322,7 +322,8 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   </div>
   <div class="card">
     <h3 style="font-size:20px">Trabajo en piso</h3>
-    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="reqLoc" checked style="width:22px;min-height:22px">Exigir ubicación para registrar etiquetas (el conteo de inventario no usa ubicación)</label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="reqLoc" style="width:22px;min-height:22px">Exigir ubicación para registrar etiquetas (si no, registra sin ubicación; el conteo nunca la usa)</label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="oneShot" checked style="width:22px;min-height:22px">Cerrar la cámara después de cada lectura y mostrar la información (vuelve a abrirla con el botón)</label>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="gunOn" checked style="width:22px;min-height:22px">Aceptar la pistola Bluetooth aunque el cursor no esté en la casilla</label>
     <p class="small" id="gunInfo" style="margin:0">Empareja la pistola con el teléfono o la PC en modo teclado (HID). Las lecturas entran solas en la pestaña Validar.</p>
   </div>
@@ -387,6 +388,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="bc"><svg id="bcBig"></svg></div>
   <div class="row" style="justify-content:flex-end"><button type="button" id="bcCopy">Copiar código</button><button type="button" class="pri" id="bcClose">Cerrar</button></div>
 </div></div>
+<button type="button" id="reScan" class="pri hide" style="position:fixed;right:16px;bottom:20px;z-index:8;border-radius:999px;padding:14px 22px;font-size:18px;box-shadow:0 4px 14px #0005">Escanear otro</button>
 <div id="txtDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="txtTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="txtForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
   <h3 id="txtTitle" style="font-size:20px;margin:0"></h3><p class="small" id="txtMsg" style="margin:0"></p>
   <input id="txtIn" autocomplete="off" autocapitalize="characters" style="font-size:22px;text-align:center" aria-labelledby="txtMsg">
@@ -1010,6 +1012,13 @@ function nativeCard(o){
   if(!NATIVE||!S.live) return;
   o.loc=o.loc??$('loc').value.trim().toUpperCase();
   try{ if(typeof Android.scanResult==='function') Android.scanResult(JSON.stringify(o)); else Android.scanStatus(o.title+(o.code?' · '+o.code:''),o.kind); }catch{}
+  // Una lectura por vez: con un código leído se cierra la cámara y se ve la tarjeta de información
+  if($('oneShot').checked&&o.code&&o.kind!=='loc'&&!S.pend) closeAfterRead();
+}
+function closeAfterRead(){
+  clearTimeout(S.closeT);
+  S.closeT=setTimeout(()=>{ if(!S.live) return; S.live=false; try{ Android.closeScanner(); }catch{}
+    requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); $('reScan').classList.remove('hide'); },700);
 }
 function nativeSay(msg,kind){ nativeCard(kind==='loc'?{kind,title:'Ubicación tomada',code:String(msg).replace(/^Ubicación\s*/,''),count:false}:{kind,title:String(msg)}); }
 function nativeResult(r){
@@ -1027,6 +1036,7 @@ function nativeResult(r){
 }
 window.nativeScan=(v,fmt)=>{ $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
 window.nativeScanClosed=()=>{ S.live=false; };
+$('reScan').onclick=()=>$('btnLive').click();
 window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
 window.nativeText=lines=>{
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
@@ -1094,7 +1104,7 @@ window.nativeTextAuto=lines=>{
   if($('verify').checked) return verifyPrinted(best.input);
   best.sym='Texto'; handle(best,{focus:false}); nativeResult(best);
 };
-if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('btnLive').onclick=()=>{ S.live=true; focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
+if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('btnLive').onclick=()=>{ S.live=true; $('reScan').classList.add('hide'); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
 $('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
 $('scanForm').onsubmit=e=>{ e.preventDefault(); runValidate($('q').value); };
 $('loc').onchange=()=>{ lsSet('loc',$('loc').value); setTimeout(flushPend,0); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} };
@@ -1484,7 +1494,7 @@ $('btnVarXlsx').onclick=async()=>{
     if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ if(now-last>150) buf=''; buf+=e.key; last=now; }
   });
 })();
-['reqLoc','gunOn'].forEach(id=>$(id).addEventListener('change',()=>{ lsSet(id,$(id).checked); if(id==='reqLoc'&&!$(id).checked) S.pend=null; }));
+['reqLoc','gunOn','oneShot'].forEach(id=>$(id).addEventListener('change',()=>{ lsSet(id,$(id).checked); if(id==='reqLoc'&&!$(id).checked) S.pend=null; }));
 
 /* ---------- etiquetas de ubicación ---------- */
 function luList(){
@@ -1639,7 +1649,7 @@ function setupMas(){
 }
 
 /* ---------- arranque ---------- */
-$('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); $('reqLoc').checked=lsGet('reqLoc',true); $('gunOn').checked=lsGet('gunOn',true);
+$('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
 status('Conectando…');
 (async()=>{
