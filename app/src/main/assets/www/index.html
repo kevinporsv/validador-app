@@ -961,7 +961,7 @@ function showResult(r){
   if(r.needLoc&&!r.done) h+=`<div class="needloc">Falta la ubicación: escríbela o escanéala y este código se registra solo.</div>`;
   if(r.done?.count){ const d=r.done, q=d.entry.q, sob=q!=null&&q!==''&&d.total>+q; h+=`<div class="st ${sob?'multi':'ok'}">Contado +${d.add} · total ${d.total}${q!=null&&q!==''?` de ${esc(q)} en sistema`:''}${sob?' · SOBRANTE':''}</div>`; }
   else if(r.done) h+=`<div class="st ok">${r.done.prev?'Ya estaba registrado en esta ubicación: se actualizó':(r.done.auto?'Registrado automáticamente':'Registrado')}${r.done.entry.loc?' en '+esc(r.done.entry.loc):' sin ubicación'}${r.done.otherLocs?.length?` · también está en ${esc([...new Set(r.done.otherLocs)].join(', '))}`:''}</div>`;
-  h+=`<div class="st ${r.status}">${esc(r.picked?'Elegido a mano: este es el código a imprimir':ST[r.status])}${r.learned?' · equivalencia aprendida':''}</div><div class="small">Leído: <code>${esc(r.input)}</code></div><div class="row" style="gap:6px"><span class="tag ty">Tipo: ${esc(cType((r.status==='ok'||r.status==='conv')?r.matches[0].row.c:r.input))}</span>${r.sym?`<span class="tag ty">Barra: ${esc(r.sym)}</span>`:''}</div>`;
+  h+=`<div class="st ${r.status}">${esc(r.picked?'Elegido a mano: este es el código a imprimir':ST[r.status])}${r.learned?' · equivalencia aprendida':''}</div><div style="background:var(--soft,#f3f4f6);border-radius:10px;padding:10px 12px;margin:6px 0;display:grid;gap:4px"><div style="font-size:15px;color:var(--mut,#555)">Leído en la etiqueta</div><code style="font-size:22px;font-weight:700;letter-spacing:.5px;word-break:break-all">${esc(r.input)}</code>${readCtxHtml(r.input)}</div><div class="row" style="gap:6px"><span class="tag ty">Tipo: ${esc(cType((r.status==='ok'||r.status==='conv')?r.matches[0].row.c:r.input))}</span>${r.sym?`<span class="tag ty">Barra: ${esc(r.sym)}</span>`:''}</div>`;
   if(r.status==='ok'||r.status==='conv'){
     const m=r.matches[0];
     h+=`<div class="code" id="resCode">${esc(m.row.c)}</div><div class="desc">${esc(m.row.d)}</div>`;
@@ -1082,6 +1082,23 @@ try{ new IntersectionObserver(es=>{ S.liveBtnVisible=es[0].isIntersecting; syncR
 /* ---------- Leer desde foto (app Android) ---------- */
 // Descripción en inglés de la etiqueta → palabras de la base (para ordenar parecidos)
 const DESC_ES=E.DESC_ES;
+// Lo que importa de la etiqueta además del código: descripción, modelo, cantidad, lote (para mostrar junto a "Leído")
+const BRAND_RE=/GENUINE|PARTS|KEEWAY|HAOJUE|SUZUKI|MADE\s*IN|CO\.?,?\s*LTD|CORPORATION|GROUP|PI[EÈ]CES|ORIGINE|FABRIQU|QUANTIT/i;
+function labelCtx(lines){ const o={}; const L=lines.map(x=>String(x).trim()).filter(Boolean);
+  for(let i=0;i<L.length;i++){ const l=L[i];
+    let m=l.match(/(?:DESP|DESC(?:RIPTION|RIPCI[OÓ]N)?)\s*[:.]\s*(.+)/i); if(m&&!o.desc) o.desc=m[1].replace(/\s+/g,' ').trim();
+    m=l.match(/MODEL\s*[:.]\s*([A-Z0-9 .-]{2,20})/i); if(m&&!o.model) o.model=m[1].trim();
+    m=l.match(/(?:QTY|QUANTITY|CANT)\s*[:.]?\s*(\d+)\s*(UNS?|PCS?|UN)?/i)||l.match(/\b(\d{1,4})\s*(PCS?|UNS?)\b/i); if(m&&!o.qty) o.qty=m[1]+(m[2]?' '+m[2].toUpperCase():'');
+    m=l.match(/(?:BATCH|LOTE|LOT)\s*(?:NO)?\s*[:.]?\s*([A-Z0-9]{4,})/i); if(m&&!o.lote) o.lote=m[1]; }
+  if(!o.desc){ const d=L.find(l=>!BRAND_RE.test(l)&&/[A-Z]{3,}.*\s+[A-Z]{3,}|^[A-Z]{4,}(,|$)/i.test(l)&&((l.match(/\d/g)||[]).length<3)&&!/NO\s*[:.]|MODEL|QTY|BATCH|P\s*\/\s*N/i.test(l)); if(d) o.desc=d.replace(/\s+/g,' ').trim(); }
+  if(o.desc){ const h=descHints([o.desc]); if(h.length) o.es=h.slice(0,4).join(', '); }
+  return o; }
+function setReadCtx(lines,extra=[]){ S.readCtx=lines&&lines.length?{...labelCtx(lines),t:Date.now(),all:E.norm([...lines,...extra].join(' '))}:null; }
+function readCtxHtml(input){ const c=S.readCtx; if(!c||Date.now()-c.t>120000||!c.all.includes(E.norm(input))) return ''; const p=[];
+  if(c.desc) p.push(`<div style="font-size:17px"><b>${esc(c.desc)}</b>${c.es?` <span class="small">(${esc(c.es)})</span>`:''}</div>`);
+  const meta=[c.model&&'Modelo '+c.model,c.qty&&'Cantidad '+c.qty,c.lote&&'Lote '+c.lote].filter(Boolean);
+  if(meta.length) p.push(`<div class="small">${esc(meta.join(' · '))}</div>`);
+  return p.join(''); }
 function descHints(lines){
   const w=new Set(); for(const l of lines) for(const t of E.foldTxt(l).split(/\s+/)) if(DESC_ES[t]) DESC_ES[t].forEach(x=>w.add(x));
   return [...w];
@@ -1092,7 +1109,7 @@ window.nativePhoto=data=>{
   if(!data){ status('No se tomó ninguna foto.',''); return; }
   if(data.err){ status('No se pudo leer la foto: '+data.err,'bad'); return; }
   const bars=(data.barcodes||[]).map(b=>({v:String(b.v).trim(),fmt:b.fmt})).filter(b=>b.v);
-  const lines=(data.lines||[]).map(x=>String(x).trim()).filter(Boolean);
+  const lines=(data.lines||[]).map(x=>String(x).trim()).filter(Boolean); setReadCtx(lines,bars.map(b=>b.v));
   const lotes=loteTokens(lines); let locSet='';
   for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la foto'); locSet=c; break; } }
   if(!locSet){ const f=fuzzyLoc(lines,lotes); if(f){ setLoc(f,'corregida con las ubicaciones conocidas'); locSet=f; } }
@@ -1127,7 +1144,7 @@ $('reScan').onclick=()=>$('btnLive').click();
 setTimeout(()=>{ try{ syncReScan(); }catch{} },300);
 window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
 window.nativeText=lines=>{
-  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
+  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean); setReadCtx(lines);
   let locSet='';
   const lotes=loteTokens(lines);
   for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la etiqueta'); locSet=c; break; } }
@@ -1160,7 +1177,7 @@ function confMatch(c){
 // Texto automático: solo actúa si encuentra un código que existe en la base (exacto o convertible)
 window.nativeTextAuto=lines=>{
   if(!S.ix||!S.live) return;
-  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
+  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean); setReadCtx(lines);
   const now=Date.now(), cur=$('loc').value.trim().toUpperCase();
   const lotes=loteTokens(lines);
   for(const l of lines){ const c=locOf(l,lotes);
@@ -1807,6 +1824,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['2.5','“Leído en la etiqueta” más grande, con descripción, modelo, cantidad y lote de la etiqueta'],
   ['2.4','Equipo con código para proteger los datos · Aviso de registros sin subir · Imprimir sola al registrar · Ubicaciones mal leídas se corrigen con las conocidas · Buscar por descripción en inglés o español · Respaldo diario en Excel · Varias bodegas en un inventario'],
   ['2.3','Las sugerencias muestran el código limpio y debajo los cambios'],
   ['2.2','Parecidos aunque el error esté al inicio (letra a mano)'],
