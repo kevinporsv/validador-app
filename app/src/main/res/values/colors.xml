@@ -1,5 +1,6 @@
 <resources>
     <color name="cobalto">#1240E0</color>
+    <color name="marino">#0B1F3A</color>
     <color name="ok">#0B6B35</color>
     <color name="warn">#8A5A00</color>
     <color name="bad">#B3261E</color>

@@ -52,6 +52,15 @@ nav a{padding:12px 14px;color:var(--ink);text-decoration:none;font-weight:500;bo
 nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
 #status{font-size:13px;padding:6px 16px;text-align:center}
 </style>
+<div id="splash" role="status" aria-live="polite">
+  <div class="sp-in">
+    <svg class="sp-logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="16" fill="#12345C"/><path d="M18 20v24M24 20v24M30 20v24M38 20v24M44 20v24" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M14 32h36" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/></svg>
+    <b class="sp-title">Validador de etiquetas</b>
+    <span class="sp-sub">Torogoz Studio</span>
+    <div class="sp-bar"><i></i></div>
+    <span class="sp-msg" id="spMsg">Preparando…</span>
+  </div>
+</div>
 <header><div class="wrap hd">
   <h1 class="sr">Validador de etiquetas</h1>
   <div class="hd-top">
@@ -437,6 +446,14 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 </main>
 <style id="look">
 :root{--page:light-dark(#F3F5F8,#0b1220);--bg:light-dark(#ffffff,#121a2b);--ink:light-dark(#0F172A,#E5EAF3);--mute:light-dark(#5B6577,#9AA6BA);--zone:light-dark(#EEF2F7,#1a2438);--line:light-dark(#DDE3EC,#26324a);--blue:#1D4ED8;--blue2:light-dark(#1D4ED8,#7aa2ff);--navy:#0B1F3A;--navy2:#12345C;--ok:light-dark(#15803D,#4ade80);--warn:light-dark(#B45309,#fbbf24);--bad:light-dark(#B91C1C,#f87171);--okbg:light-dark(#DCFCE7,#0f2a1d);--warnbg:light-dark(#FEF3C7,#2d2210);--badbg:light-dark(#FEE2E2,#2e1513);--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--shadow:0 1px 3px #0F172A14,0 1px 2px #0F172A0a}
+html,body{overflow-x:hidden;max-width:100vw}
+/* Casillas iguales en toda la app: mismo tamaño, alineadas con su texto */
+input[type=checkbox],input[type=radio]{width:22px!important;height:22px!important;min-height:22px!important;min-width:22px;flex:none;padding:0;margin:0;accent-color:var(--blue)}
+label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:flex!important;gap:12px!important;align-items:center!important;color:var(--ink)!important;font-size:15px!important;line-height:1.4;margin:0;min-height:44px}
+h2{font-size:24px}h3{font-size:19px}
+.card>h3:first-child{margin-bottom:2px}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B6577' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:38px}
+button{min-height:48px}
 body{background:var(--page);padding-bottom:84px}
 h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -444,17 +461,29 @@ button{border-radius:12px;font-weight:600}button.pri{background:var(--blue);bord
 input,select,textarea{border-radius:10px}
 header{background:var(--navy);color:#fff}
 header .hd{display:grid;gap:12px;padding-block:16px 18px}
-.hd-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.hd-inv{display:grid;gap:0;flex:1 1 auto}
+.hd-top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.hd-inv{display:grid;gap:0;flex:1 1 0;min-width:0}
+header select{width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3CF;font-weight:600}
 header select{background:transparent;border:0;color:#fff;font-size:18px;font-weight:700;padding:0 22px 0 0;min-height:32px;max-width:100%;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239FB3CF' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right center}
-.sync{display:inline-flex;align-items:center;gap:6px;background:var(--navy2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:#A7F3D0;white-space:nowrap}.sync.wait{color:#FDE68A}
+.sync{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--navy2);border-radius:999px;min-width:36px;height:36px;padding:0 10px;font-size:13px;font-weight:700;color:#A7F3D0;white-space:nowrap}.sync.wait{color:#FDE68A}
 .prog{display:grid;gap:8px}
 .hd-num{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 #pTxt{font-family:var(--mono);font-size:30px;font-weight:700}#pTxt small{font-size:16px;color:#9FB3CF;font-weight:500}
 #pPct{font-size:15px;font-weight:700;color:#F59E0B}
 .bar{height:8px;background:#1E3A5F;border-radius:99px}.bar i{background:#F59E0B;border-radius:99px}
 .hd-sub{font-size:13px;color:#9FB3CF}
+#splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;display:grid;place-items:center;padding:24px;transition:opacity .35s}
+#splash.out{opacity:0;pointer-events:none}
+.sp-in{display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,100%)}
+.sp-logo{width:88px;height:88px;margin-bottom:6px}
+.sp-title{font-size:24px;font-weight:800;letter-spacing:-.01em}
+.sp-sub{font-size:13px;color:#9FB3CF;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.sp-bar{width:100%;height:6px;border-radius:99px;background:#1E3A5F;overflow:hidden;margin-top:18px}
+.sp-bar i{display:block;height:100%;width:35%;border-radius:99px;background:#F59E0B;animation:spmove 1.2s ease-in-out infinite}
+@keyframes spmove{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.sp-msg{font-size:14px;color:#DBE5F3;min-height:2.6em}
+@media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:100%;opacity:.6}}
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
 .bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;padding:6px 0;min-height:44px;border:0}
 .bnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
@@ -536,7 +565,11 @@ const S = { learn:new Map(), unsubLearn:null, sug:[], db:null, dl:null, sample:n
 window.__app={S};
 
 /* ---------- utilidades ---------- */
-function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':'var(--mute)'; }
+function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':'var(--mute)';
+  if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); } }
+// Pantalla de carga: se va cuando la base está lista, si no hay base, si hay un error, o a los 25 s
+function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('splash'); if(!sp) return; sp.classList.add('out'); setTimeout(()=>sp.remove(),400); }
+setTimeout(()=>hideSplash(),25000);
 function ask(msg){ return new Promise(res=>{ $('dlgMsg').textContent=msg; $('dlg').classList.remove('hide'); const done=v=>{$('dlg').classList.add('hide');$('dlgYes').onclick=$('dlgNo').onclick=null;res(v)}; $('dlgYes').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); $('dlgYes').focus(); }); }
 function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch{ return d; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} }
@@ -668,7 +701,7 @@ async function selectInv(id){
     if(lists.length){ const m=mergeStock(rows,lists); rows=m.rows; const con=new Set(rows.filter(r=>+r.q>0).map(r=>E.key(r.c))).size; extra=` · existencias${lists.length>1?' ('+lists.map(l=>l.b).join(' + ')+')':''}: ${con.toLocaleString('es')} códigos${m.solo?` (${m.solo} no están en el maestro)`:''}`; }
   }
   if(S.cur!==id) return;
-  S.ix=E.buildIndex(rows); status(`"${meta.nombre}" lista · ${rows.length.toLocaleString('es')} códigos${extra}.`,'ok');
+  S.ix=E.buildIndex(rows); setTimeout(hideSplash,250); status(`"${meta.nombre}" lista · ${rows.length.toLocaleString('es')} códigos${extra}.`,'ok');
   subscribeReg(); loadInvRules(id); render(); renderRules();
 }
 
@@ -1883,7 +1916,8 @@ $('prAuto').addEventListener('change',()=>lsSet('prAuto',$('prAuto').checked));
 S.pendW=0;
 function syncUI(){ const b=$('syncB'); if(!NATIVE||!S.db){ b.classList.add('hide'); return; } const off=navigator.onLine===false, n=S.pendW;
   b.classList.toggle('wait',!!(n||off));
-  b.textContent=n?`${n} sin subir${off?' · sin internet':''}`:off?'Sin internet':'✓ Sincronizado'; b.title='Los registros quedan guardados en este teléfono y se suben solos al volver el internet. No borres la app ni sus datos.'; b.classList.remove('hide'); }
+  b.textContent=n?`↑ ${n}`:off?'Sin red':'✓';
+  b.setAttribute('aria-label',n?`${n} registros sin subir${off?', sin internet':''}`:off?'Sin internet':'Todo sincronizado'); b.title='Los registros quedan guardados en este teléfono y se suben solos al volver el internet. No borres la app ni sus datos.'; b.classList.remove('hide'); }
 window.onPendingWrites=n=>{ S.pendW=n; syncUI(); };
 addEventListener('online',syncUI); addEventListener('offline',syncUI);
 /* ---------- equipo (código que protege los datos) ---------- */
@@ -1930,6 +1964,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.1','Pantalla de carga nueva · La pantalla ya no se mueve a los lados · Indicador de sincronización más compacto'],
   ['3.0','Diseño nuevo: menú abajo, avance grande arriba, botón grande para escanear y la sección Reportes (Variaciones, cierre del día, productividad, ubicaciones, pendientes y por revisar). Bases y Reglas ahora están en Más'],
   ['2.6','En los parecidos la descripción va en su propia línea, debajo del código y los cambios'],
   ['2.5','“Leído en la etiqueta” más grande, con descripción, modelo, cantidad y lote de la etiqueta'],

@@ -209,6 +209,7 @@ class MainActivity : AppCompatActivity() {
         tono = try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90) } catch (e: Exception) { null }
 
         web = findViewById(R.id.web)
+        web.setBackgroundColor(Color.parseColor("#0B1F3A"))
         panel = findViewById(R.id.panelCamara)
         vista = findViewById(R.id.vista)
         marco = findViewById(R.id.marco)
