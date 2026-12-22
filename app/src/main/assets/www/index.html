@@ -1192,7 +1192,7 @@ function handle(r,o={}){
   if(r && (r.status==='ok'||r.status==='conv') && $('auto').checked && S.cur) register(r.matches[0].row, r.status, r.input, {r,focus:o.focus,auto:true});
   else showResult(r);
   if(o.focus===false) focusQ(false);
-  if(o.scroll) requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}));
+  if(o.scroll){ const go=()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}); requestAnimationFrame(go); setTimeout(go,350); }
 }
 function beep(ok){ try{ navigator.vibrate?.(ok?60:[120,80,120]); const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(); o.frequency.value=ok?880:220; o.connect(a.destination); o.start(); o.stop(a.currentTime+(ok?.12:.35)); }catch{} }
 function verifyPrinted(t){
@@ -1236,6 +1236,8 @@ function runValidate(text,o={}){
   const r=E.validate(S.ix,t,S.rules,S.learn); if(o.sym) r.sym=o.sym;
   // Sin parecidos por el inicio: busca uno que solo cambie letras y números que se confunden (I/1, O/0, S/5…)
   if(r.status==='none'&&!(r.similar||[]).length){ const m=confMatch(t); if(m){ r.similar=[{row:m.row}]; r.notes=[...(r.notes||[]),'Parecido: cambia letras por números que se confunden (I/1, O/0, S/5…)']; } }
+  // Código escrito a mano: un número que se confunde al escribir (7 que es 1, 9 que es 4…) va primero en los parecidos
+  if(r.status==='none'){ const h=handMatch(t); if(h){ const have=new Set(h.all.map(x=>x.c)); r.similar=[...h.all.map(row=>({row})),...(r.similar||[]).filter(x=>!have.has(x.row.c))]; r.notes=[...(r.notes||[]),'Parecido por letra a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']; } }
   if(r.status==='none' && LOC_RE.test(t) && !LOTE_RE.test(t)){ $('q').value=''; nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; focusQ(f); return; }
   handle(r,{focus:f,scroll:o.scroll});
   nativeResult(r);
@@ -1351,7 +1353,10 @@ window.nativeText=lines=>{
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
   for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status!=='none'){ $('q').value=best.input; if($('verify').checked) return verifyPrinted(best.input); handle(best,{focus:false,scroll:true}); nativeResult(best); }
-  else { const sm=cands.map(c=>({c,r:E.validate(S.ix,c,S.rules,S.learn)})).find(x=>x.r.similar?.[0]&&simClose(x.c,x.r.similar[0].row.c));
+  else { for(const c of cands){ if((c.match(/\d/g)||[]).length<6) continue; const h=handMatch(c); if(!h) continue;
+      const r={input:c,status:'none',matches:[],others:[],similar:h.all.map(row=>({row})),notes:['Escrito a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']};
+      $('q').value=c; showResult(r); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); const p0=h.row; nativeCard({kind:'warn',title:'Escrito a mano: confirma abajo',code:c,desc:`¿${p0.c}? ${p0.d||''}`,extra:'No se registra hasta que alguien lo confirme'}); return; }
+    const sm=cands.map(c=>({c,r:E.validate(S.ix,c,S.rules,S.learn)})).find(x=>x.r.similar?.[0]&&simClose(x.c,x.r.similar[0].row.c));
     if(sm){ $('q').value=sm.c; showResult(sm.r); const p0=sm.r.similar[0]; nativeCard({kind:'warn',title:'Parecido, no igual: confirma abajo',code:sm.c,desc:`¿${p0.row.c}? ${p0.row.d||''}`,extra:'No se registra hasta que alguien lo confirme'}); return; }
     nativeCard({kind:locSet?'loc':'bad',title:locSet?`Ubicación ${locSet} · no encontré un código`:'No encontré un código en el texto',code:'',desc:lines.length?'Leí: '+lines.slice(0,3).join(' | ').slice(0,80):'No se leyó texto',extra:'La letra a mano casi no se lee: escribe el código abajo'}); }
 };
@@ -1362,11 +1367,19 @@ function simClose(read,code){ const a=bestBase(read,code), b=String(code).toUppe
   // Escrito a mano con algo delante (21E…, P06…): el código del sistema aparece completo dentro de lo leído
   const kb=conf(E.key(b)), kr=conf(E.key(read)); return kb.length>=8&&kr.length-kb.length<=4&&kr.includes(kb); }
 const conf=k=>String(k).replace(/[OQDILSBZGT]/g,ch=>CONF[ch]);
+const HAND={'1':'7','7':'1','4':'9','9':'4','5':'6','6':'5','3':'8','8':'3','0':'6','2':'7'};
+function handMatch(c){
+  if(!S.ix) return null; confMatch('');
+  const vs=new Map([[E.norm(c),[]]]); try{ for(const [v,st] of E.variants(c,S.rules)) if(!vs.has(E.norm(v))) vs.set(E.norm(v),st); }catch{}
+  for(const [v,st] of vs) for(const k of new Set([conf(E.key(v)),conf(E.key(conf(String(v).toUpperCase())))])){ if(k.replace(/\D/g,'').length<5) continue; const hits=new Map();
+    for(let i=0;i<k.length;i++){ const a=HAND[k[i]]; if(!a) continue; for(const alt of new Set([a,...Object.keys(HAND).filter(x=>HAND[x]===k[i])])){ const r=S.ix.byConf.get(k.slice(0,i)+alt+k.slice(i+1)); if(r&&!hits.has(r.c)) hits.set(r.c,{row:r,ch:`${k[i]} por ${alt}`}); } }
+    if(hits.size){ const h=[...hits.values()].sort((x,y)=>(+(y.row.q>0))-(+(x.row.q>0))); return {row:h[0].row,all:h.map(x=>x.row),steps:[...st,`escrito a mano: ${h[0].ch}`]}; } }
+  return null; }
 function confMatch(c){
   if(!S.ix) return null;
   if(!S.ix.byConf){ const m=new Map(); for(const r of S.ix.rows){ const k=conf(E.key(r.c)); if(m.has(k)) m.set(k,null); else m.set(k,r); } S.ix.byConf=m; }
   const vs=new Map([[E.norm(c),[]]]); try{ for(const [v,st] of E.variants(c,S.rules)) if(!vs.has(E.norm(v))) vs.set(E.norm(v),st); }catch{}
-  for(const [v,st] of vs){ const r=S.ix.byConf.get(conf(E.key(v))); if(r){ const a=E.key(v),b=E.key(r.c),ch=[];
+  for(const [v,st] of vs){ const r=S.ix.byConf.get(conf(E.key(v)))||S.ix.byConf.get(conf(E.key(conf(String(v).toUpperCase())))); if(r){ const a=E.key(v),b=E.key(r.c),ch=[];
       if(a.length===b.length) for(let i=0;i<a.length;i++) if(a[i]!==b[i]) ch.push(`${a[i]} por ${b[i]}`);
       return {row:r,v:E.norm(r.c),steps:[...st,ch.length?`la cámara leyó ${ch.join(', ')} (se corrige)`:'letras y números parecidos corregidos']}; } }
   return null;
@@ -1388,6 +1401,7 @@ window.nativeTextAuto=lines=>{
     // Parecido real (otra versión, un carácter distinto): se avisa, pero no se registra
     let sim=null;
     for(const c of cands){ if((c.match(/\d/g)||[]).length<3||E.norm(c).length<8) continue; const r=E.validate(S.ix,c,S.rules,S.learn); const s0=r.similar?.[0]; if(r.status==='multi'){ sim=r; break; } if(s0&&simClose(c,s0.row.c)){ sim=r; break; } }
+    if(!sim) for(const c of cands){ if((c.match(/\d/g)||[]).length<6) continue; const h=handMatch(c); if(h){ sim={input:c,status:'none',matches:[],others:[],similar:h.all.map(row=>({row})),notes:['Escrito a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']}; break; } }
     if(!sim){ S.txtSim=null; return; }
     const k='S'+E.norm(sim.input);
     // Debe leerse igual dos veces seguidas, para no avisar por una mala lectura
@@ -1409,7 +1423,11 @@ window.nativeTextAuto=lines=>{
 };
 if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('quickRow').classList.remove('hide'); if(typeof Android.photoRead!=='function'){ $('btnFotoCam').classList.add('hide'); $('btnFotoGal').classList.add('hide'); } else { $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; syncReScan(); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
 $('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
-$('scanForm').onsubmit=e=>{ e.preventDefault(); runValidate($('q').value); };
+// Pistola Bluetooth: teclea todo en milisegundos. Escrito a mano: se cierra el teclado y se baja a la tarjeta de información.
+S.qT=[]; $('q').addEventListener('input',()=>{ const t=performance.now(); if(!$('q').value) S.qT=[]; S.qT.push(t); if(S.qT.length>40) S.qT.shift(); });
+$('scanForm').onsubmit=e=>{ e.preventDefault(); const T=S.qT, n=T.length, gun=n>=4&&(T[n-1]-T[0])/(n-1)<35; S.qT=[];
+  if(gun) return runValidate($('q').value);
+  runValidate($('q').value,{focus:false,scroll:true}); };
 $('loc').onchange=()=>{ lsSet('loc',$('loc').value); setTimeout(flushPend,0); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} };
 
 // búsqueda por descripción
@@ -2125,6 +2143,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['4.5','Al escribir un código y tocar Validar, se cierra el teclado y baja a la información. Códigos escritos a mano: si un número se confunde (7 que es 1, 9 que es 4…), propone el código correcto, también con la cámara'],
   ['4.4','Al imprimir, la lista se vacía y los botones vuelven a “+ Añadir a la lista” e “Imprimir”; ya no se duplica la etiqueta que añadiste antes de imprimir'],
   ['4.3','Registro más fácil de recorrer: tarjetas compactas, páginas de 50 y filtros por día y por persona'],
   ['4.2','Imprimir desde el historial: botón de impresora en Últimos registrados, “Imprimir” en cada fila del Registro y en la ventana de la barra'],
