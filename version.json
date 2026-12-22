@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "1.9",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.9/validador.apk",
-  "notas": "1.9: leer código desde foto (cámara o galería), descripción en inglés para ordenar parecidos; espejo de Maven Central"
+  "versionCode": 11,
+  "versionName": "2.0",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.0/validador.apk",
+  "notas": "2.0: botón flotante Escanear siempre visible en Validar con la cámara cerrada"
 }
