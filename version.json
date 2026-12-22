@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "2.0",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.0/validador.apk",
-  "notas": "2.0: botón flotante Escanear siempre visible en Validar con la cámara cerrada"
+  "versionCode": 12,
+  "versionName": "2.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.1/validador.apk",
+  "notas": "2.1: botón flotante redondo, solo cuando el botón grande no se ve"
 }
