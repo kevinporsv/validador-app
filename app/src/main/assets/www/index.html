@@ -526,6 +526,8 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 .replist button>span:nth-child(2){flex:1;display:grid;gap:2px}.replist b{font-weight:600}
 .ri{width:36px;height:36px;border-radius:10px;background:light-dark(#EEF2FF,#1a2650);display:grid;place-items:center;flex:none}.ri svg{width:18px;height:18px;fill:none;stroke:var(--blue2);stroke-width:2}
 .fmt{font-size:12px;font-weight:600;color:var(--mute);background:var(--zone);border-radius:6px;padding:3px 7px}
+#pqBar{position:fixed;left:12px;right:92px;bottom:88px;z-index:8;background:var(--bg);border-radius:14px;box-shadow:0 4px 16px #0F172A33;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;font-size:14px;font-weight:600}
+#pqBar span{flex:1}#pqBar button{min-height:44px;padding:0 14px}#pqX{width:44px;padding:0!important}
 .okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:54px;font-size:16px;font-weight:700;border-radius:14px}
 @media(min-width:900px){.bnav{left:50%;right:auto;transform:translateX(-50%);width:480px;bottom:12px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}}
 </style>
@@ -547,6 +549,7 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
   <div class="bc"><svg id="bcBig"></svg></div>
   <div class="row" style="justify-content:flex-end"><button type="button" id="bcCopy">Copiar código</button><button type="button" class="pri" id="bcClose">Cerrar</button></div>
 </div></div>
+<div id="pqBar" class="hide" role="status"><span id="pqTxt"></span><button type="button" id="pqGo" class="dark">Imprimir ya</button><button type="button" id="pqX" aria-label="Quitar de la cola">✕</button></div>
 <button type="button" id="reScan" class="pri hide" aria-label="Escanear con la cámara" style="position:fixed;right:16px;bottom:88px;z-index:8;width:64px;height:64px;min-height:64px;padding:0;border-radius:50%;font-size:28px;line-height:1;box-shadow:0 4px 14px #0006">📷</button>
 <div id="txtDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="txtTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="txtForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
   <h3 id="txtTitle" style="font-size:20px;margin:0"></h3><p class="small" id="txtMsg" style="margin:0"></p>
@@ -813,7 +816,7 @@ function register(row, how, label, opts={}){
   if(S.lastPhoto && S.lastPhoto.for===label) entry.ph=S.lastPhoto.url; else if(prev?.ph) entry.ph=prev.ph;
   const otherLocs=[...S.reg.values()].filter(e=>e.id!==id&&E.key(e.c)===E.key(code)).map(e=>e.loc||'sin ubicación');
   putReg(entry); S.lastDone={kind:'reg',id};
-  if(NATIVE&&!prev&&lsGet('prAuto',false)&&prReady()) printItems([{c:entry.c,d:entry.d,loc:entry.loc,n:entry.n}]).then(ok=>{ if(ok){ const e=S.reg.get(id); if(e) putReg({...e,imp:true,impT:Date.now()}); } });
+  if(NATIVE&&!prev&&lsGet('prAuto',false)&&prReady()) queueAdd([{c:entry.c,d:entry.d,loc:entry.loc,n:entry.n,id}]);
   if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   status(prev?`Ya estaba registrado: se actualizó ${entry.c}${entry.loc?' en '+entry.loc:''}`:`Registrado: ${entry.c}${entry.loc?' en '+entry.loc:''}`,'ok');
   $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
@@ -1115,7 +1118,7 @@ function showResult(r){
     h+=`<div class="row" style="gap:8px;align-items:center"><span class="exist ${hq?(+m.row.q>0?'':'zero'):'nd'}">${hq?`Existencia <b>${esc(Number(m.row.q).toLocaleString('es'))}</b>`:'Sin dato de existencia'}</span>${m.row.qb&&Object.keys(m.row.qb).length>1?`<span class="small">${Object.entries(m.row.qb).map(([b,v])=>`${esc(b)} <b>${esc(Number(v).toLocaleString('es'))}</b>`).join(' · ')}</span>`:''}${r.done?.count?`<span class="exist ${r.done.total>+m.row.q?'zero':''}">Contado <b>${r.done.total.toLocaleString('es')}</b></span>`:''}${m.row.u?`<span class="small">Ubicación en base: ${esc(m.row.u)}</span>`:''}</div>`;
     if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span>${/class="chg"/.test(cmpBox(r.input,m.row.c))?'<span><span class="dif"><span class="chg">amarillo</span></span> la cámara confundió letra y número</span>':''}</div>`+cmpBox(r.input,m.row.c);
     if(m.steps.length||r.notes.length) h+=`<ul class="steps">${[...m.steps,...r.notes].map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
-    h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>`;
+    h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button>${prReady()&&S.mode!=='count'?`<button type="button" class="dark" id="btnPrintOne" style="flex:1 1 120px">Imprimir</button>`:''}</div>`;
   }
   if(r.status==='multi'){
     h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${difBoth(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.</p>`;
@@ -1138,6 +1141,8 @@ $('result').onclick=async e=>{
   if(sim){ const s=r.similar[+sim.dataset.sim]; if(await ask(`¿Confirmas que la pieza es ${s.row.c} (${s.row.d})? Se registra como elegido a mano y la app recordará esta equivalencia para este inventario.`)){ register(s.row,'manual',r.input,{r:picked(s)}); $('descq').value=''; requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } }
   if(e.target.id==='btnNC') register(null,'nc',r.input);
   if(e.target.id==='btnUndo' && r.done){ const d=r.done; if(d.count){ if(d.prev) putCnt(d.prev); else delCnt(d.id); } else { if(d.prev) putReg(d.prev); else delReg(d.id); } delete r.done; showResult(r); status(d.count?'Conteo deshecho.':'Registro deshecho.','ok'); }
+  if(e.target.closest('#btnPrintOne')){ const m=r.matches[0].row, d=r.done; const n=Math.max(1,+(d?.entry?.n)||+$('nlab').value||1);
+    queueAdd([{c:m.c,d:m.d,loc:d?.entry?.loc||$('loc').value.trim().toUpperCase(),n,id:d?.id||null}]); return; }
   if(e.target.id==='btnCopy'){ try{ await navigator.clipboard.writeText(r.matches[0].row.c); status('Código copiado.','ok'); }catch{ status('No se pudo copiar. Mantén presionado el código para copiarlo.','bad'); } }
 };
 function handle(r,o={}){
@@ -1287,6 +1292,9 @@ window.nativePhoto=data=>{
 };
 $('photoRead').onclick=e=>{ const b=e.target.closest('[data-ptok]'); if(b){ $('q').value=b.dataset.ptok; runValidate(b.dataset.ptok,{focus:false}); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } };
 $('reScan').onclick=()=>$('btnLive').click();
+$('pqGo').onclick=()=>queueFlush();
+$('pqX').onclick=async()=>{ if(await ask('¿Quitar de la cola las etiquetas en espera? No se imprimen.')){ S.pq=[]; pqSave(); } };
+setTimeout(pqUI,500);
 setTimeout(()=>{ try{ syncReScan(); }catch{} },300);
 window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
 window.nativeText=lines=>{
@@ -1872,8 +1880,29 @@ async function printItems(items){
   if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora.`,'ok'); return true; }
   status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); return false;
 }
-$('btnPrint').onclick=async()=>{ if(!S.cur) return; const list=printList(); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
-  if(await printItems(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1})))) for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now()}); };
+$('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x=>x.id)); const list=printList().filter(e=>!inQ.has(e.id)); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
+  queueAdd(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1,id:e.id}))); };
+/* ---------- cola de impresión por filas ----------
+   El rollo trae 2 etiquetas por fila: se imprime solo cuando la fila se llena, para no dejar una en blanco.
+   Lo que sobra queda esperando su pareja; “Imprimir ya” lo saca aunque quede un espacio vacío. */
+S.pq=(()=>{ try{ return lsGet('pq',[])||[]; }catch{ return []; } })();
+const pqSave=()=>{ lsSet('pq',S.pq); pqUI(); };
+function pqUI(){ const b=$('pqBar'); if(!b) return; const n=S.pq.length, across=+prCfg().across||1;
+  b.classList.toggle('hide',!n||!NATIVE); if(!n) return;
+  $('pqTxt').textContent=n===1?'1 etiqueta esperando su pareja para no desperdiciar':`${n} etiquetas en espera`; }
+async function pqPrint(slots){ if(!slots.length) return true;
+  const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1})));
+  if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now()}); } }
+  return ok; }
+async function queueAdd(items){
+  if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null});
+  const across=Math.max(1,+prCfg().across||1), full=Math.floor(S.pq.length/across)*across;
+  if(!full){ pqSave(); return status(`En espera: se imprime cuando haya ${across} para llenar la fila (o toca Imprimir ya).`,'ok'); }
+  const send=S.pq.slice(0,full); S.pq=S.pq.slice(full); pqSave();
+  if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); }
+  else if(S.pq.length) status(`${send.length} impresas · ${S.pq.length} esperando su pareja.`,'ok'); }
+async function queueFlush(){ const send=S.pq; if(!send.length) return; S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } }
 function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
 function prConnUI(){ const bt=$('prConn').value==='bt'; $('prIpBox').classList.toggle('hide',bt); $('prPortBox').classList.toggle('hide',bt); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); }
@@ -1888,7 +1917,7 @@ $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.e
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
 $('prSave').onclick=()=>{ const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0});
   prVis(); $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
-$('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const ok=await printItems([{c:'17700M67P00',d:'ETIQUETA DE PRUEBA',loc:'A01A0001',n:1}]); $('prMsg').textContent=ok?'Prueba enviada. Si sale cortada, ajusta ancho, alto y resolución.':'No llegó a la impresora: revisa IP, puerto, que esté encendida y en la misma red.'; };
+$('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const ok=await printItems([{c:'17700M67P00',d:'ETIQUETA DE PRUEBA',loc:'A01A0001',n:Math.max(1,+prCfg().across||1)}]); $('prMsg').textContent=ok?'Prueba enviada. Si sale cortada, ajusta ancho, alto y resolución.':'No llegó a la impresora: revisa IP, puerto, que esté encendida y en la misma red.'; };
 
 /* ---------- PIN del encargado ---------- */
 async function sha(t){ const raw='validador:'+t; try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }catch{ let h=5381; for(const ch of raw) h=((h*33)^ch.charCodeAt(0))>>>0; return 'd'+h.toString(16); } }
@@ -1994,6 +2023,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.3','Botón Imprimir en cada resultado · Con rollo de 2 etiquetas por fila se imprime por parejas para no desperdiciar (lo que sobra espera; “Imprimir ya” lo saca)'],
   ['3.2','Impresora: 2 etiquetas por fila y botón “Igual que LabelMatrix” (50 × 25 mm, código arriba y barra Code 128)'],
   ['3.1','Pantalla de carga nueva · La pantalla ya no se mueve a los lados · Indicador de sincronización más compacto'],
   ['3.0','Diseño nuevo: menú abajo, avance grande arriba, botón grande para escanear y la sección Reportes (Variaciones, cierre del día, productividad, ubicaciones, pendientes y por revisar). Bases y Reglas ahora están en Más'],
