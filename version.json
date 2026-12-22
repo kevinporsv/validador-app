@@ -1,6 +1,6 @@
 {
-  "versionCode": 26,
-  "versionName": "3.8",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.8/validador.apk",
-  "notas": "3.8: ajuste horizontal y centrado calibrado"
+  "versionCode": 27,
+  "versionName": "3.9",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.9/validador.apk",
+  "notas": "3.9: lista de impresión con Añadir e Imprimir; fila incompleta repite la última"
 }
