@@ -932,8 +932,8 @@ function bestBase(input,code){
   return best;
 }
 // Código limpio grande (como queda) y debajo, en chico, qué cambia respecto a la etiqueta
-function difBoth(input,code){ const d=inlineDif(input,code); if(E.norm(input)===E.norm(code)) return `<code style="font-size:18px;font-weight:700">${esc(code)}</code>`;
-  return `<span style="display:inline-grid;gap:2px;vertical-align:middle"><code style="font-size:18px;font-weight:700">${esc(code)}</code><span class="small" style="opacity:.85">cambios: ${d}</span></span>`; }
+function difBoth(input,code){ const d=inlineDif(input,code); if(E.norm(input)===E.norm(code)) return `<span style="display:grid"><code style="font-size:18px;font-weight:700">${esc(code)}</code></span>`;
+  return `<span style="display:grid;gap:2px"><code style="font-size:18px;font-weight:700">${esc(code)}</code><span class="small" style="opacity:.85">cambios: ${d}</span></span>`; }
 function inlineDif(input,code){
   const {A,B}=diffParts(bestBase(input,code),code);
   // mezcla: lo que falta del leído tachado, lo distinto del sistema en amarillo
@@ -1820,6 +1820,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['2.6','En los parecidos la descripción va en su propia línea, debajo del código y los cambios'],
   ['2.5','“Leído en la etiqueta” más grande, con descripción, modelo, cantidad y lote de la etiqueta'],
   ['2.4','Equipo con código para proteger los datos · Aviso de registros sin subir · Imprimir sola al registrar · Ubicaciones mal leídas se corrigen con las conocidas · Buscar por descripción en inglés o español · Respaldo diario en Excel · Varias bodegas en un inventario'],
   ['2.3','Las sugerencias muestran el código limpio y debajo los cambios'],
