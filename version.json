@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "2.2",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.2/validador.apk",
-  "notas": "2.2: parecidos aunque el error esté al inicio del código (letra a mano)"
+  "versionCode": 14,
+  "versionName": "2.3",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.3/validador.apk",
+  "notas": "2.3: sugerencias muestran el código limpio y debajo los cambios"
 }
