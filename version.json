@@ -1,6 +1,6 @@
 {
-  "versionCode": 22,
-  "versionName": "3.4",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.4/validador.apk",
-  "notas": "3.4: ML Kit por Play services, APK mucho más liviano"
+  "versionCode": 23,
+  "versionName": "3.5",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.5/validador.apk",
+  "notas": "3.5: no reducir el ancho de impresión (^PW al ancho del cabezal)"
 }
