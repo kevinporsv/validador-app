@@ -11,8 +11,8 @@ android {
         applicationId = "com.torogozstudio.validadoretiquetas"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "3.3"
+        versionCode = 22
+        versionName = "3.4"
         // Solo procesadores de celulares (quita los de emulador): el APK pesa mucho menos
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -70,7 +70,8 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax")
 
     // ML Kit en el teléfono, sin internet: códigos de barras y texto impreso
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
-    implementation("com.google.mlkit:text-recognition:16.0.1")
+    // ML Kit por Google Play services: los modelos no van dentro del APK (unos 26 MB menos); el teléfono los baja una vez
+    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-tasks:18.2.0")
 }
