@@ -818,7 +818,7 @@ function register(row, how, label, opts={}){
   if(S.lastPhoto && S.lastPhoto.for===label) entry.ph=S.lastPhoto.url; else if(prev?.ph) entry.ph=prev.ph;
   const otherLocs=[...S.reg.values()].filter(e=>e.id!==id&&E.key(e.c)===E.key(code)).map(e=>e.loc||'sin ubicación');
   putReg(entry); S.lastDone={kind:'reg',id};
-  if(NATIVE&&!prev&&lsGet('prAuto',false)&&prReady()) queueAdd([{c:entry.c,d:entry.d,loc:entry.loc,n:entry.n,id}]);
+  if(NATIVE&&!prev&&lsGet('prAuto',false)&&prReady()) queueAdd([{c:entry.c,d:entry.d,loc:entry.loc,n:entry.n,id}],true);
   if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   status(prev?`Ya estaba registrado: se actualizó ${entry.c}${entry.loc?' en '+entry.loc:''}`:`Registrado: ${entry.c}${entry.loc?' en '+entry.loc:''}`,'ok');
   $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
@@ -1120,7 +1120,7 @@ function showResult(r){
     h+=`<div class="row" style="gap:8px;align-items:center"><span class="exist ${hq?(+m.row.q>0?'':'zero'):'nd'}">${hq?`Existencia <b>${esc(Number(m.row.q).toLocaleString('es'))}</b>`:'Sin dato de existencia'}</span>${m.row.qb&&Object.keys(m.row.qb).length>1?`<span class="small">${Object.entries(m.row.qb).map(([b,v])=>`${esc(b)} <b>${esc(Number(v).toLocaleString('es'))}</b>`).join(' · ')}</span>`:''}${r.done?.count?`<span class="exist ${r.done.total>+m.row.q?'zero':''}">Contado <b>${r.done.total.toLocaleString('es')}</b></span>`:''}${m.row.u?`<span class="small">Ubicación en base: ${esc(m.row.u)}</span>`:''}</div>`;
     if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span>${/class="chg"/.test(cmpBox(r.input,m.row.c))?'<span><span class="dif"><span class="chg">amarillo</span></span> la cámara confundió letra y número</span>':''}</div>`+cmpBox(r.input,m.row.c);
     if(m.steps.length||r.notes.length) h+=`<ul class="steps">${[...m.steps,...r.notes].map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
-    h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button>${prReady()&&S.mode!=='count'?`<button type="button" class="dark" id="btnPrintOne" style="flex:1 1 120px">Imprimir</button>`:''}</div>`;
+    h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>${prReady()&&S.mode!=='count'?`<div class="row"><button type="button" id="btnAddList" style="flex:1 1 140px">+ Añadir a la lista</button><button type="button" class="dark" id="btnPrintOne" style="flex:1 1 140px">Imprimir${S.pq.length?` (${S.pq.length+1})`:''}</button></div>`:''}`;
   }
   if(r.status==='multi'){
     h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${difBoth(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.</p>`;
@@ -1143,8 +1143,12 @@ $('result').onclick=async e=>{
   if(sim){ const s=r.similar[+sim.dataset.sim]; if(await ask(`¿Confirmas que la pieza es ${s.row.c} (${s.row.d})? Se registra como elegido a mano y la app recordará esta equivalencia para este inventario.`)){ register(s.row,'manual',r.input,{r:picked(s)}); $('descq').value=''; requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } }
   if(e.target.id==='btnNC') register(null,'nc',r.input);
   if(e.target.id==='btnUndo' && r.done){ const d=r.done; if(d.count){ if(d.prev) putCnt(d.prev); else delCnt(d.id); } else { if(d.prev) putReg(d.prev); else delReg(d.id); } delete r.done; showResult(r); status(d.count?'Conteo deshecho.':'Registro deshecho.','ok'); }
-  if(e.target.closest('#btnPrintOne')){ const m=r.matches[0].row, d=r.done; const n=Math.max(1,+(d?.entry?.n)||+$('nlab').value||1);
-    queueAdd([{c:m.c,d:m.d,loc:d?.entry?.loc||$('loc').value.trim().toUpperCase(),n,id:d?.id||null}]); return; }
+  const pb=e.target.closest('#btnPrintOne,#btnAddList');
+  if(pb){ const m=r.matches[0].row, d=r.done; const n=Math.max(1,+(d?.entry?.n)||+$('nlab').value||1);
+    const it={c:m.c,d:m.d,loc:d?.entry?.loc||$('loc').value.trim().toUpperCase(),n,id:d?.id||null};
+    if(pb.id==='btnAddList'){ queueAdd([it]); pb.textContent='✓ En la lista'; pb.disabled=true; const pr=$('btnPrintOne'); if(pr) pr.textContent=`Imprimir (${S.pq.length})`; }
+    else printNow([it]);
+    return; }
   if(e.target.id==='btnCopy'){ try{ await navigator.clipboard.writeText(r.matches[0].row.c); status('Código copiado.','ok'); }catch{ status('No se pudo copiar. Mantén presionado el código para copiarlo.','bad'); } }
 };
 function handle(r,o={}){
@@ -1295,7 +1299,7 @@ window.nativePhoto=data=>{
 $('photoRead').onclick=e=>{ const b=e.target.closest('[data-ptok]'); if(b){ $('q').value=b.dataset.ptok; runValidate(b.dataset.ptok,{focus:false}); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } };
 $('reScan').onclick=()=>$('btnLive').click();
 $('pqGo').onclick=()=>queueFlush();
-$('pqX').onclick=async()=>{ if(await ask('¿Quitar de la cola las etiquetas en espera? No se imprimen.')){ S.pq=[]; pqSave(); } };
+$('pqX').onclick=async()=>{ if(await ask(`¿Vaciar la lista? Quedan sin imprimir:\n${[...new Set(S.pq.map(x=>x.c))].slice(0,12).join(', ')}`)){ S.pq=[]; pqSave(); } };
 setTimeout(pqUI,500);
 setTimeout(()=>{ try{ syncReScan(); }catch{} },300);
 window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
@@ -1905,7 +1909,7 @@ async function printItems(items){
   status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); return false;
 }
 $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x=>x.id)); const list=printList().filter(e=>!inQ.has(e.id)); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
-  queueAdd(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1,id:e.id}))); };
+  printNow(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1,id:e.id}))); };
 /* ---------- cola de impresión por filas ----------
    El rollo trae 2 etiquetas por fila: se imprime solo cuando la fila se llena, para no dejar una en blanco.
    Lo que sobra queda esperando su pareja; “Imprimir ya” lo saca aunque quede un espacio vacío. */
@@ -1913,20 +1917,28 @@ S.pq=(()=>{ try{ return lsGet('pq',[])||[]; }catch{ return []; } })();
 const pqSave=()=>{ lsSet('pq',S.pq); pqUI(); };
 function pqUI(){ const b=$('pqBar'); if(!b) return; const n=S.pq.length, across=+prCfg().across||1;
   b.classList.toggle('hide',!n||!NATIVE); if(!n) return;
-  $('pqTxt').textContent=n===1?'1 etiqueta esperando su pareja para no desperdiciar':`${n} etiquetas en espera`; }
+  $('pqTxt').textContent=`${n} ${n===1?'etiqueta':'etiquetas'} en la lista`; $('pqGo').textContent='Imprimir'; }
 async function pqPrint(slots){ if(!slots.length) return true;
   const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1})));
   if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now()}); } }
   return ok; }
-async function queueAdd(items){
+// Lista de impresión: se van añadiendo etiquetas y salen todas al tocar Imprimir.
+// Si la última fila queda incompleta (rollo de 2), se repite la última etiqueta para no dejar una en blanco.
+async function queueAdd(items,auto){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
   for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null});
-  const across=Math.max(1,+prCfg().across||1), full=Math.floor(S.pq.length/across)*across;
-  if(!full){ pqSave(); return status(`En espera: se imprime cuando haya ${across} para llenar la fila (o toca Imprimir ya).`,'ok'); }
-  const send=S.pq.slice(0,full); S.pq=S.pq.slice(full); pqSave();
-  if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); }
-  else if(S.pq.length) status(`${send.length} impresas · ${S.pq.length} esperando su pareja.`,'ok'); }
-async function queueFlush(){ const send=S.pq; if(!send.length) return; S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } }
+  const across=Math.max(1,+prCfg().across||1);
+  if(auto){ const full=Math.floor(S.pq.length/across)*across; if(full){ const send=S.pq.slice(0,full); S.pq=S.pq.slice(full); pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } return; } }
+  pqSave(); status(`${S.pq.length} ${S.pq.length===1?'etiqueta':'etiquetas'} en la lista. Añade más o toca Imprimir.`,'ok');
+}
+async function printNow(items=[]){
+  if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null});
+  const orig=S.pq.slice(), send=orig.slice(); if(!send.length) return; const across=Math.max(1,+prCfg().across||1);
+  while(send.length%across){ const l=send[send.length-1]; send.push({...l,id:null}); }
+  S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=orig; pqSave(); }
+}
+async function queueFlush(){ return printNow(); }
 function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
 function prConnUI(){ const bt=$('prConn').value==='bt'; $('prIpBox').classList.toggle('hide',bt); $('prPortBox').classList.toggle('hide',bt); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); }
@@ -2048,6 +2060,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.9','Imprimir: botón “+ Añadir a la lista” para juntar varias y “Imprimir” para sacarlas todas; si queda una sola en la fila, se repite para no dejar la otra en blanco'],
   ['3.8','Etiquetas: ajuste a la izquierda o derecha y centrado medido con la impresora real'],
   ['3.7','Etiquetas mejor centradas: la barra se calcula a su ancho exacto y el contenido sube 3 mm (ajustable en “Subir o bajar”)'],
   ['3.6','Etiquetas: código en letra normal (como Arial) y ajustes de letra, tamaño, alto y grosor de barra y posición'],
