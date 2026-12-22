@@ -125,7 +125,10 @@ main section{padding:20px 0 48px}
           <button type="button" id="btnLive" class="pri hide" style="flex:1 1 100%">Escanear con la cámara</button>
           <button type="button" id="btnPhotoLabel" style="flex:1 1 180px">Foto de la etiqueta</button>
           <button type="button" id="btnPhotoPiece" style="flex:1 1 180px">Pieza sin código (foto)</button>
+          <button type="button" id="btnFotoCam" class="hide" style="flex:1 1 140px">📷 Tomar foto</button>
+          <button type="button" id="btnFotoGal" class="hide" style="flex:1 1 140px">🖼 Foto de galería</button>
         </div>
+        <div id="photoRead" class="hide small" style="background:var(--soft,#f3f4f6);border-radius:10px;padding:10px;display:grid;gap:6px"></div>
         <div><label for="descq">¿Sin código? Busca por descripción</label><input id="descq" autocomplete="off" placeholder="Ej. pesa manubrio, sello barras"></div>
       </form>
       <div id="result"></div>
@@ -1036,6 +1039,49 @@ function nativeResult(r){
 }
 window.nativeScan=(v,fmt)=>{ $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
 window.nativeScanClosed=()=>{ S.live=false; };
+/* ---------- Leer desde foto (app Android) ---------- */
+// Descripción en inglés de la etiqueta → palabras de la base (para ordenar parecidos)
+const DESC_ES={HORN:['BOCINA','PITO'],CHAIN:['CADENA','CUBRECADENA'],COVER:['TAPA','TOLVA','CUBIERTA','CUBRE'],FUEL:['GASOLI','COMBUST'],TANK:['TANQUE'],PISTON:['PISTON'],RING:['ANILLO'],GASKET:['EMPAQ','EMPAQUE'],GRIP:['MANGUILLO','PUNO'],HANDLE:['MANUBRIO','MANGUILLO'],SWITCH:['SWITCH','INTERRUP'],MIRROR:['ESPEJO','RETROV'],BULB:['AMPOLLETA','BOMBILLO','FOCO'],LAMP:['FAROL','LAMPARA','LUZ'],LIGHT:['FAROL','LUZ'],HEAD:['FAROL','CULATA'],TAIL:['STOP','COLA','TRASER'],CABLE:['CABLE','GUAYA'],FILTER:['FILTRO'],PLUG:['BUJIA'],SPARK:['BUJIA'],BEARING:['BALERO','RODAMIENTO'],SEAL:['RETENEDOR','SELLO','RETEN'],OIL:['ACEITE','ACE'],BOLT:['TORNILLO','PERNO'],SCREW:['TORNILLO'],NUT:['TUERCA'],WASHER:['ARANDELA','RONDANA'],SPRING:['RESORTE'],SENSOR:['SENSOR'],FENDER:['GUARDAFANGO','LODERA'],BRAKE:['FRENO'],CLUTCH:['CLUTCH','EMBRAGUE'],SPROCKET:['PINON','CATARINA','SPROCKET'],PAD:['PASTILLA','ZAPATA'],SHOE:['ZAPATA'],CYLINDER:['CILINDRO'],VALVE:['VALVULA'],BATTERY:['BATERIA'],RELAY:['RELAY','RELE'],FUSE:['FUSIBLE'],PUMP:['BOMBA'],WATER:['AGUA'],RADIATOR:['RADIADOR'],CARB:['CARBUR'],CARBURETOR:['CARBUR'],SEAT:['ASIENTO','SILLIN'],WHEEL:['RIN','RUEDA'],TIRE:['LLANTA'],TUBE:['TUBO','NEUMAT'],MUFFLER:['MOFLE','SILENCIADOR'],EXHAUST:['ESCAPE','MOFLE'],SHOCK:['AMORTIG'],ABSORBER:['AMORTIG'],LEVER:['PALANCA','MANECILLA'],PEDAL:['PEDAL'],STAND:['PATA','PARAL'],KEY:['LLAVE','LLAVIN'],LOCK:['LLAVIN','CHAPA'],METER:['VELOCIM','TABLERO'],SPEEDOMETER:['VELOCIM'],WIRE:['ARNES','CABLE'],HARNESS:['ARNES'],REGULATOR:['REGULADOR'],RECTIFIER:['REGULADOR','RECTIF'],COIL:['BOBINA'],IGNITION:['ENCEND','BOBINA'],STARTER:['ARRANQ','MOTOR'],MOTOR:['MOTOR'],ROTOR:['ROTOR'],STATOR:['ESTATOR','BOBINA'],SHAFT:['EJE','ARBOL'],AXLE:['EJE'],GEAR:['ENGRAN','PINON'],BELT:['FAJA','BANDA'],DISC:['DISCO'],DISK:['DISCO'],HOSE:['MANGUERA'],PIPE:['TUBO'],PIN:['PIN','PASADOR'],CLIP:['CLIP','GRAPA'],BRACKET:['SOPORTE','BASE'],GUARD:['PROTECTOR','GUARDA'],CAP:['TAPON','TAPA'],LEFT:['LH','IZQ'],RIGHT:['RH','DER'],FRONT:['DEL'],REAR:['TRAS']};
+function descHints(lines){
+  const w=new Set(); for(const l of lines) for(const t of E.foldTxt(l).split(/\s+/)) if(DESC_ES[t]) DESC_ES[t].forEach(x=>w.add(x));
+  return [...w];
+}
+function hintScore(row,h){ const d=E.foldTxt(row.d||'').replace(/\s+/g,' '); return h.filter(x=>d.includes(x)).length; }
+window.nativePhoto=data=>{
+  const box=$('photoRead');
+  if(!data){ status('No se tomó ninguna foto.',''); return; }
+  if(data.err){ status('No se pudo leer la foto: '+data.err,'bad'); return; }
+  const bars=(data.barcodes||[]).map(b=>({v:String(b.v).trim(),fmt:b.fmt})).filter(b=>b.v);
+  const lines=(data.lines||[]).map(x=>String(x).trim()).filter(Boolean);
+  const lotes=loteTokens(lines); let locSet='';
+  for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la foto'); locSet=c; break; } }
+  const toks=[...new Set([...bars.map(b=>b.v),...lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,''))])].filter(x=>x.length>=5&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())&&(x.match(/\d/g)||[]).length>=3);
+  const hints=descHints(lines);
+  // Lo que se leyó, a la vista: cada posible código se puede probar con un toque
+  box.innerHTML=`<b style="color:var(--ink)">Leído en la foto${data.rot?` (girada ${data.rot}°)`:''}</b>`+
+    (bars.length?`<div>Barras: ${bars.map(b=>`<code>${esc(b.v)}</code> <span class="small">${esc(SYM[b.fmt]||b.fmt||'')}</span>`).join(' · ')}</div>`:'<div>Sin código de barras legible.</div>')+
+    (locSet?`<div>Ubicación: <b>${esc(locSet)}</b></div>`:'')+
+    (hints.length?`<div>Descripción: ${esc(hints.slice(0,6).join(', '))}</div>`:'')+
+    (toks.length?`<div>Toca para probar: ${toks.slice(0,12).map(t=>`<button type="button" data-ptok="${esc(t)}" style="min-height:34px;padding:4px 10px;margin:2px">${esc(t)}</button>`).join('')}</div>`:'')+
+    `<details><summary>Todo el texto (${lines.length} líneas)</summary><div style="white-space:pre-wrap">${esc(lines.join('\n'))||'—'}</div></details>`;
+  box.classList.remove('hide');
+  if(!S.ix){ status('Primero carga una base.','bad'); return; }
+  if($('verify').checked&&bars[0]) return verifyPrinted(bars[0].v);
+  // 1) barras, 2) texto: el mejor resultado (correcto > convertido > varias)
+  let best=null; const rank={ok:0,conv:1,multi:2,none:3};
+  for(const t of toks){ const r=E.validate(S.ix,t,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
+  if(best&&best.status==='multi'&&hints.length){ best.matches.sort((a,b)=>hintScore(b.row,hints)-hintScore(a.row,hints)); best.notes=[...(best.notes||[]),'Ordenado por la descripción de la etiqueta ('+hints.slice(0,3).join(', ')+')']; }
+  if(best&&best.status!=='none'){ const b=bars.find(x=>x.v===best.input); if(b) best.sym=SYM[b.fmt]||b.fmt; $('q').value=best.input; handle(best,{focus:false,scroll:true}); return; }
+  // 2) Parecidos (también escrito a mano), ordenados por la descripción
+  let cand=null;
+  for(const t of toks){ const r=E.validate(S.ix,t,S.rules,S.learn); let sims=r.similar||[]; if(!sims.length){ const m=confMatch(t); if(m) sims=[{row:m.row}]; }
+    sims=sims.filter(x=>simClose(t,x.row.c)||hintScore(x.row,hints)>0);
+    if(sims.length){ if(hints.length) sims.sort((a,b)=>hintScore(b.row,hints)-hintScore(a.row,hints)); r.similar=sims; if(!cand||sims.length<cand.similar.length) cand=r; } }
+  if(cand){ if(hints.length&&hintScore(cand.similar[0].row,hints)) cand.notes=[...(cand.notes||[]),`El primero coincide con la descripción de la etiqueta (${hints.slice(0,3).join(', ')})`];
+    $('q').value=cand.input; showResult(cand); status('Parecido: confirma abajo antes de registrar.','bad'); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); return; }
+  status(lines.length||bars.length?'No encontré el código en la foto: toca uno de los leídos o escríbelo.':'No se leyó texto: acerca más la cámara y usa buena luz.','bad');
+};
+$('photoRead').onclick=e=>{ const b=e.target.closest('[data-ptok]'); if(b){ $('q').value=b.dataset.ptok; runValidate(b.dataset.ptok,{focus:false}); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } };
 $('reScan').onclick=()=>$('btnLive').click();
 window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
 window.nativeText=lines=>{
@@ -1104,7 +1150,7 @@ window.nativeTextAuto=lines=>{
   if($('verify').checked) return verifyPrinted(best.input);
   best.sym='Texto'; handle(best,{focus:false}); nativeResult(best);
 };
-if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('btnLive').onclick=()=>{ S.live=true; $('reScan').classList.add('hide'); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
+if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); if(typeof Android.photoRead==='function'){ $('btnFotoCam').classList.remove('hide'); $('btnFotoGal').classList.remove('hide'); $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; $('reScan').classList.add('hide'); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
 $('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
 $('scanForm').onsubmit=e=>{ e.preventDefault(); runValidate($('q').value); };
 $('loc').onchange=()=>{ lsSet('loc',$('loc').value); setTimeout(flushPend,0); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} };

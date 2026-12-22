@@ -68,6 +68,10 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import com.google.android.gms.tasks.Tasks
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -137,6 +141,62 @@ class MainActivity : AppCompatActivity() {
             if (!ok) Toast.makeText(this, "Sin permiso de Bluetooth no se puede usar la impresora", Toast.LENGTH_LONG).show()
         }
     private var apkPendiente: File? = null
+
+    // ---- Leer desde foto (cámara o galería) con los mismos lectores de la cámara en vivo ----
+    private var fotoUri: Uri? = null
+    private val tomarFoto =
+        registerForActivityResult(ActivityResultContracts.TakePicture()) { ok -> val u = fotoUri; if (ok && u != null) leerFoto(u) else js("window.nativePhoto && window.nativePhoto(null)") }
+    private val elegirFoto =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { u -> if (u != null) leerFoto(u) else js("window.nativePhoto && window.nativePhoto(null)") }
+
+    // Con el permiso CAMERA declarado, la app de cámara solo se puede abrir con el permiso concedido
+    private val permisoFoto =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) abrirCamaraFoto() else js("window.nativePhoto && window.nativePhoto(${JSONObject().put("err", "Sin permiso de cámara")})") }
+    private fun abrirCamaraFoto() {
+        val f = File(cacheDir, "foto_etiqueta.jpg")
+        val u = FileProvider.getUriForFile(this, "$packageName.files", f)
+        fotoUri = u; tomarFoto.launch(u)
+    }
+
+    private fun cargarFoto(u: Uri): Bitmap {
+        val bmp = if (Build.VERSION.SDK_INT >= 28) {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, u)) { dec, info, _ ->
+                val lado = maxOf(info.size.width, info.size.height)
+                if (lado > 2400) { val f = 2400f / lado; dec.setTargetSize((info.size.width * f).toInt(), (info.size.height * f).toInt()) }
+                dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } else {
+            val op = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, op) }
+            var m = 1; while (maxOf(op.outWidth, op.outHeight) / m > 2400) m *= 2
+            contentResolver.openInputStream(u)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = m })!! }
+        }
+        return bmp
+    }
+
+    private fun leerFoto(u: Uri) {
+        hilo.execute {
+            val res = JSONObject()
+            try {
+                val bmp = cargarFoto(u)
+                val barras = JSONArray()
+                for (b in Tasks.await(lectorBarras.process(InputImage.fromBitmap(bmp, 0)), 20, TimeUnit.SECONDS)) {
+                    val v = b.rawValue ?: continue
+                    if (v.isNotBlank()) barras.put(JSONObject().put("v", v.trim()).put("fmt", formato(b.format)))
+                }
+                // Texto: se prueba derecho y, si casi no hay texto, girado (etiquetas de lado)
+                var mejor = listOf<String>(); var giro = 0
+                for (rot in intArrayOf(0, 90, 270, 180)) {
+                    val t = Tasks.await(lectorTexto.process(InputImage.fromBitmap(bmp, rot)), 20, TimeUnit.SECONDS)
+                    val lineas = t.textBlocks.flatMap { it.lines }.sortedWith(compareBy({ it.boundingBox?.top ?: 0 }, { it.boundingBox?.left ?: 0 })).map { it.text.trim() }.filter { it.isNotEmpty() }
+                    if (lineas.sumOf { l -> l.count { it.isLetterOrDigit() } } > mejor.sumOf { l -> l.count { it.isLetterOrDigit() } }) { mejor = lineas; giro = rot }
+                    if (mejor.sumOf { l -> l.count { it.isLetterOrDigit() } } >= 25 && rot == 0) break
+                }
+                res.put("barcodes", barras).put("lines", JSONArray(mejor)).put("rot", giro)
+            } catch (e: Exception) { res.put("err", e.message ?: e.toString()) }
+            js("window.nativePhoto && window.nativePhoto(${res})")
+        }
+    }
 
     private val permisoAlmacen =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -712,6 +772,15 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- puente con la página ---------------- */
 
     inner class Puente {
+        /** Leer una foto: fuente = "camara" | "galeria". Responde en window.nativePhoto({barcodes,lines}) */
+        @JavascriptInterface fun photoRead(fuente: String) = runOnUiThread {
+            try {
+                if (fuente == "camara") {
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) abrirCamaraFoto()
+                    else permisoFoto.launch(Manifest.permission.CAMERA)
+                } else elegirFoto.launch("image/*")
+            } catch (e: Exception) { js("window.nativePhoto && window.nativePhoto(${JSONObject().put("err", e.message ?: e.toString())})") }
+        }
         @JavascriptInterface fun openScanner() = runOnUiThread { mostrarPanel(true) }
         @JavascriptInterface fun closeScanner() = runOnUiThread { mostrarPanel(false) }
 
