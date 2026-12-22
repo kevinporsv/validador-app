@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "2.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.1/validador.apk",
-  "notas": "2.1: botón flotante redondo, solo cuando el botón grande no se ve"
+  "versionCode": 13,
+  "versionName": "2.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.2/validador.apk",
+  "notas": "2.2: parecidos aunque el error esté al inicio del código (letra a mano)"
 }
