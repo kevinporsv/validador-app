@@ -392,7 +392,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="bc"><svg id="bcBig"></svg></div>
   <div class="row" style="justify-content:flex-end"><button type="button" id="bcCopy">Copiar código</button><button type="button" class="pri" id="bcClose">Cerrar</button></div>
 </div></div>
-<button type="button" id="reScan" class="pri hide" style="position:fixed;right:16px;bottom:20px;z-index:8;border-radius:999px;padding:14px 22px;font-size:18px;box-shadow:0 4px 14px #0005">Escanear otro</button>
+<button type="button" id="reScan" class="pri hide" style="position:fixed;right:16px;bottom:20px;z-index:8;border-radius:999px;padding:14px 22px;font-size:18px;box-shadow:0 4px 14px #0005">📷 Escanear</button>
 <div id="txtDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="txtTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="txtForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
   <h3 id="txtTitle" style="font-size:20px;margin:0"></h3><p class="small" id="txtMsg" style="margin:0"></p>
   <input id="txtIn" autocomplete="off" autocapitalize="characters" style="font-size:22px;text-align:center" aria-labelledby="txtMsg">
@@ -493,7 +493,7 @@ $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) ret
 /* ---------- navegación ---------- */
 const VIEWS=['validar','registro','bases','reglas','mas'];
 function route(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); } if(v==='validar')focusQ(); }
-addEventListener('hashchange',route);
+addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ syncReScan(); }catch{} });
 
 /* ---------- inventarios ---------- */
 function renderInvs(){
@@ -1017,7 +1017,7 @@ function nativeCard(o){
 function closeAfterRead(){
   clearTimeout(S.closeT);
   S.closeT=setTimeout(()=>{ if(!S.live) return; S.live=false; try{ Android.closeScanner(); }catch{}
-    requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); $('reScan').classList.remove('hide'); },700);
+    requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); syncReScan(); },700);
 }
 function nativeSay(msg,kind){ nativeCard(kind==='loc'?{kind,title:'Ubicación tomada',code:String(msg).replace(/^Ubicación\s*/,''),count:false}:{kind,title:String(msg)}); }
 function nativeResult(r){
@@ -1034,7 +1034,9 @@ function nativeResult(r){
   else { const sm=r.similar||[]; nativeCard({kind:'bad',title:'✗ No está en la base',code:r.input,desc:sm.length?`${sm.length} parecido${sm.length>1?'s':''}: revisa abajo`:'Sin parecidos',extra:sm[0]?`Ej.: ${sm[0].row.c} · ${sm[0].row.d||''}`:'Puedes registrarlo como no catalogado abajo'}); }
 }
 window.nativeScan=(v,fmt)=>{ $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
-window.nativeScanClosed=()=>{ S.live=false; };
+window.nativeScanClosed=()=>{ S.live=false; syncReScan(); };
+// Botón flotante para volver a escanear: siempre visible en Validar mientras la cámara está cerrada
+function syncReScan(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; $('reScan').classList.toggle('hide',!(NATIVE&&!S.live&&v==='validar')); }
 /* ---------- Leer desde foto (app Android) ---------- */
 // Descripción en inglés de la etiqueta → palabras de la base (para ordenar parecidos)
 const DESC_ES={HORN:['BOCINA','PITO'],CHAIN:['CADENA','CUBRECADENA'],COVER:['TAPA','TOLVA','CUBIERTA','CUBRE'],FUEL:['GASOLI','COMBUST'],TANK:['TANQUE'],PISTON:['PISTON'],RING:['ANILLO'],GASKET:['EMPAQ','EMPAQUE'],GRIP:['MANGUILLO','PUNO'],HANDLE:['MANUBRIO','MANGUILLO'],SWITCH:['SWITCH','INTERRUP'],MIRROR:['ESPEJO','RETROV'],BULB:['AMPOLLETA','BOMBILLO','FOCO'],LAMP:['FAROL','LAMPARA','LUZ'],LIGHT:['FAROL','LUZ'],HEAD:['FAROL','CULATA'],TAIL:['STOP','COLA','TRASER'],CABLE:['CABLE','GUAYA'],FILTER:['FILTRO'],PLUG:['BUJIA'],SPARK:['BUJIA'],BEARING:['BALERO','RODAMIENTO'],SEAL:['RETENEDOR','SELLO','RETEN'],OIL:['ACEITE','ACE'],BOLT:['TORNILLO','PERNO'],SCREW:['TORNILLO'],NUT:['TUERCA'],WASHER:['ARANDELA','RONDANA'],SPRING:['RESORTE'],SENSOR:['SENSOR'],FENDER:['GUARDAFANGO','LODERA'],BRAKE:['FRENO'],CLUTCH:['CLUTCH','EMBRAGUE'],SPROCKET:['PINON','CATARINA','SPROCKET'],PAD:['PASTILLA','ZAPATA'],SHOE:['ZAPATA'],CYLINDER:['CILINDRO'],VALVE:['VALVULA'],BATTERY:['BATERIA'],RELAY:['RELAY','RELE'],FUSE:['FUSIBLE'],PUMP:['BOMBA'],WATER:['AGUA'],RADIATOR:['RADIADOR'],CARB:['CARBUR'],CARBURETOR:['CARBUR'],SEAT:['ASIENTO','SILLIN'],WHEEL:['RIN','RUEDA'],TIRE:['LLANTA'],TUBE:['TUBO','NEUMAT'],MUFFLER:['MOFLE','SILENCIADOR'],EXHAUST:['ESCAPE','MOFLE'],SHOCK:['AMORTIG'],ABSORBER:['AMORTIG'],LEVER:['PALANCA','MANECILLA'],PEDAL:['PEDAL'],STAND:['PATA','PARAL'],KEY:['LLAVE','LLAVIN'],LOCK:['LLAVIN','CHAPA'],METER:['VELOCIM','TABLERO'],SPEEDOMETER:['VELOCIM'],WIRE:['ARNES','CABLE'],HARNESS:['ARNES'],REGULATOR:['REGULADOR'],RECTIFIER:['REGULADOR','RECTIF'],COIL:['BOBINA'],IGNITION:['ENCEND','BOBINA'],STARTER:['ARRANQ','MOTOR'],MOTOR:['MOTOR'],ROTOR:['ROTOR'],STATOR:['ESTATOR','BOBINA'],SHAFT:['EJE','ARBOL'],AXLE:['EJE'],GEAR:['ENGRAN','PINON'],BELT:['FAJA','BANDA'],DISC:['DISCO'],DISK:['DISCO'],HOSE:['MANGUERA'],PIPE:['TUBO'],PIN:['PIN','PASADOR'],CLIP:['CLIP','GRAPA'],BRACKET:['SOPORTE','BASE'],GUARD:['PROTECTOR','GUARDA'],CAP:['TAPON','TAPA'],LEFT:['LH','IZQ'],RIGHT:['RH','DER'],FRONT:['DEL'],REAR:['TRAS']};
@@ -1079,6 +1081,7 @@ window.nativePhoto=data=>{
 };
 $('photoRead').onclick=e=>{ const b=e.target.closest('[data-ptok]'); if(b){ $('q').value=b.dataset.ptok; runValidate(b.dataset.ptok,{focus:false}); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } };
 $('reScan').onclick=()=>$('btnLive').click();
+setTimeout(()=>{ try{ syncReScan(); }catch{} },300);
 window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
 window.nativeText=lines=>{
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
@@ -1146,7 +1149,7 @@ window.nativeTextAuto=lines=>{
   if($('verify').checked) return verifyPrinted(best.input);
   best.sym='Texto'; handle(best,{focus:false}); nativeResult(best);
 };
-if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); if(typeof Android.photoRead==='function'){ $('btnFotoCam').classList.remove('hide'); $('btnFotoGal').classList.remove('hide'); $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; $('reScan').classList.add('hide'); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
+if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); if(typeof Android.photoRead==='function'){ $('btnFotoCam').classList.remove('hide'); $('btnFotoGal').classList.remove('hide'); $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; syncReScan(); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
 $('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
 $('scanForm').onsubmit=e=>{ e.preventDefault(); runValidate($('q').value); };
 $('loc').onchange=()=>{ lsSet('loc',$('loc').value); setTimeout(flushPend,0); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} };
