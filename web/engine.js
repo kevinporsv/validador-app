@@ -111,14 +111,15 @@
 
   // rows: [{c, d, q, u}]
   function buildIndex(rows) {
-    const byKey = new Map(), byFam = new Map();
+    const byKey = new Map(), byFam = new Map(), byTail = new Map();
     rows.forEach((r, i) => {
       const k = key(r.c); if (!k) return;
       (byKey.get(k) || byKey.set(k, []).get(k)).push(i);
       const f = k.slice(0, 5); (byFam.get(f) || byFam.set(f, []).get(f)).push(i);
+      if (k.length >= 7) { const t = k.slice(-5); (byTail.get(t) || byTail.set(t, []).get(t)).push(i); }
       r._t = foldTxt(r.d);
     });
-    return { rows, byKey, byFam };
+    return { rows, byKey, byFam, byTail };
   }
 
   function similar(ix, raw, rules, limit = 8) {
@@ -133,6 +134,11 @@
           if (k && v.slice(k) === c) d = Math.min(d, 1); // la etiqueta es el código con algo delante
           if (d <= Math.max(3, Math.ceil(v.length * 0.3)) && (!out.has(i) || out.get(i) > d)) out.set(i, d);
         }
+      }
+      // Error al inicio (letra a mano mal leída: 294206125 por 214206125): se busca por los 5 últimos
+      if (ix.byTail && v.length >= 7) for (const i of ix.byTail.get(v.slice(-5)) || []) {
+        const d = lev(v, key(ix.rows[i].c));
+        if (d <= 2 && (!out.has(i) || out.get(i) > d)) out.set(i, d);
       }
     }
     return [...out].sort((a, b) => a[1] - b[1]).slice(0, limit).map(([i, d]) => ({ row: ix.rows[i], dist: d }));
