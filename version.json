@@ -1,6 +1,6 @@
 {
-  "versionCode": 30,
-  "versionName": "4.2",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.2/validador.apk",
-  "notas": "4.2: imprimir desde el historial"
+  "versionCode": 31,
+  "versionName": "4.3",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.3/validador.apk",
+  "notas": "4.3: registro en tarjetas con páginas y filtros"
 }
