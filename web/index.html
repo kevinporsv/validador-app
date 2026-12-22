@@ -1229,7 +1229,8 @@ function runValidate(text,o={}){
   const t=String(text||'').trim(); if(!t) return; if(!S.ix){ nativeSay('Primero carga una base','bad'); return showResult({input:t}); }
   const f=o.focus??true;
   if($('verify').checked){ if(LOC_RE.test(t)&&!LOTE_RE.test(t)&&!S.ix.byKey.has(E.key(t))){ nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; return; } return verifyPrinted(t); }
-  const r=E.validate(S.ix,t,S.rules,S.learn); if(o.sym) r.sym=o.sym;
+  let r=E.validate(S.ix,t,S.rules,S.learn); if(o.sym) r.sym=o.sym;
+  if(r.status==='none'&&fixPre(t)!==t.toUpperCase()){ const r2=E.validate(S.ix,fixPre(t),S.rules,S.learn); if(r2.status!=='none'){ r2.input=t; r2.notes=[...(r2.notes||[]),'Prefijo leído como '+t.slice(0,3).toUpperCase()+', se tomó como '+fixPre(t).slice(0,3)]; if(o.sym) r2.sym=o.sym; r=r2; } }
   // Sin parecidos por el inicio: busca uno que solo cambie letras y números que se confunden (I/1, O/0, S/5…)
   if(r.status==='none'&&!(r.similar||[]).length){ const m=confMatch(t); if(m){ r.similar=[{row:m.row}]; r.notes=[...(r.notes||[]),'Parecido: cambia letras por números que se confunden (I/1, O/0, S/5…)']; } }
   // Código escrito a mano: un número que se confunde al escribir (7 que es 1, 9 que es 4…) va primero en los parecidos
@@ -1345,7 +1346,7 @@ window.nativeText=lines=>{
   for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la etiqueta'); locSet=c; break; } }
   if(!locSet){ const f=fuzzyLoc(lines,lotes); if(f){ setLoc(f,'corregida con las ubicaciones conocidas'); locSet=f; } }
   if(!S.ix){ nativeSay(locSet?'Ubicación '+locSet:'Primero carga una base',locSet?'loc':'bad'); return; }
-  const cands=[...new Set(lines.flatMap(l=>[l,...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=5&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))];
+  const cands=ocrCands(lines,5,lotes);
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
   for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status!=='none'){ $('q').value=best.input; if($('verify').checked) return verifyPrinted(best.input); handle(best,{focus:false,scroll:true}); nativeResult(best); }
@@ -1363,12 +1364,19 @@ function simClose(read,code){ const a=bestBase(read,code), b=String(code).toUppe
   // Escrito a mano con algo delante (21E…, P06…): el código del sistema aparece completo dentro de lo leído
   const kb=conf(E.key(b)), kr=conf(E.key(read)); return kb.length>=8&&kr.length-kb.length<=4&&kr.includes(kb); }
 const conf=k=>String(k).replace(/[OQDILSBZGT]/g,ch=>CONF[ch]);
+// Lo escrito a mano llega con el prefijo mal leído (ZOA, 2OA, P1G…) o partido en dos líneas
+const fixPre=x=>String(x).toUpperCase().replace(/^[2Z][0OQD]([AB8])/,(m,c)=>'20'+(c==='8'?'B':c)).replace(/^P[1IL][6G]/,'P16').replace(/^P[0OQD][6G]/,'P06');
+function ocrCands(lines,min,lotes){ const base=lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]);
+  for(let i=0;i+1<lines.length;i++) base.push((lines[i]+lines[i+1]).replace(/\s+/g,''));
+  return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(x=>[x,fixPre(x)]).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
 const HAND={'1':'7','7':'1','4':'9','9':'4','5':'6','6':'5','3':'8','8':'3','0':'6','2':'7'};
 function handMatch(c){
   if(!S.ix) return null; confMatch('');
-  const vs=new Map([[E.norm(c),[]]]); try{ for(const [v,st] of E.variants(c,S.rules)) if(!vs.has(E.norm(v))) vs.set(E.norm(v),st); }catch{}
+  const vs=new Map([[E.norm(c),[]]]); for(const c0 of new Set([c,fixPre(c)])) try{ if(!vs.has(E.norm(c0))) vs.set(E.norm(c0),[]); for(const [v,st] of E.variants(c0,S.rules)) if(!vs.has(E.norm(v))) vs.set(E.norm(v),st); }catch{}
   for(const [v,st] of vs) for(const k of new Set([conf(E.key(v)),conf(E.key(conf(String(v).toUpperCase())))])){ if(k.replace(/\D/g,'').length<5) continue; const hits=new Map();
     for(let i=0;i<k.length;i++){ const a=HAND[k[i]]; if(!a) continue; for(const alt of new Set([a,...Object.keys(HAND).filter(x=>HAND[x]===k[i])])){ const r=S.ix.byConf.get(k.slice(0,i)+alt+k.slice(i+1)); if(r&&!hits.has(r.c)) hits.set(r.c,{row:r,ch:`${k[i]} por ${alt}`}); } }
+    if(!hits.size){ const zs=z=>z.replace(/0+/g,'0'); if(!S.ix.byZero){ const m=new Map(); for(const r of S.ix.rows){ const q=zs(conf(E.key(r.c))); if(!m.has(q)) m.set(q,[]); m.get(q).push(r); } S.ix.byZero=m; }
+      const kz=zs(k); if(k!==kz&&kz.length>=6) for(const r of (S.ix.byZero.get(kz)||[]).slice(0,4)) hits.set(r.c,{row:r,ch:'cantidad de ceros'}); }
     if(hits.size){ const h=[...hits.values()].sort((x,y)=>(+(y.row.q>0))-(+(x.row.q>0))); return {row:h[0].row,all:h.map(x=>x.row),steps:[...st,`escrito a mano: ${h[0].ch}`]}; } }
   return null; }
 function confMatch(c){
@@ -1388,7 +1396,7 @@ window.nativeTextAuto=lines=>{
   const lotes=loteTokens(lines);
   for(const l of lines){ const c=locOf(l,lotes);
     if(c&&!S.ix.byKey.has(E.key(c))&&c!==cur){ try{ Android.beep(); }catch{} nativeSay('Ubicación '+c,'loc'); setLoc(c,'leída de la etiqueta'); return; } }
-  const cands=[...new Set(lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=6&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))];
+  const cands=ocrCands(lines,6,lotes);
   let best=null;
   for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
   // La cámara confunde letras y números parecidos (O/0, I/1, S/5, B/8…): se prueba sin esa diferencia
@@ -2139,6 +2147,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['4.6','Escritos a mano: corrige el prefijo mal leído (ZOA/2OA → 20A), une el código si quedó en dos líneas y propone el código aunque tenga un cero de más o de menos'],
   ['4.5','Al escribir un código y tocar Validar, se cierra el teclado y baja a la información. Códigos escritos a mano: si un número se confunde (7 que es 1, 9 que es 4…), propone el código correcto, también con la cámara'],
   ['4.4','Al imprimir, la lista se vacía y los botones vuelven a “+ Añadir a la lista” e “Imprimir”; ya no se duplica la etiqueta que añadiste antes de imprimir'],
   ['4.3','Registro más fácil de recorrer: tarjetas compactas, páginas de 50 y filtros por día y por persona'],
