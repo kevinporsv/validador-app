@@ -792,9 +792,9 @@ function renderQueue(){
     return `<div class="qitem" data-q="${esc(e.id)}">${e.ph?`<img src="${esc(e.ph)}" alt="Foto de ${esc(e.c)}">`:'<div class="noimg">sin foto</div>'}
       <div style="display:grid;gap:6px">
         <div><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span> <span class="tag ty">${esc(e.ty||cType(e.c))}</span></div>
-        <div>${e.st==='nc'?`<code>${esc(e.c)}</code>`:(real?inlineDif(e.lab,e.c):`<code>${esc(e.c)}</code>`)} <span>${esc(e.d)}</span></div>
+        <div>${e.st==='nc'?`<code>${esc(e.c)}</code>`:(real?difBoth(e.lab,e.c):`<code>${esc(e.c)}</code>`)} <span>${esc(e.d)}</span></div>
         <div class="small">Leído: ${esc(e.lab)}${e.loc?' · '+esc(e.loc):''} · ${esc(e.by||'Sin nombre')} · ${esc(fmtTime(e.t))}</div>
-        ${sims.length?`<div class="small">¿Es alguno de estos?</div><div class="alt">${sims.map((m,i)=>`<button type="button" data-qpick="${i}"><span>${real?inlineDif(e.lab,m.row.c):`<code>${esc(m.row.c)}</code>`} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div>`:''}
+        ${sims.length?`<div class="small">¿Es alguno de estos?</div><div class="alt">${sims.map((m,i)=>`<button type="button" data-qpick="${i}"><span>${real?difBoth(e.lab,m.row.c):`<code>${esc(m.row.c)}</code>`} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div>`:''}
         <div class="row"><button type="button" class="pri" data-qok>${e.st==='nc'?'Confirmar: no está en el sistema':'Confirmar código'}</button><button type="button" data-qdel>Descartar</button></div>
       </div></div>`; }).join('')||'<p class="small">Nada pendiente de confirmar.</p>';
 }
@@ -902,6 +902,9 @@ function bestBase(input,code){
   try{ for(const v of E.variants(input,S.rules||E.PRESETS.generico).keys()){ const d=E.lev(E.norm(v),code.toUpperCase()); if(d<bd){bd=d;best=E.norm(v);} } }catch{}
   return best;
 }
+// Código limpio grande (como queda) y debajo, en chico, qué cambia respecto a la etiqueta
+function difBoth(input,code){ const d=inlineDif(input,code); if(E.norm(input)===E.norm(code)) return `<code style="font-size:18px;font-weight:700">${esc(code)}</code>`;
+  return `<span style="display:inline-grid;gap:2px;vertical-align:middle"><code style="font-size:18px;font-weight:700">${esc(code)}</code><span class="small" style="opacity:.85">cambios: ${d}</span></span>`; }
 function inlineDif(input,code){
   const {A,B}=diffParts(bestBase(input,code),code);
   // mezcla: lo que falta del leído tachado, lo distinto del sistema en amarillo
@@ -936,14 +939,14 @@ function showResult(r){
     h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>`;
   }
   if(r.status==='multi'){
-    h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${inlineDif(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.</p>`;
+    h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${difBoth(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.</p>`;
   }
   if(r.status==='none'){
     h+=`<p style="margin:0">Regístralo como <b>no catalogado</b> o elige un parecido si el encargado confirma que es el mismo.</p><div class="row"><button type="button" class="pri" id="btnNC">Registrar como no catalogado</button></div>`;
   }
   const sims=(r.similar||[]);
   const realIn=!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim());
-  if(sims.length && r.status!=='ok') h+=`<h3 style="font-size:16px">Parecidos en la base</h3>${realIn?'<div class="legend"><span><span class="dif"><span class="chg">amarillo</span></span> distinto a la etiqueta</span><span><span class="dif"><span class="del">tachado</span></span> está en la etiqueta y no en este código</span></div>':''}<div class="alt">${sims.map((s,i)=>`<button type="button" data-sim="${i}"><span>${realIn?inlineDif(E.norm(r.input),s.row.c):`<code>${esc(s.row.c)}</code>`} ${esc(s.row.d)}</span><span>${s.row.q!=null?'Exist. '+esc(s.row.q):''}</span></button>`).join('')}</div><p class="small">Un parecido no es el mismo código. Elígelo solo si confirmas que es la misma pieza.</p>`;
+  if(sims.length && r.status!=='ok') h+=`<h3 style="font-size:16px">Parecidos en la base</h3>${realIn?'<div class="legend"><span><span class="dif"><span class="chg">amarillo</span></span> distinto a la etiqueta</span><span><span class="dif"><span class="del">tachado</span></span> está en la etiqueta y no en este código</span></div>':''}<div class="alt">${sims.map((s,i)=>`<button type="button" data-sim="${i}"><span>${realIn?difBoth(E.norm(r.input),s.row.c):`<code>${esc(s.row.c)}</code>`} ${esc(s.row.d)}</span><span>${s.row.q!=null?'Exist. '+esc(s.row.q):''}</span></button>`).join('')}</div><p class="small">Un parecido no es el mismo código. Elígelo solo si confirmas que es la misma pieza.</p>`;
   if(r.status==='ok'||r.status==='conv'){ const o=(r.others||[]).filter(x=>x.row!==r.matches[0].row).slice(0,4); if(o.length) h+=`<p class="small">También existe: ${o.map(x=>`<code>${esc(x.row.c)}</code> ${esc(x.row.d)}`).join(' · ')}</p>`; }
   box.innerHTML=h+'</div>';
   const svg=$('bcSvg'); if(svg&&window.JsBarcode){ try{ JsBarcode(svg,r.matches[0].row.c,{format:'CODE128',width:2,height:70,fontSize:16,margin:6}); }catch{ svg.outerHTML='<p class="small">No se pudo dibujar el código de barras.</p>'; } }
