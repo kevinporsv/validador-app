@@ -230,15 +230,13 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
     <p class="small" id="varMore" style="margin:0"></p>
   </div>
   <div id="sub-reg">
-  <div class="row" style="margin-bottom:16px">
-    <div style="flex:2 1 200px"><label for="regq">Buscar en el registro</label><input id="regq" placeholder="Código, descripción o ubicación"></div>
-    <div style="flex:1 1 140px"><label for="regf">Mostrar</label><select id="regf"><option value="">Todos</option><option value="ok">Correctos</option><option value="conv">Convertidos</option><option value="manual">Elegidos a mano</option><option value="nc">No catalogados</option><option value="pend">Sin imprimir</option><option value="nover">Impresas sin verificar</option><option value="ver">Verificadas</option></select></div>
-    <button id="btnXlsx" type="button">Exportar a Excel</button>
-    <button id="btnLM" type="button" class="pri">Archivo para LabelMatrix</button>
-    <button id="btnPrint" type="button" class="pri hide">Imprimir en impresora</button>
-    <button id="btnPdf" type="button">PDF de etiquetas</button>
+  <div class="rfilt">
+    <div ><label for="regq">Buscar en el registro</label><input id="regq" placeholder="Código, descripción o ubicación"></div>
+    <div class="rsel"><div ><label for="regf">Mostrar</label><select id="regf"><option value="">Todos</option><option value="ok">Correctos</option><option value="conv">Convertidos</option><option value="manual">Elegidos a mano</option><option value="nc">No catalogados</option><option value="pend">Sin imprimir</option><option value="nover">Impresas sin verificar</option><option value="ver">Verificadas</option></select></div><div ><label for="regd">Día</label><select id="regd"><option value="">Todos</option></select></div><div ><label for="regw">Quién</label><select id="regw"><option value="">Todos</option></select></div></div>
   </div>
-  <details style="margin-bottom:16px" open><summary>Opciones de impresión</summary>
+  <details class="rexp"><summary>Exportar e imprimir (según los filtros)</summary>
+    <div class="row" style="margin-top:10px"><button id="btnXlsx" type="button">Exportar a Excel</button><button id="btnLM" type="button" class="pri">Archivo para LabelMatrix</button><button id="btnPrint" type="button" class="pri hide">Imprimir en impresora</button><button id="btnPdf" type="button">PDF de etiquetas</button></div>
+    <details style="margin-top:10px"><summary>Opciones de impresión</summary>
     <div class="row" style="margin-top:10px">
       <div style="flex:1 1 160px"><label for="lmFmt">Formato para LabelMatrix</label><select id="lmFmt"><option value="xls">Excel 97-2003 (.xls dentro de .zip)</option><option value="csv">CSV (.csv)</option><option value="xlsx">Excel (.xlsx)</option></select></div>
       <div style="flex:2 1 220px"><label for="lmQty">Cantidad de etiquetas</label><select id="lmQty"><option value="col">Columna CANTIDAD (una fila por código)</option><option value="rows">Una fila por cada etiqueta</option></select></div>
@@ -252,7 +250,10 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
     </div>
     <p class="small">El PDF es una alternativa sin LabelMatrix: cada etiqueta sale en su propia página del tamaño indicado. Al generar el archivo o el PDF, las etiquetas incluidas se marcan como impresas.</p>
   </details>
-  <div class="scroll"><table class="stack" id="regTable"><thead><tr><th>Código</th><th>Descripción</th><th>Ubicación</th><th>Estado</th><th>Tipo</th><th>Etiqueta leída</th><th>Quién</th><th>Hora</th><th></th></tr></thead><tbody></tbody></table></div>
+  </details>
+  <div class="rpager" id="regPgTop"></div>
+  <div id="regTable" class="rlist" role="list"></div>
+  <div class="rpager" id="regPgBot"></div>
   <p class="small" id="regMore"></p>
   </div>
 </section>
@@ -535,6 +536,12 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 .fmt{font-size:12px;font-weight:600;color:var(--mute);background:var(--zone);border-radius:6px;padding:3px 7px}
 #pqBar{position:fixed;left:12px;right:92px;bottom:88px;z-index:8;background:var(--bg);border-radius:14px;box-shadow:0 4px 16px #0F172A33;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;font-size:14px;font-weight:600}
 #pqBar span{flex:1}#pqBar button{min-height:44px;padding:0 14px}#pqX{width:44px;padding:0!important}
+.rlist{display:grid;gap:8px}.rc{border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 12px;display:grid;gap:2px 8px;background:var(--bg)}
+.rc1{display:flex;align-items:center;gap:8px;min-width:0}.rc1 code{font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.rct{margin-inline-start:auto;color:var(--mute);font-size:13px;flex:none}.rc1 .tag{flex:none}
+.rcd{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rcm{overflow-wrap:anywhere}
+.rc{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}.rc1{grid-column:1/-1}.rcd,.rcm{grid-column:1}.rca{grid-column:2;grid-row:2/4;display:flex;gap:6px;align-self:center}.rca button{width:44px;min-height:44px;padding:0;display:grid;place-items:center}.rca span{display:none}.rca svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rpager{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0;text-align:center;line-height:1.2}.rpager button{min-height:44px;padding:0 12px}.rpager button[disabled]{opacity:.35}.rpager>span{flex:1;min-width:0}
+.rfilt{display:grid;gap:8px;margin-bottom:10px}.rsel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.rsel label{font-size:12px}.rsel select{padding-inline:8px;font-size:14px}.rexp{margin-bottom:6px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.rexp>summary{font-weight:600;min-height:32px;display:flex;align-items:center}
 .lprint{width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px}.lprint svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:54px;font-size:16px;font-weight:700;border-radius:14px}
 @media(min-width:900px){.bnav{left:50%;right:auto;transform:translateX(-50%);width:480px;bottom:12px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}}
@@ -893,9 +900,19 @@ function renderReg(){
   if(sub==='map') return renderMap();
   if(sub==='cnt') return renderVar();
   const list=regView();
-  const show=list.slice(0,300);
-  $('regTable').tBodies[0].innerHTML = show.map(e=>`<tr><td><code>${esc(e.c)}</code></td><td>${esc(e.d)}</td><td>${esc(e.loc)}</td><td><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span>${e.imp?' <span class="small">impresa</span>':''}${e.ver?' <span class="tag ver">verificada</span>':''}</td><td class="small">${esc(e.ty||cType(e.c))}</td><td class="small">${esc(e.lab)}</td><td class="small">${esc(e.by||'')}</td><td class="small">${esc(fmtTime(e.t))}</td><td><div class="row" style="gap:6px;flex-wrap:nowrap">${e.st!=='nc'?`<button type="button" data-rbar="${esc(e.id)}">Ver barra</button>`:''}${e.st!=='nc'&&prReady()?`<button type="button" class="dark" data-rprint="${esc(e.id)}">Imprimir</button>`:''}<button type="button" data-rdel="${esc(e.id)}">Quitar</button></div></td></tr>`).join('') || '<tr><td colspan="9" class="small">Nada que mostrar.</td></tr>';
-  $('regMore').textContent = list.length>300?`Mostrando 300 de ${list.length.toLocaleString('es')}. Usa la búsqueda para encontrar el resto o exporta a Excel.`:'';
+  regFill();
+  const PG=50, pages=Math.max(1,Math.ceil(list.length/PG)); S.regPage=Math.min(Math.max(1,S.regPage||1),pages);
+  const a=(S.regPage-1)*PG, show=list.slice(a,a+PG), pr=prReady();
+  const ic={bar:'<svg viewBox="0 0 24 24"><path d="M4 5v14M8 5v14M11 5v14M15 5v14M20 5v14M17.5 5v14"/></svg>',pr:'<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg>',del:'<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'};
+  $('regTable').innerHTML = show.map(e=>{ const lab=e.lab&&E.norm?E.norm(e.lab)!==E.norm(e.c):e.lab&&e.lab!==e.c;
+    const meta=[e.loc?'📍 '+esc(e.loc):'', esc(e.ty||cType(e.c)), e.by&&e.by!=='Sin nombre'?esc(e.by):'', e.imp?(e.ver?'✓ verificada':'impresa'):''].filter(Boolean).join(' · ');
+    return `<div class="rc" role="listitem"><div class="rc1"><code>${esc(e.c)}</code><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span><span class="rct">${esc(hm(e.t))}</span></div>
+    <div class="rcd">${esc(e.d||'—')}</div><div class="rcm small">${meta}${lab?` · leído <code>${esc(e.lab)}</code>`:''}</div>
+    <div class="rca">${e.st!=='nc'?`<button type="button" data-rbar="${esc(e.id)}" aria-label="Ver barra">${ic.bar}<span>Barra</span></button>`:''}${e.st!=='nc'&&pr?`<button type="button" class="dark" data-rprint="${esc(e.id)}" aria-label="Imprimir">${ic.pr}<span>Imprimir</span></button>`:''}<button type="button" data-rdel="${esc(e.id)}" aria-label="Quitar">${ic.del}</button></div></div>`; }).join('') || '<p class="small">Nada que mostrar con estos filtros.</p>';
+  const n=list.length.toLocaleString('es');
+  const pg=list.length>PG?`<button type="button" data-pg="1" ${S.regPage===1?'disabled':''} aria-label="Primera">«</button><button type="button" data-pg="${S.regPage-1}" ${S.regPage===1?'disabled':''}>‹ Ant.</button><span><b>${(a+1).toLocaleString('es')}–${Math.min(a+PG,list.length).toLocaleString('es')}</b> de ${n}<br><span class="small">pág. ${S.regPage} de ${pages}</span></span><button type="button" data-pg="${S.regPage+1}" ${S.regPage===pages?'disabled':''}>Sig. ›</button><button type="button" data-pg="${pages}" ${S.regPage===pages?'disabled':''} aria-label="Última">»</button>`:(list.length?`<span><b>${n}</b> ${list.length===1?'registro':'registros'}</span>`:'');
+  $('regPgTop').innerHTML=pg; $('regPgBot').innerHTML=list.length>PG?pg:'';
+  $('regMore').textContent='';
 }
 /* ---------- productividad ---------- */
 function prodData(){
@@ -1038,13 +1055,22 @@ async function moveLoc(old){
   status(`${n} registro(s) pasaron de ${old||'(sin ubicación)'} a ${nv}.`,'ok');
 }
 function regView(){
-  const q=E.foldTxt($('regq').value).trim(); const f=$('regf').value;
+  const q=E.foldTxt($('regq').value).trim(); const f=$('regf').value, dd=$('regd').value, ww=$('regw').value;
   return [...S.reg.values()].sort((a,b)=>b.t-a.t).filter(e=>{
+    if(dd && dayKey(e.t)!==dd) return false; if(ww && (e.by||'Sin nombre')!==ww) return false;
     if(f==='pend'){ if(e.imp||e.st==='nc') return false; } else if(f==='nover'){ if(!e.imp||e.ver) return false; } else if(f==='ver'){ if(!e.ver) return false; } else if(f==='manual'){ if(!(e.st==='manual'||e.st==='multi')) return false; } else if(f && e.st!==f) return false;
     return !q || E.foldTxt(`${e.c} ${e.d} ${e.loc} ${e.lab} ${e.by||''} ${e.ty||''}`).includes(q);
   });
 }
-$('regq').oninput=renderReg; $('regf').onchange=renderReg;
+function regFill(){ const days=new Map(), ws=new Map(); for(const e of S.reg.values()){ const k=dayKey(e.t); days.set(k,(days.get(k)||0)+1); const w=e.by||'Sin nombre'; ws.set(w,(ws.get(w)||0)+1); }
+  const today=dayKey(Date.now()), yest=dayKey(Date.now()-864e5);
+  const fill=(id,first,opts)=>{ const el=$(id), v=el.value, h=`<option value="">${first}</option>`+opts.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join(''); if(el.dataset.h!==h){ el.innerHTML=h; el.dataset.h=h; el.value=opts.some(o=>o[0]===v)?v:''; } };
+  fill('regd','Todos',[...days].sort((a,b)=>a[0]<b[0]?1:-1).map(([k,c])=>[k,(k===today?'Hoy':k===yest?'Ayer':dayLbl(k))+` (${c.toLocaleString('es')})`]));
+  fill('regw','Todos',[...ws].sort((a,b)=>b[1]-a[1]).map(([k,c])=>[k,`${k} (${c.toLocaleString('es')})`])); }
+const regReset=()=>{ S.regPage=1; renderReg(); };
+$('regq').oninput=regReset; $('regf').onchange=regReset; $('regd').onchange=regReset; $('regw').onchange=regReset;
+const regGo=e=>{ const b=e.target.closest('[data-pg]'); if(!b||b.disabled) return; S.regPage=+b.dataset.pg; renderReg(); $('regPgTop').scrollIntoView({block:'start',behavior:'smooth'}); };
+$('regPgTop').onclick=regGo; $('regPgBot').onclick=regGo;
 function printReg(e,add){ if(!e) return; const it={c:e.c,d:e.d,loc:e.loc,n:1,id:e.id}; return add?queueAdd([it]):printNow([it]); }
 $('regTable').onclick=async e=>{ const bp=e.target.closest('[data-rprint]'); if(bp) return printReg(S.reg.get(bp.dataset.rprint)); const bb=e.target.closest('[data-rbar]'); if(bb) return showBar(S.reg.get(bb.dataset.rbar)); const b=e.target.closest('[data-rdel]'); if(b&&await needPin()&&await ask('¿Quitar este registro?')) delReg(b.dataset.rdel); };
 function showBar(e){ if(!e) return; S.bar=e; $('bcCode').textContent=e.c; $('bcDesc').textContent=e.d||''; $('bcInfo').textContent=[e.loc&&('Ubicación '+e.loc),e.ty||cType(e.c),e.n>1?e.n+' etiquetas':'',e.imp?'impresa':'sin imprimir',e.ver?'verificada':''].filter(Boolean).join(' · ');
@@ -2089,6 +2115,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['4.3','Registro más fácil de recorrer: tarjetas compactas, páginas de 50 y filtros por día y por persona'],
   ['4.2','Imprimir desde el historial: botón de impresora en Últimos registrados, “Imprimir” en cada fila del Registro y en la ventana de la barra'],
   ['4.0','Al imprimir, la app pregunta a la impresora y avisa: “✓ Impresas” o “⚠ sin papel / tapa abierta / en pausa”. Botón “¿Cómo está la impresora?”'],
   ['3.9','Imprimir: botón “+ Añadir a la lista” para juntar varias y “Imprimir” para sacarlas todas; si queda una sola en la fila, se repite para no dejar la otra en blanco'],
