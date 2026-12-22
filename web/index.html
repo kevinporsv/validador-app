@@ -1857,7 +1857,9 @@ function tsplLabel(it,c,ox=0){
 // Arma filas: cada copia es una etiqueta; con 2 por fila se llenan izquierda y derecha (como LabelMatrix)
 function buildPrint(items,c){
   const dpm=c.dpi/25.4, across=Math.max(1,Math.min(4,+c.across||1)), ml=across>1?(+c.ml||0):0, gap=+c.gap||0;
-  const PW=Math.round((ml*2+c.w*across+gap*(across-1))*dpm), H=Math.round(c.h*dpm);
+  // ^PW siempre al ancho completo del cabezal (104 mm en la PC42E-T): un ancho menor hace que algunas
+  // impresoras (Honeywell en ZSim) centren la impresión y lo dejen así para LabelMatrix
+  const PW=Math.round((+c.head||104)*dpm), H=Math.round(c.h*dpm);
   const flat=items.flatMap(it=>Array(Math.max(1,it.n||1)).fill(it)), rows=[];
   for(let i=0;i<flat.length;i+=across) rows.push(flat.slice(i,i+across));
   const ox=i=>Math.round((ml+i*(c.w+gap))*dpm);
@@ -2019,6 +2021,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.5','Impresión: ya no cambia el ancho de la impresora (antes podía dejarla centrada para LabelMatrix)'],
   ['3.4','La app pesa mucho menos (de 33 MB a unos 8 MB): las actualizaciones bajan más rápido'],
   ['3.3','Botón Imprimir en cada resultado · Con rollo de 2 etiquetas por fila se imprime por parejas para no desperdiciar (lo que sobra espera; “Imprimir ya” lo saca)'],
   ['3.2','Impresora: 2 etiquetas por fila y botón “Igual que LabelMatrix” (50 × 25 mm, código arriba y barra Code 128)'],
