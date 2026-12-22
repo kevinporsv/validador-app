@@ -1,6 +1,6 @@
 {
-  "versionCode": 31,
-  "versionName": "4.3",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.3/validador.apk",
-  "notas": "4.3: registro en tarjetas con páginas y filtros"
+  "versionCode": 32,
+  "versionName": "4.4",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.4/validador.apk",
+  "notas": "4.4: la lista se vacía al imprimir"
 }
