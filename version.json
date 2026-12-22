@@ -1,6 +1,6 @@
 {
-  "versionCode": 23,
-  "versionName": "3.5",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.5/validador.apk",
-  "notas": "3.5: no reducir el ancho de impresión (^PW al ancho del cabezal)"
+  "versionCode": 24,
+  "versionName": "3.6",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.6/validador.apk",
+  "notas": "3.6: código en letra normal y ajustes de etiqueta"
 }
