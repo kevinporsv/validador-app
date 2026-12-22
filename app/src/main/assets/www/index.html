@@ -422,7 +422,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div class="prMulti"><label for="prGap">Separación entre etiquetas (mm)</label><input id="prGap" type="number" step="0.01" value="2.5" inputmode="decimal"></div>
       <div class="prMulti"><label for="prML">Margen izquierdo y derecho (mm)</label><input id="prML" type="number" step="0.01" value="2" inputmode="decimal"></div>
     </div>
-    <div class="row"><button type="button" id="prBtScan">Buscar Bluetooth</button><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prLM">Igual que LabelMatrix</button><button type="button" id="prTest">Imprimir prueba</button></div>
+    <div class="row"><button type="button" id="prBtScan">Buscar Bluetooth</button><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prLM">Igual que LabelMatrix</button><button type="button" id="prState">¿Cómo está la impresora?</button><button type="button" id="prTest">Imprimir prueba</button></div>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="prAuto" style="width:22px;min-height:22px">Imprimir la etiqueta sola al registrar un código nuevo</label>
     <p class="small" id="prMsg" style="margin:0"></p>
   </div>
@@ -1901,6 +1901,29 @@ function buildPrint(items,c){
   return rows.map(r=>`^XA^CI28^PW${PW}^LL${H}`+r.map((it,i)=>zplLabel(it,c,ox(i))).join('')+'^XZ').join('\n');
 }
 function sendPrint(data){ const c=prCfg(); return new Promise(res=>{ const id='p'+Date.now()+Math.random().toString(36).slice(2,6); (window.__pr||(window.__pr={}))[id]=res; Android.printRaw(id,JSON.stringify({conn:c.conn,ip:c.ip,port:+c.port||9100,bt:c.bt}),data); setTimeout(()=>{ if(window.__pr[id]){ delete window.__pr[id]; res('ERROR:la impresora no respondió'); } },60000); }); }
+/* ---------- ¿Se imprimió? Estado de la impresora por red (~HS) ---------- */
+window.nativePrintStatus=(id,r)=>{ const f=window.__ps?.[id]; if(f){ delete window.__ps[id]; f(r); } };
+function printerStatus(){ const c=prCfg(); return new Promise(res=>{ if(c.conn!=='tcp'||typeof Android.printerStatus!=='function') return res(null);
+  const id='s'+Date.now()+Math.random().toString(36).slice(2,6); (window.__ps||(window.__ps={}))[id]=r=>res(parseHS(r)); Android.printerStatus(id,JSON.stringify({conn:c.conn,ip:c.ip,port:+c.port||9100}));
+  setTimeout(()=>{ if(window.__ps[id]){ delete window.__ps[id]; res({err:'sin respuesta'}); } },8000); }); }
+// ~HS: línea 1 = …,papel agotado,pausa,largo,formatos en espera,búfer lleno…; línea 2 = …,cabeza abierta,sin cinta,…,etiquetas por imprimir…
+function parseHS(r){ r=String(r||''); if(r.startsWith('ERROR:')) return {err:r.slice(6)}; const L=r.slice(3).split('\x03').map(x=>x.replace(/[\x02\r\n]/g,'').split(',')).filter(x=>x.length>3);
+  if(L.length<2) return {err:'la impresora no informa su estado'};
+  const a=L[0], b=L[1];
+  return {paper:a[1]==='1', pause:a[2]==='1', queue:+a[4]||0, head:b[2]==='1', ribbon:b[3]==='1', left:+b[8]||0}; }
+function psText(s){ const p=[]; if(s.paper) p.push('sin etiquetas (papel)'); if(s.head) p.push('la tapa o cabeza está abierta'); if(s.ribbon) p.push('sin cinta (ribbon)'); if(s.pause) p.push('está en pausa'); return p; }
+async function checkPrinted(n){
+  await new Promise(r=>setTimeout(r,1500+Math.min(n,40)*350));
+  for(let i=0;i<4;i++){ const s=await printerStatus(); if(!s) return;
+    if(s.err){ status(`${n} etiquetas enviadas. La impresora no informó si las terminó (${s.err}).`,'ok'); return; }
+    const p=psText(s);
+    if(p.length){ status('⚠ La impresora '+p.join(', ')+'.','bad'); try{ Android.beep&&Android.beep(false); navigator.vibrate?.([200,100,200,100,200]); }catch{}
+      await ask(`⚠ La impresora ${p.join(', ')}.\n\nRevísala: ${s.left||s.queue?`faltan ${Math.max(s.left,s.queue)} por imprimir; salen solas al corregirlo.`:'puede que no hayan salido todas.'}`); return; }
+    if(!s.queue&&!s.left){ status(`✓ Impresas ${n} ${n===1?'etiqueta':'etiquetas'} · impresora lista.`,'ok'); try{ navigator.vibrate?.(80); }catch{} return; }
+    status(`Imprimiendo… faltan ${Math.max(s.left,s.queue)}.`); await new Promise(r=>setTimeout(r,2500)); }
+  status(`${n} etiquetas enviadas; la impresora sigue trabajando.`,'ok'); }
+$('prState')?.addEventListener('click',async()=>{ $('prMsg').textContent='Consultando la impresora…'; const s=await printerStatus(); if(!s) return $('prMsg').textContent='Solo disponible por red.';
+  if(s.err) return $('prMsg').textContent='No contestó: '+s.err; const p=psText(s); $('prMsg').textContent=p.length?'⚠ '+p.join(', '):`✓ Lista${s.queue||s.left?` · faltan ${Math.max(s.queue,s.left)} por imprimir`:''}`; });
 window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window.__pr[id]; f(r); } };
 async function printItems(items){
   if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
@@ -1909,7 +1932,7 @@ async function printItems(items){
   const data=buildPrint(items,c);
   status(`Enviando ${total} etiquetas a la impresora…`);
   const r=await sendPrint(data);
-  if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora.`,'ok'); return true; }
+  if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora…`,'ok'); checkPrinted(total); return true; }
   status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); return false;
 }
 $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x=>x.id)); const list=printList().filter(e=>!inQ.has(e.id)); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
@@ -2064,6 +2087,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['4.0','Al imprimir, la app pregunta a la impresora y avisa: “✓ Impresas” o “⚠ sin papel / tapa abierta / en pausa”. Botón “¿Cómo está la impresora?”'],
   ['3.9','Imprimir: botón “+ Añadir a la lista” para juntar varias y “Imprimir” para sacarlas todas; si queda una sola en la fila, se repite para no dejar la otra en blanco'],
   ['3.8','Etiquetas: ajuste a la izquierda o derecha y centrado medido con la impresora real'],
   ['3.7','Etiquetas mejor centradas: la barra se calcula a su ancho exacto y el contenido sube 3 mm (ajustable en “Subir o bajar”)'],

@@ -359,6 +359,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Pide el estado a la impresora (~HS en ZPL) y devuelve lo que conteste, o "" si no contesta. */
+    private fun consultarRed(ip: String, puerto: Int, orden: ByteArray): String {
+        require(ip.isNotBlank()) { "falta la IP de la impresora" }
+        Socket().use { s ->
+            s.connect(InetSocketAddress(ip, puerto), 4000)
+            s.soTimeout = 2500
+            s.getOutputStream().apply { write(orden); flush() }
+            val entrada = s.getInputStream(); val buf = ByteArray(1024); val out = StringBuilder(); var etx = 0
+            try {
+                while (etx < 3) {
+                    val n = entrada.read(buf); if (n <= 0) break
+                    for (i in 0 until n) { if (buf[i].toInt() == 3) etx++; out.append((buf[i].toInt() and 0xFF).toChar()) }
+                }
+            } catch (e: java.net.SocketTimeoutException) { /* contestó a medias o no contesta */ }
+            return out.toString()
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun imprimirBt(direccion: String, datos: ByteArray) {
         require(direccion.isNotBlank()) { "elige la impresora Bluetooth" }
@@ -858,6 +876,18 @@ class MainActivity : AppCompatActivity() {
                     "ERROR:" + (e.message ?: e.javaClass.simpleName)
                 }
                 js("window.nativePrintDone && window.nativePrintDone(${JSONObject.quote(id)}, ${JSONObject.quote(res)})")
+            }.start()
+        }
+
+        /** Estado de la impresora por red: responde en window.nativePrintStatus(id, texto). */
+        @JavascriptInterface fun printerStatus(id: String, conexion: String) {
+            Thread {
+                val res = try {
+                    val c = JSONObject(conexion)
+                    if (c.optString("conn") == "bt") "ERROR:solo por red"
+                    else "OK:" + consultarRed(c.optString("ip"), c.optInt("port", 9100), "~HS".toByteArray(Charsets.US_ASCII))
+                } catch (e: Exception) { "ERROR:" + (e.message ?: e.javaClass.simpleName) }
+                js("window.nativePrintStatus && window.nativePrintStatus(${JSONObject.quote(id)}, ${JSONObject.quote(res)})")
             }.start()
         }
 
