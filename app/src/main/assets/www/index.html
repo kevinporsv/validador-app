@@ -1829,7 +1829,13 @@ const PR_DEF={lang:'zpl',conn:'tcp',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50
 const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
 const prReady=()=>{ const c=prCfg(); return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
 const ascii=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?');
-const bcMods=code=>11*String(code).length+35;
+// Módulos de un Code 128 en modo automático (como ^BC…A): tramos de 4+ dígitos van de 2 en 2 (subconjunto C)
+const bcMods=code=>{ const t=String(code); let i=0, n=1, set=''; // n = inicio
+  while(i<t.length){ const run=(t.slice(i).match(/^\d+/)||[''])[0].length;
+    const useC=run>=4||(run>=2&&run===t.length-i&&(set==='C'||i===0));
+    if(useC){ const pairs=Math.floor(run/2); if(set!=='C'){ if(set) n++; set='C'; } n+=pairs; i+=pairs*2; }
+    else { if(set!=='B'){ if(set) n++; set='B'; } n++; i++; } }
+  return (n+1)*11+13; };
 // Campos de UNA etiqueta, corridos ox puntos a la derecha (para 2 o 3 etiquetas por fila)
 function zplLabel(it,c,ox=0){
   const dpm=c.dpi/25.4, W=Math.round(c.w*dpm), H=Math.round(c.h*dpm), m=Math.round(1.5*dpm), ze=t=>String(t??'').replace(/[\^~]/g,' ');
@@ -1933,7 +1939,7 @@ function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelector
 $('prOpt').addEventListener('change',prAcrossUI);
 $('prAcross').onchange=prAcrossUI;
 // Medidas del formato de LabelMatrix de RGIS: rollo de 106.6 mm, 2 etiquetas de 50.01 × 25.02 mm, márgenes 2.01 mm
-$('prLM').onclick=()=>{ $('prLang').value='zpl'; $('prDpi').value='203'; $('prW').value=50.01; $('prH').value=25.02; $('prAcross').value='2'; $('prGap').value=2.56; $('prML').value=2.01; $('prOpt').value='lm'; $('prTW').value='normal'; $('prTPt').value=12; $('prBH').value=10.9; $('prBMod').value='0'; $('prDY').value=0; prAcrossUI(); $('prSave').click(); $('prMsg').textContent='Listo: 2 etiquetas por fila de 50 × 25 mm, código arriba y barra Code 128, como en LabelMatrix. Toca Imprimir prueba.'; };
+$('prLM').onclick=()=>{ $('prLang').value='zpl'; $('prDpi').value='203'; $('prW').value=50.01; $('prH').value=25.02; $('prAcross').value='2'; $('prGap').value=2.56; $('prML').value=2.01; $('prOpt').value='lm'; $('prTW').value='normal'; $('prTPt').value=12; $('prBH').value=10.9; $('prBMod').value='0'; $('prDY').value=-3; prAcrossUI(); $('prSave').click(); $('prMsg').textContent='Listo: 2 etiquetas por fila de 50 × 25 mm, código arriba y barra Code 128, como en LabelMatrix. Toca Imprimir prueba.'; };
 $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.error){ $('prMsg').textContent=j.error; return; }
   $('prBt').innerHTML=j.devices.length?j.devices.map(d=>`<option value="${esc(d.address)}">${esc(d.name||d.address)}</option>`).join(''):'<option value="">No hay impresoras emparejadas: emparéjala en Ajustes › Bluetooth</option>';
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
@@ -2045,6 +2051,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.7','Etiquetas mejor centradas: la barra se calcula a su ancho exacto y el contenido sube 3 mm (ajustable en “Subir o bajar”)'],
   ['3.6','Etiquetas: código en letra normal (como Arial) y ajustes de letra, tamaño, alto y grosor de barra y posición'],
   ['3.5','Impresión: ya no cambia el ancho de la impresora (antes podía dejarla centrada para LabelMatrix)'],
   ['3.4','La app pesa mucho menos (de 33 MB a unos 8 MB): las actualizaciones bajan más rápido'],
