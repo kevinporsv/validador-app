@@ -412,9 +412,12 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div><label for="prDpi">Resolución</label><select id="prDpi"><option value="203">203 dpi (8 puntos/mm)</option><option value="300">300 dpi (12 puntos/mm)</option></select></div>
       <div><label for="prW">Ancho etiqueta (mm)</label><input id="prW" type="number" value="50" inputmode="decimal"></div>
       <div><label for="prH">Alto etiqueta (mm)</label><input id="prH" type="number" value="25" inputmode="decimal"></div>
-      <div><label for="prOpt">Contenido</label><select id="prOpt"><option value="desc">Código + descripción</option><option value="descloc">Código + ubicación + descripción</option><option value="code">Solo código</option></select></div>
+      <div><label for="prOpt">Contenido</label><select id="prOpt"><option value="desc">Código + descripción</option><option value="descloc">Código + ubicación + descripción</option><option value="code">Solo código</option><option value="lm">Código arriba + barra (como LabelMatrix)</option></select></div>
+      <div><label for="prAcross">Etiquetas por fila</label><select id="prAcross"><option value="1">1</option><option value="2">2 (rollo doble)</option><option value="3">3</option></select></div>
+      <div class="prMulti"><label for="prGap">Separación entre etiquetas (mm)</label><input id="prGap" type="number" step="0.01" value="2.5" inputmode="decimal"></div>
+      <div class="prMulti"><label for="prML">Margen izquierdo y derecho (mm)</label><input id="prML" type="number" step="0.01" value="2" inputmode="decimal"></div>
     </div>
-    <div class="row"><button type="button" id="prBtScan">Buscar Bluetooth</button><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prTest">Imprimir prueba</button></div>
+    <div class="row"><button type="button" id="prBtScan">Buscar Bluetooth</button><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prLM">Igual que LabelMatrix</button><button type="button" id="prTest">Imprimir prueba</button></div>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="prAuto" style="width:22px;min-height:22px">Imprimir la etiqueta sola al registrar un código nuevo</label>
     <p class="small" id="prMsg" style="margin:0"></p>
   </div>
@@ -1805,42 +1808,61 @@ $('luPrint').onclick=async()=>{ const {list,err}=luList(); if(err||!list.length)
   await printItems(list.map(l=>({c:l,n:cp,isLoc:true}))); };
 
 /* ---------- impresora directa (app Android) ---------- */
-const PR_DEF={lang:'zpl',conn:'tcp',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50,h:25,opt:'desc'};
+const PR_DEF={lang:'zpl',conn:'tcp',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50,h:25,opt:'desc',across:1,gap:2.5,ml:2};
 const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
 const prReady=()=>{ const c=prCfg(); return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
 const ascii=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?');
 const bcMods=code=>11*String(code).length+35;
-function zplLabel(it,c){
+// Campos de UNA etiqueta, corridos ox puntos a la derecha (para 2 o 3 etiquetas por fila)
+function zplLabel(it,c,ox=0){
   const dpm=c.dpi/25.4, W=Math.round(c.w*dpm), H=Math.round(c.h*dpm), m=Math.round(1.5*dpm), ze=t=>String(t??'').replace(/[\^~]/g,' ');
-  const code=String(it.c), n=Math.max(1,it.n||1);
+  const code=String(it.c);
   const fit=(avail)=>Math.max(1,Math.min(4,Math.floor(avail/bcMods(code))));
+  let z=`^LH${ox},0`;
   if(it.isLoc){ const fs=Math.round(H*0.3), bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
-    return `^XA^CI28^PW${W}^LL${H}^LH0,0^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS^PQ${n}^XZ`; }
+    return z+`^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
+  if(c.opt==='lm'){ // Como LabelMatrix: código arriba (Arial 12) y barra Code 128 de 10.9 mm, centrados
+    const fs=Math.round(4.2*dpm), bh=Math.min(Math.round(10.9*dpm),H-fs-Math.round(4*dpm)), mod=Math.min(fit(W-2*m),Math.max(1,Math.round(0.25*dpm))), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
+    const top=Math.max(m,Math.round((H-(fs+Math.round(dpm)+bh))/2));
+    return z+`^FO0,${top}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${top+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
   const hasD=c.opt!=='code', txt=c.opt==='descloc'&&it.loc?`${it.loc} · ${it.d||''}`:(it.d||'');
   const bh=Math.round(H*(hasD?0.42:0.6)), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2)), fs=Math.round(H*0.15), fs2=Math.round(H*0.12);
-  let z=`^XA^CI28^PW${W}^LL${H}^LH0,0^FO${x},${m}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS^FO0,${m+bh+Math.round(dpm)}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS`;
+  z+=`^FO${x},${m}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS^FO0,${m+bh+Math.round(dpm)}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS`;
   if(hasD&&txt) z+=`^FO${m},${m+bh+fs+Math.round(1.5*dpm)}^A0N,${fs2},${fs2}^FB${W-2*m},2,0,C^FD${ze(txt.slice(0,70))}^FS`;
-  return z+`^PQ${n}^XZ`;
+  return z;
 }
-function tsplLabel(it,c){
+function tsplLabel(it,c,ox=0){
   const dpm=c.dpi/25.4, W=Math.round(c.w*dpm), H=Math.round(c.h*dpm), m=Math.round(1.5*dpm), tq=t=>ascii(t).replace(/"/g,"'");
-  const code=String(it.c), n=Math.max(1,it.n||1), big=c.dpi>=300?2:1;
+  const code=String(it.c), big=c.dpi>=300?2:1;
   const fit=(avail)=>Math.max(1,Math.min(4,Math.floor(avail/bcMods(code))));
-  let t=`SIZE ${c.w} mm,${c.h} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n`;
-  if(it.isLoc){ const bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
-    t+=`TEXT ${Math.round(W/2)},${m},"5",0,${big},${big},2,"${tq(code)}"\r\nBARCODE ${x},${Math.round(H*0.45)},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\n`; }
+  let t='';
+  if(it.isLoc){ const bh=Math.round(H*0.42), mod=fit(W-2*m), x=ox+Math.max(0,Math.round((W-bcMods(code)*mod)/2));
+    t+=`TEXT ${ox+Math.round(W/2)},${m},"5",0,${big},${big},2,"${tq(code)}"\r\nBARCODE ${x},${Math.round(H*0.45)},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\n`; }
+  else if(c.opt==='lm'){ const fs=Math.round(4.2*dpm), bh=Math.min(Math.round(10.9*dpm),H-fs-Math.round(4*dpm)), mod=Math.min(fit(W-2*m),Math.max(1,Math.round(0.25*dpm))), x=ox+Math.max(0,Math.round((W-bcMods(code)*mod)/2)), top=Math.max(m,Math.round((H-(fs+bh))/2));
+    t+=`TEXT ${ox+Math.round(W/2)},${top},"3",0,${big},${big},2,"${tq(code)}"\r\nBARCODE ${x},${top+fs},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\n`; }
   else { const hasD=c.opt!=='code', txt=c.opt==='descloc'&&it.loc?`${it.loc} - ${it.d||''}`:(it.d||'');
-    const bh=Math.round(H*(hasD?0.42:0.6)), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
-    t+=`BARCODE ${x},${m},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\nTEXT ${Math.round(W/2)},${m+bh+Math.round(dpm)},"3",0,${big},${big},2,"${tq(code)}"\r\n`;
-    if(hasD&&txt) t+=`TEXT ${Math.round(W/2)},${m+bh+Math.round(5*dpm)},"2",0,${big},${big},2,"${tq(txt.slice(0,Math.round(c.w*0.9)))}"\r\n`; }
-  return t+`PRINT 1,${n}\r\n`;
+    const bh=Math.round(H*(hasD?0.42:0.6)), mod=fit(W-2*m), x=ox+Math.max(0,Math.round((W-bcMods(code)*mod)/2));
+    t+=`BARCODE ${x},${m},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\nTEXT ${ox+Math.round(W/2)},${m+bh+Math.round(dpm)},"3",0,${big},${big},2,"${tq(code)}"\r\n`;
+    if(hasD&&txt) t+=`TEXT ${ox+Math.round(W/2)},${m+bh+Math.round(5*dpm)},"2",0,${big},${big},2,"${tq(txt.slice(0,Math.round(c.w*0.9)))}"\r\n`; }
+  return t;
+}
+// Arma filas: cada copia es una etiqueta; con 2 por fila se llenan izquierda y derecha (como LabelMatrix)
+function buildPrint(items,c){
+  const dpm=c.dpi/25.4, across=Math.max(1,Math.min(4,+c.across||1)), ml=across>1?(+c.ml||0):0, gap=+c.gap||0;
+  const PW=Math.round((ml*2+c.w*across+gap*(across-1))*dpm), H=Math.round(c.h*dpm);
+  const flat=items.flatMap(it=>Array(Math.max(1,it.n||1)).fill(it)), rows=[];
+  for(let i=0;i<flat.length;i+=across) rows.push(flat.slice(i,i+across));
+  const ox=i=>Math.round((ml+i*(c.w+gap))*dpm);
+  if(c.lang==='tspl'){ const pw=(ml*2+c.w*across+gap*(across-1)).toFixed(1);
+    return rows.map(r=>`SIZE ${pw} mm,${c.h} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n`+r.map((it,i)=>tsplLabel(it,c,ox(i))).join('')+'PRINT 1,1\r\n').join(''); }
+  return rows.map(r=>`^XA^CI28^PW${PW}^LL${H}`+r.map((it,i)=>zplLabel(it,c,ox(i))).join('')+'^XZ').join('\n');
 }
 function sendPrint(data){ const c=prCfg(); return new Promise(res=>{ const id='p'+Date.now()+Math.random().toString(36).slice(2,6); (window.__pr||(window.__pr={}))[id]=res; Android.printRaw(id,JSON.stringify({conn:c.conn,ip:c.ip,port:+c.port||9100,bt:c.bt}),data); setTimeout(()=>{ if(window.__pr[id]){ delete window.__pr[id]; res('ERROR:la impresora no respondió'); } },60000); }); }
 window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window.__pr[id]; f(r); } };
 async function printItems(items){
   if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
   const c=prCfg(), total=items.reduce((a,b)=>a+Math.max(1,b.n||1),0);
-  const data=items.map(it=>c.lang==='tspl'?tsplLabel(it,c):zplLabel(it,c)).join(c.lang==='tspl'?'':'\n');
+  const data=buildPrint(items,c);
   status(`Enviando ${total} etiquetas a la impresora…`);
   const r=await sendPrint(data);
   if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora.`,'ok'); return true; }
@@ -1848,15 +1870,19 @@ async function printItems(items){
 }
 $('btnPrint').onclick=async()=>{ if(!S.cur) return; const list=printList(); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
   if(await printItems(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1})))) for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now()}); };
-function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt;
+function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
 function prConnUI(){ const bt=$('prConn').value==='bt'; $('prIpBox').classList.toggle('hide',bt); $('prPortBox').classList.toggle('hide',bt); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); }
 function prVis(){ const r=prReady(); $('btnPrint').classList.toggle('hide',!r); $('luPrint').classList.toggle('hide',!r); }
 $('prConn').onchange=prConnUI;
+function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelectorAll('.prMulti').forEach(e=>e.classList.toggle('hide',!m)); }
+$('prAcross').onchange=prAcrossUI;
+// Medidas del formato de LabelMatrix de RGIS: rollo de 106.6 mm, 2 etiquetas de 50.01 × 25.02 mm, márgenes 2.01 mm
+$('prLM').onclick=()=>{ $('prLang').value='zpl'; $('prDpi').value='203'; $('prW').value=50.01; $('prH').value=25.02; $('prAcross').value='2'; $('prGap').value=2.56; $('prML').value=2.01; $('prOpt').value='lm'; prAcrossUI(); $('prSave').click(); $('prMsg').textContent='Listo: 2 etiquetas por fila de 50 × 25 mm, código arriba y barra Code 128, como en LabelMatrix. Toca Imprimir prueba.'; };
 $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.error){ $('prMsg').textContent=j.error; return; }
   $('prBt').innerHTML=j.devices.length?j.devices.map(d=>`<option value="${esc(d.address)}">${esc(d.name||d.address)}</option>`).join(''):'<option value="">No hay impresoras emparejadas: emparéjala en Ajustes › Bluetooth</option>';
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
-$('prSave').onclick=()=>{ const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value});
+$('prSave').onclick=()=>{ const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0});
   prVis(); $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
 $('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const ok=await printItems([{c:'17700M67P00',d:'ETIQUETA DE PRUEBA',loc:'A01A0001',n:1}]); $('prMsg').textContent=ok?'Prueba enviada. Si sale cortada, ajusta ancho, alto y resolución.':'No llegó a la impresora: revisa IP, puerto, que esté encendida y en la misma red.'; };
 
@@ -1964,6 +1990,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.2','Impresora: 2 etiquetas por fila y botón “Igual que LabelMatrix” (50 × 25 mm, código arriba y barra Code 128)'],
   ['3.1','Pantalla de carga nueva · La pantalla ya no se mueve a los lados · Indicador de sincronización más compacto'],
   ['3.0','Diseño nuevo: menú abajo, avance grande arriba, botón grande para escanear y la sección Reportes (Variaciones, cierre del día, productividad, ubicaciones, pendientes y por revisar). Bases y Reglas ahora están en Más'],
   ['2.6','En los parecidos la descripción va en su propia línea, debajo del código y los cambios'],
