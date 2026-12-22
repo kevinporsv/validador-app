@@ -1907,7 +1907,7 @@ function printerStatus(){ const c=prCfg(); return new Promise(res=>{ if(c.conn!=
   const id='s'+Date.now()+Math.random().toString(36).slice(2,6); (window.__ps||(window.__ps={}))[id]=r=>res(parseHS(r)); Android.printerStatus(id,JSON.stringify({conn:c.conn,ip:c.ip,port:+c.port||9100}));
   setTimeout(()=>{ if(window.__ps[id]){ delete window.__ps[id]; res({err:'sin respuesta'}); } },8000); }); }
 // ~HS: línea 1 = …,papel agotado,pausa,largo,formatos en espera,búfer lleno…; línea 2 = …,cabeza abierta,sin cinta,…,etiquetas por imprimir…
-function parseHS(r){ r=String(r||''); if(r.startsWith('ERROR:')) return {err:r.slice(6)}; const L=r.slice(3).split('\x03').map(x=>x.replace(/[\x02\r\n]/g,'').split(',')).filter(x=>x.length>3);
+function parseHS(r){ r=String(r||''); if(r.startsWith('ERROR:')) return {err:r.slice(6)}; const L=r.slice(3).split(/\x03|\r?\n/).map(x=>x.replace(/[\x02\r\n]/g,'').split(',')).filter(x=>x.length>3);
   if(L.length<2) return {err:'la impresora no informa su estado'};
   const a=L[0], b=L[1];
   return {paper:a[1]==='1', pause:a[2]==='1', queue:+a[4]||0, head:b[2]==='1', ribbon:b[3]==='1', left:+b[8]||0}; }
