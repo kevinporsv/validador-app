@@ -1078,13 +1078,13 @@ $('regPgTop').onclick=regGo; $('regPgBot').onclick=regGo;
 function printReg(e,add){ if(!e) return; const it={c:e.c,d:e.d,loc:e.loc,n:1,id:e.id}; return add?queueAdd([it]):printNow([it]); }
 $('regTable').onclick=async e=>{ const bp=e.target.closest('[data-rprint]'); if(bp) return printReg(S.reg.get(bp.dataset.rprint)); const bb=e.target.closest('[data-rbar]'); if(bb) return showBar(S.reg.get(bb.dataset.rbar)); const b=e.target.closest('[data-rdel]'); if(b&&await needPin()&&await ask('¿Quitar este registro?')) delReg(b.dataset.rdel); };
 function showBar(e){ if(!e) return; S.bar=e; $('bcCode').textContent=e.c; $('bcDesc').textContent=e.d||''; $('bcInfo').textContent=[e.loc&&('Ubicación '+e.loc),e.ty||cType(e.c),e.n>1?e.n+' etiquetas':'',e.imp?'impresa':'sin imprimir',e.ver?'verificada':''].filter(Boolean).join(' · ');
-  $('bcPrRow').classList.toggle('hide',!(prReady()&&e.st!=='nc')); $('bcAdd').disabled=false; $('bcAdd').textContent='+ Añadir a la lista'; $('bcPrint').textContent=S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir';
+  $('bcPrRow').classList.toggle('hide',!(prReady()&&e.st!=='nc')); delete $('bcAdd').dataset.inq; pqUI();
   $('bcDlg').classList.remove('hide'); try{ JsBarcode($('bcBig'),e.c,{format:'CODE128',width:2.4,height:90,fontSize:18,margin:8}); }catch{ $('bcInfo').textContent+=' · No se pudo dibujar la barra.'; } $('bcClose').focus(); }
 $('bcClose').onclick=()=>{ $('bcDlg').classList.add('hide'); S.bar=null; };
 $('bcDlg').onclick=e=>{ if(e.target.id==='bcDlg') $('bcClose').click(); };
 addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('bcDlg').classList.contains('hide')) $('bcClose').click(); });
-$('bcPrint').onclick=()=>{ const e=S.bar; $('bcClose').click(); printReg(e); };
-$('bcAdd').onclick=()=>{ printReg(S.bar,true); $('bcAdd').textContent='✓ En la lista'; $('bcAdd').disabled=true; $('bcPrint').textContent=`Imprimir (${S.pq.length})`; };
+$('bcPrint').onclick=()=>{ const e=S.bar, inq=$('bcAdd').dataset.inq; $('bcClose').click(); inq?printNow():printReg(e); };
+$('bcAdd').onclick=async()=>{ await printReg(S.bar,true); $('bcAdd').dataset.inq='1'; pqUI(); };
 $('bcCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(S.bar.c); status('Código copiado.','ok'); }catch{ status('No se pudo copiar.','bad'); } };
 $('lastList').onclick=e=>{ const lp=e.target.closest('[data-lprint]'); if(lp){ e.stopPropagation(); return printReg(S.reg.get(lp.dataset.lprint)); } const li=e.target.closest('[data-lbar]'); if(li) showBar(S.reg.get(li.dataset.lbar)); };
 addEventListener('claude:export',e=>e.detail.setRows('#regTable',regView().map(r=>({Código:r.c,Descripción:r.d,Ubicación:r.loc,Estado:TAG[r.st]||r.st,'Etiqueta leída':r.lab,Hora:fmtTime(r.t)}))));
@@ -1182,8 +1182,9 @@ $('result').onclick=async e=>{
   const pb=e.target.closest('#btnPrintOne,#btnAddList');
   if(pb){ const m=r.matches[0].row, d=r.done; const n=Math.max(1,+(d?.entry?.n)||+$('nlab').value||1);
     const it={c:m.c,d:m.d,loc:d?.entry?.loc||$('loc').value.trim().toUpperCase(),n,id:d?.id||null};
-    if(pb.id==='btnAddList'){ queueAdd([it]); pb.textContent='✓ En la lista'; pb.disabled=true; const pr=$('btnPrintOne'); if(pr) pr.textContent=`Imprimir (${S.pq.length})`; }
-    else printNow([it]);
+    const add=$('btnAddList');
+    if(pb.id==='btnAddList'){ await queueAdd([it]); pb.dataset.inq='1'; pqUI(); }
+    else printNow(add&&add.dataset.inq?[]:[it]);
     return; }
   if(e.target.id==='btnCopy'){ try{ await navigator.clipboard.writeText(r.matches[0].row.c); status('Código copiado.','ok'); }catch{ status('No se pudo copiar. Mantén presionado el código para copiarlo.','bad'); } }
 };
@@ -1974,7 +1975,12 @@ $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x
    Lo que sobra queda esperando su pareja; “Imprimir ya” lo saca aunque quede un espacio vacío. */
 S.pq=(()=>{ try{ return lsGet('pq',[])||[]; }catch{ return []; } })();
 const pqSave=()=>{ lsSet('pq',S.pq); pqUI(); };
-function pqUI(){ const b=$('pqBar'); if(!b) return; const n=S.pq.length, across=+prCfg().across||1;
+function pqUI(){ const n=S.pq.length;
+  for(const [a,p] of [['btnAddList','btnPrintOne'],['bcAdd','bcPrint']]){ const A=$(a), P=$(p); if(!A||!P) continue;
+    if(!n) delete A.dataset.inq; const inq=!!A.dataset.inq;
+    A.disabled=inq; A.textContent=inq?'✓ En la lista':'+ Añadir a la lista';
+    const k=n+(inq?0:1); P.textContent=k>1?`Imprimir (${k})`:'Imprimir'; }
+  const b=$('pqBar'); if(!b) return;
   b.classList.toggle('hide',!n||!NATIVE); if(!n) return;
   $('pqTxt').textContent=`${n} ${n===1?'etiqueta':'etiquetas'} en la lista`; $('pqGo').textContent='Imprimir'; }
 async function pqPrint(slots){ if(!slots.length) return true;
@@ -2119,6 +2125,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['4.4','Al imprimir, la lista se vacía y los botones vuelven a “+ Añadir a la lista” e “Imprimir”; ya no se duplica la etiqueta que añadiste antes de imprimir'],
   ['4.3','Registro más fácil de recorrer: tarjetas compactas, páginas de 50 y filtros por día y por persona'],
   ['4.2','Imprimir desde el historial: botón de impresora en Últimos registrados, “Imprimir” en cada fila del Registro y en la ventana de la barra'],
   ['4.0','Al imprimir, la app pregunta a la impresora y avisa: “✓ Impresas” o “⚠ sin papel / tapa abierta / en pausa”. Botón “¿Cómo está la impresora?”'],
