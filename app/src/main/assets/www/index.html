@@ -412,6 +412,11 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div><label for="prW">Ancho etiqueta (mm)</label><input id="prW" type="number" value="50" inputmode="decimal"></div>
       <div><label for="prH">Alto etiqueta (mm)</label><input id="prH" type="number" value="25" inputmode="decimal"></div>
       <div><label for="prOpt">Contenido</label><select id="prOpt"><option value="desc">Código + descripción</option><option value="descloc">Código + ubicación + descripción</option><option value="code">Solo código</option><option value="lm">Código arriba + barra (como LabelMatrix)</option></select></div>
+      <div class="prLmBox"><label for="prTW">Letra del código</label><select id="prTW"><option value="normal">Normal (como Arial)</option><option value="bold">Negrita</option></select></div>
+      <div class="prLmBox"><label for="prTPt">Tamaño de letra (pt)</label><input id="prTPt" type="number" step="0.5" min="6" max="28" value="12" inputmode="decimal"></div>
+      <div class="prLmBox"><label for="prBH">Alto de la barra (mm)</label><input id="prBH" type="number" step="0.1" min="4" max="20" value="10.9" inputmode="decimal"></div>
+      <div class="prLmBox"><label for="prBMod">Grosor de barra</label><select id="prBMod"><option value="0">Automático (como LabelMatrix)</option><option value="1">Fino</option><option value="2">Normal</option><option value="3">Grueso</option></select></div>
+      <div class="prLmBox"><label for="prDY">Subir (−) o bajar (+) todo (mm)</label><input id="prDY" type="number" step="0.5" min="-8" max="8" value="0" inputmode="decimal"></div>
       <div><label for="prAcross">Etiquetas por fila</label><select id="prAcross"><option value="1">1</option><option value="2">2 (rollo doble)</option><option value="3">3</option></select></div>
       <div class="prMulti"><label for="prGap">Separación entre etiquetas (mm)</label><input id="prGap" type="number" step="0.01" value="2.5" inputmode="decimal"></div>
       <div class="prMulti"><label for="prML">Margen izquierdo y derecho (mm)</label><input id="prML" type="number" step="0.01" value="2" inputmode="decimal"></div>
@@ -1833,10 +1838,12 @@ function zplLabel(it,c,ox=0){
   let z=`^LH${ox},0`;
   if(it.isLoc){ const fs=Math.round(H*0.3), bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
     return z+`^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
-  if(c.opt==='lm'){ // Como LabelMatrix: código arriba (Arial 12) y barra Code 128 de 10.9 mm, centrados
-    const fs=Math.round(4.2*dpm), bh=Math.min(Math.round(10.9*dpm),H-fs-Math.round(4*dpm)), mod=Math.min(fit(W-2*m),Math.max(1,Math.round(0.25*dpm))), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
-    const top=Math.max(m,Math.round((H-(fs+Math.round(dpm)+bh))/2));
-    return z+`^FO0,${top}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${top+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
+  if(c.opt==='lm'){ // Como LabelMatrix: código arriba y barra Code 128 debajo, centrados; letra, tamaños y posición ajustables
+    const T=textGF(code,c.tPt||12,c.tW||'normal',c.dpi,W-2*m), gapT=Math.round(0.6*dpm);
+    const bh=Math.max(Math.round(4*dpm),Math.min(Math.round((+c.bH||10.9)*dpm),H-T.h-gapT-Math.round(2*dpm)));
+    const modW=+c.bMod?Math.max(1,Math.round(+c.bMod)):Math.max(1,Math.round(0.25*dpm)), mod=Math.min(fit(W-2*m),modW), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
+    const top=Math.max(0,Math.round((H-(T.h+gapT+bh))/2+(+c.dy||0)*dpm));
+    return z+`^FO${Math.max(0,Math.round((W-T.w)/2))},${top}${T.gf}^FS^FO${x},${top+T.h+gapT}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
   const hasD=c.opt!=='code', txt=c.opt==='descloc'&&it.loc?`${it.loc} · ${it.d||''}`:(it.d||'');
   const bh=Math.round(H*(hasD?0.42:0.6)), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2)), fs=Math.round(H*0.15), fs2=Math.round(H*0.12);
   z+=`^FO${x},${m}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS^FO0,${m+bh+Math.round(dpm)}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS`;
@@ -1858,6 +1865,17 @@ function tsplLabel(it,c,ox=0){
     if(hasD&&txt) t+=`TEXT ${ox+Math.round(W/2)},${m+bh+Math.round(5*dpm)},"2",0,${big},${big},2,"${tq(txt.slice(0,Math.round(c.w*0.9)))}"\r\n`; }
   return t;
 }
+// Texto como imagen (^GFA): permite letra normal tipo Arial en lugar de la fuente gruesa de la impresora
+function textGF(text,pt,weight,dpi,maxW){
+  const px=Math.max(8,Math.round(pt/72*dpi)), cv=document.createElement('canvas'), g=cv.getContext('2d');
+  const font=`${weight==='bold'?700:400} ${px}px Arial, Inter, "Helvetica Neue", sans-serif`;
+  g.font=font; const w=Math.min(maxW,Math.ceil(g.measureText(text).width)+2), h=Math.ceil(px*1.05);
+  cv.width=Math.max(8,w); cv.height=h; g.fillStyle='#fff'; g.fillRect(0,0,cv.width,h); g.fillStyle='#000'; g.font=font; g.textBaseline='alphabetic';
+  g.fillText(text,1,Math.round(px*0.86),cv.width-2);
+  const d=g.getImageData(0,0,cv.width,h).data, bpr=Math.ceil(cv.width/8); let hex='';
+  for(let y=0;y<h;y++) for(let b=0;b<bpr;b++){ let v=0; for(let i=0;i<8;i++){ const x=b*8+i; if(x<cv.width){ const k=(y*cv.width+x)*4; if(d[k]<128) v|=128>>i; } } hex+=v.toString(16).padStart(2,'0').toUpperCase(); }
+  return {gf:`^GFA,${bpr*h},${bpr*h},${bpr},${hex}`,w:cv.width,h};
+}
 // Arma filas: cada copia es una etiqueta; con 2 por fila se llenan izquierda y derecha (como LabelMatrix)
 function buildPrint(items,c){
   const dpm=c.dpi/25.4, across=Math.max(1,Math.min(4,+c.across||1)), ml=across>1?(+c.ml||0):0, gap=+c.gap||0;
@@ -1876,6 +1894,7 @@ window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window
 async function printItems(items){
   if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
   const c=prCfg(), total=items.reduce((a,b)=>a+Math.max(1,b.n||1),0);
+  try{ await document.fonts?.load(`400 34px Inter`); await document.fonts?.load(`700 34px Inter`); }catch{}
   const data=buildPrint(items,c);
   status(`Enviando ${total} etiquetas a la impresora…`);
   const r=await sendPrint(data);
@@ -1905,19 +1924,20 @@ async function queueAdd(items){
   if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); }
   else if(S.pq.length) status(`${send.length} impresas · ${S.pq.length} esperando su pareja.`,'ok'); }
 async function queueFlush(){ const send=S.pq; if(!send.length) return; S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } }
-function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; prAcrossUI();
+function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
 function prConnUI(){ const bt=$('prConn').value==='bt'; $('prIpBox').classList.toggle('hide',bt); $('prPortBox').classList.toggle('hide',bt); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); }
 function prVis(){ const r=prReady(); $('btnPrint').classList.toggle('hide',!r); $('luPrint').classList.toggle('hide',!r); }
 $('prConn').onchange=prConnUI;
-function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelectorAll('.prMulti').forEach(e=>e.classList.toggle('hide',!m)); }
+function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelectorAll('.prMulti').forEach(e=>e.classList.toggle('hide',!m)); const lm=$('prOpt').value==='lm'; document.querySelectorAll('.prLmBox').forEach(e=>e.classList.toggle('hide',!lm)); }
+$('prOpt').addEventListener('change',prAcrossUI);
 $('prAcross').onchange=prAcrossUI;
 // Medidas del formato de LabelMatrix de RGIS: rollo de 106.6 mm, 2 etiquetas de 50.01 × 25.02 mm, márgenes 2.01 mm
-$('prLM').onclick=()=>{ $('prLang').value='zpl'; $('prDpi').value='203'; $('prW').value=50.01; $('prH').value=25.02; $('prAcross').value='2'; $('prGap').value=2.56; $('prML').value=2.01; $('prOpt').value='lm'; prAcrossUI(); $('prSave').click(); $('prMsg').textContent='Listo: 2 etiquetas por fila de 50 × 25 mm, código arriba y barra Code 128, como en LabelMatrix. Toca Imprimir prueba.'; };
+$('prLM').onclick=()=>{ $('prLang').value='zpl'; $('prDpi').value='203'; $('prW').value=50.01; $('prH').value=25.02; $('prAcross').value='2'; $('prGap').value=2.56; $('prML').value=2.01; $('prOpt').value='lm'; $('prTW').value='normal'; $('prTPt').value=12; $('prBH').value=10.9; $('prBMod').value='0'; $('prDY').value=0; prAcrossUI(); $('prSave').click(); $('prMsg').textContent='Listo: 2 etiquetas por fila de 50 × 25 mm, código arriba y barra Code 128, como en LabelMatrix. Toca Imprimir prueba.'; };
 $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.error){ $('prMsg').textContent=j.error; return; }
   $('prBt').innerHTML=j.devices.length?j.devices.map(d=>`<option value="${esc(d.address)}">${esc(d.name||d.address)}</option>`).join(''):'<option value="">No hay impresoras emparejadas: emparéjala en Ajustes › Bluetooth</option>';
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
-$('prSave').onclick=()=>{ const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0});
+$('prSave').onclick=()=>{ const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0,tW:$('prTW').value,tPt:+$('prTPt').value||12,bH:+$('prBH').value||10.9,bMod:+$('prBMod').value||0,dy:+$('prDY').value||0});
   prVis(); $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
 $('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const ok=await printItems([{c:'17700M67P00',d:'ETIQUETA DE PRUEBA',loc:'A01A0001',n:Math.max(1,+prCfg().across||1)}]); $('prMsg').textContent=ok?'Prueba enviada. Si sale cortada, ajusta ancho, alto y resolución.':'No llegó a la impresora: revisa IP, puerto, que esté encendida y en la misma red.'; };
 
@@ -2025,6 +2045,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.6','Etiquetas: código en letra normal (como Arial) y ajustes de letra, tamaño, alto y grosor de barra y posición'],
   ['3.5','Impresión: ya no cambia el ancho de la impresora (antes podía dejarla centrada para LabelMatrix)'],
   ['3.4','La app pesa mucho menos (de 33 MB a unos 8 MB): las actualizaciones bajan más rápido'],
   ['3.3','Botón Imprimir en cada resultado · Con rollo de 2 etiquetas por fila se imprime por parejas para no desperdiciar (lo que sobra espera; “Imprimir ya” lo saca)'],
