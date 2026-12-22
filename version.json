@@ -1,6 +1,6 @@
 {
-  "versionCode": 25,
-  "versionName": "3.7",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.7/validador.apk",
-  "notas": "3.7: barra centrada con su ancho exacto y contenido 3 mm más arriba"
+  "versionCode": 26,
+  "versionName": "3.8",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.8/validador.apk",
+  "notas": "3.8: ajuste horizontal y centrado calibrado"
 }
