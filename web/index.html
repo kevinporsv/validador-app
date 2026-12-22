@@ -1191,7 +1191,7 @@ function handle(r,o={}){
   if(o.scroll){ const go=()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}); requestAnimationFrame(go); setTimeout(go,350); }
 }
 // Sonidos de impresión: enviado (2 notas que suben), terminado (3 notas), problema (2 notas graves)
-function prSound(kind){ try{ const AC=window.AudioContext||window.webkitAudioContext; S.ac=S.ac||new AC(); const a=S.ac; a.resume?.();
+function prSound(kind){ if(NATIVE&&window.Android?.printSound){ try{ Android.printSound(kind); navigator.vibrate?.(kind==='err'?[200,100,200]:kind==='done'?[60,60,60]:50); return; }catch{} } try{ const AC=window.AudioContext||window.webkitAudioContext; S.ac=S.ac||new AC(); const a=S.ac; a.resume?.();
   const seq={sent:[[660,.09],[990,.14]],done:[[784,.1],[988,.1],[1319,.22]],err:[[330,.22],[220,.38]]}[kind]||[]; let t=a.currentTime+.02;
   for(const [f,d] of seq){ const o=a.createOscillator(), g=a.createGain(); o.type=kind==='err'?'square':'sine'; o.frequency.value=f; g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(kind==='err'?.25:.5,t+.015); g.gain.exponentialRampToValueAtTime(.0001,t+d); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+d+.02); t+=d+.03; }
   navigator.vibrate?.(kind==='err'?[200,100,200]:kind==='done'?[60,60,60]:50); }catch{} }
@@ -2152,6 +2152,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['4.8','El sonido de impresión ahora lo genera el teléfono: suena aunque antes solo vibraba (usa el volumen de notificaciones)'],
   ['4.7','Sonido al imprimir: dos notas al enviar, tres notas cuando la impresora termina y un tono grave si hay un problema'],
   ['4.6','Escritos a mano: corrige el prefijo mal leído (ZOA/2OA → 20A), une el código si quedó en dos líneas y propone el código aunque tenga un cero de más o de menos'],
   ['4.5','Al escribir un código y tocar Validar, se cierra el teclado y baja a la información. Códigos escritos a mano: si un número se confunde (7 que es 1, 9 que es 4…), propone el código correcto, también con la cámara'],

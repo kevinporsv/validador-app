@@ -16,7 +16,10 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
@@ -838,6 +841,50 @@ class MainActivity : AppCompatActivity() {
 
         /** Pitido corto cuando la página acepta un código leído como texto. */
         @JavascriptInterface fun beep() { tono?.startTone(ToneGenerator.TONE_PROP_BEEP, 120) }
+
+        /** Sonido de impresión generado aquí (el audio de la página no suena en todos los teléfonos). kind: sent, done, err */
+        @JavascriptInterface fun printSound(kind: String) {
+            Thread {
+                try {
+                    val notas = when (kind) {
+                        "done" -> listOf(784.0 to 110, 988.0 to 110, 1319.0 to 260)
+                        "err" -> listOf(330.0 to 230, 220.0 to 420)
+                        else -> listOf(660.0 to 100, 990.0 to 160)
+                    }
+                    val sr = 44100
+                    val pcm = ArrayList<Short>()
+                    for ((f, ms) in notas) {
+                        val n = sr * ms / 1000
+                        for (i in 0 until n) {
+                            val ataque = minOf(1.0, i / (sr * 0.008))
+                            val caida = Math.pow(1.0 - i.toDouble() / n, 1.6)
+                            var v = Math.sin(2 * Math.PI * f * i / sr)
+                            if (kind == "err") v = if (v >= 0) 0.6 else -0.6
+                            pcm.add((v * ataque * caida * 0.9 * Short.MAX_VALUE).toInt().toShort())
+                        }
+                        repeat(sr * 25 / 1000) { pcm.add(0.toShort()) }
+                    }
+                    val datos = pcm.toShortArray()
+                    val pista = AudioTrack.Builder()
+                        .setAudioAttributes(AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        .setAudioFormat(AudioFormat.Builder().setSampleRate(sr)
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .setBufferSizeInBytes(datos.size * 2).build()
+                    pista.write(datos, 0, datos.size)
+                    pista.play()
+                    Thread.sleep(datos.size * 1000L / sr + 150)
+                    pista.release()
+                } catch (e: Exception) {
+                    // Respaldo: el mismo tono del escáner, que sí suena
+                    val t = when (kind) { "err" -> ToneGenerator.TONE_PROP_NACK; "done" -> ToneGenerator.TONE_PROP_ACK; else -> ToneGenerator.TONE_PROP_BEEP2 }
+                    tono?.startTone(t, 400)
+                }
+            }.start()
+        }
 
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun versionCode(): String = BuildConfig.VERSION_CODE.toString()
