@@ -1045,7 +1045,9 @@ window.nativeText=lines=>{
 const CONF={O:'0',Q:'0',D:'0',I:'1',L:'1',S:'5',B:'8',Z:'2',G:'6',T:'7'};
 // ¿Es un parecido cercano? Cuenta las diferencias sin importar letras/números que se confunden; los códigos largos toleran una más
 function simClose(read,code){ const a=bestBase(read,code), b=String(code).toUpperCase(); const lim=E.norm(b).length>=12?3:2;
-  return Math.min(E.lev(a,b),E.lev(conf(a),conf(b)))<=lim; }
+  if(Math.min(E.lev(a,b),E.lev(conf(a),conf(b)))<=lim) return true;
+  // Escrito a mano con algo delante (21E…, P06…): el código del sistema aparece completo dentro de lo leído
+  const kb=conf(E.key(b)), kr=conf(E.key(read)); return kb.length>=8&&kr.length-kb.length<=4&&kr.includes(kb); }
 const conf=k=>String(k).replace(/[OQDILSBZGT]/g,ch=>CONF[ch]);
 function confMatch(c){
   if(!S.ix) return null;

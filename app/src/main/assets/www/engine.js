@@ -147,13 +147,17 @@
       const row = idx.map(i => ix.rows[i]).find(r => r.c === lk.c) || ix.rows[idx[0]];
       if (row) return { input, status: row.c.toUpperCase() === input.toUpperCase() ? 'ok' : 'conv', learned: true, matches: [{ row, steps: ['equivalencia confirmada antes por el equipo'] }], others: [], notes: [], similar: [] };
     }
-    const vs = variants(input, rules);
+    let vs = variants(input, rules);
     const hits = new Map(); // rowIndex -> steps
-    for (const [v, steps] of vs) {
+    const collect = () => { for (const [v, steps] of vs) {
       for (const i of ix.byKey.get(key(v)) || []) {
         if (!hits.has(i) || hits.get(i).length > steps.length) hits.set(i, steps);
       }
-    }
+    } };
+    collect();
+    // Si las reglas guardadas del inventario no lo encuentran, se prueba con las reglas de motos (P16→20B, P06, -000…)
+    let viaMoto = false;
+    if (!hits.size && rules !== DEFAULT_RULES) { vs = variants(input, DEFAULT_RULES); collect(); viaMoto = hits.size > 0; if (viaMoto) rules = DEFAULT_RULES; }
     if (!hits.size) return { input, status: 'none', matches: [], similar: similar(ix, input, rules) };
     const min = Math.min(...[...hits.values()].map(s => s.length));
     const matches = [...hits].filter(([, s]) => s.length === min).map(([i, steps]) => ({ row: ix.rows[i], steps }));
@@ -164,6 +168,7 @@
     const notes = [];
     if (!exact && sameChars) notes.push('mismo código con otros guiones, puntos o espacios');
     if (!exact && !sameChars && key(matches[0].row.c) === key(input)) notes.push('diferencia de ceros al inicio');
+    if (viaMoto) notes.push('encontrado con las reglas de motos (este inventario tiene otras reglas guardadas)');
     return { input, status, matches, others, notes, similar: status === 'ok' ? [] : similar(ix, input, rules, 6).filter(s => !matches.some(m => m.row === s.row)) };
   }
 
