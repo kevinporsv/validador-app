@@ -1,6 +1,6 @@
 {
-  "versionCode": 32,
-  "versionName": "4.4",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.4/validador.apk",
-  "notas": "4.4: la lista se vacía al imprimir"
+  "versionCode": 33,
+  "versionName": "4.5",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.5/validador.apk",
+  "notas": "4.5: validar baja a la información; códigos escritos a mano"
 }
