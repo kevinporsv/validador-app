@@ -51,15 +51,24 @@ nav a{padding:12px 14px;color:var(--ink);text-decoration:none;font-weight:500;bo
 nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
 #status{font-size:13px;padding:6px 16px;text-align:center}
 </style>
-<header><div class="wrap">
-  <h1>Validador de etiquetas</h1>
-  <select id="invSel" aria-label="Inventario activo"><option value="">Sin inventario cargado</option></select>
-  <div class="prog" title="Códigos con existencia ya registrados"><div class="bar"><i id="pBar"></i></div><b id="pTxt">0 / 0</b></div>
-  <span id="syncB" class="hide" role="status" style="background:#fff3;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600"></span>
+<header><div class="wrap hd">
+  <h1 class="sr">Validador de etiquetas</h1>
+  <div class="hd-top">
+    <div class="hd-inv"><span class="eyebrow">Inventario</span><select id="invSel" aria-label="Inventario activo"><option value="">Sin inventario cargado</option></select></div>
+    <span id="syncB" class="hide sync" role="status"></span>
+  </div>
+  <div class="prog" title="Códigos con existencia ya registrados">
+    <div class="hd-num"><b id="pTxt">0 / 0</b><span id="pPct"></span></div>
+    <div class="bar"><i id="pBar"></i></div>
+    <span class="hd-sub" id="pSub">Códigos con existencia etiquetados</span>
+  </div>
 </div></header>
-<nav><div class="wrap">
-  <a href="#validar">Validar</a><a href="#registro">Registro</a><a href="#bases">Bases</a><a href="#reglas">Reglas</a><a href="#mas">Más</a>
-</div></nav>
+<nav class="bnav" aria-label="Secciones">
+  <a href="#validar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8v8M10 8v8M13 8v8M17 8v8M3 5h18v14H3z"/></svg>Validar</a>
+  <a href="#registro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Registro</a>
+  <a href="#reportes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-4M12 17v-7M15 17v-2"/></svg>Reportes</a>
+  <a href="#mas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Más</a>
+</nav>
 <div id="status" class="small"></div>
 
 <style>
@@ -105,6 +114,12 @@ main section{padding:20px 0 48px}
     <div style="display:grid;gap:16px">
       <form class="scan" id="scanForm">
         <div class="seg" id="modeSeg" role="group" aria-label="Modo de trabajo"><button type="button" data-mode="label" aria-pressed="true">Etiquetar</button><button type="button" data-mode="count" aria-pressed="false">Contar piezas</button></div>
+        <button type="button" id="btnLive" class="pri scanbig hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Escanear etiqueta</button>
+        <div class="quick hide" id="quickRow">
+          <button type="button" id="btnFotoCam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button>
+          <button type="button" id="btnFotoGal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>Galería</button>
+          <button type="button" id="btnWrite"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Escribir</button>
+        </div>
         <div>
           <label for="q" id="qLabel">Código de la etiqueta (escribe, pega o usa el escáner de pistola)</label>
           <input id="q" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. 17700M67P00-000" autofocus>
@@ -123,19 +138,16 @@ main section{padding:20px 0 48px}
           <label class="hide" for="photoLabel">Foto de etiqueta</label>
           <input id="photoLabel" type="file" accept="image/*" capture="environment" class="hide">
           <input id="photoPiece" type="file" accept="image/*" capture="environment" class="hide">
-          <button type="button" id="btnLive" class="pri hide" style="flex:1 1 100%">Escanear con la cámara</button>
           <button type="button" id="btnPhotoLabel" style="flex:1 1 180px">Foto de la etiqueta</button>
           <button type="button" id="btnPhotoPiece" style="flex:1 1 180px">Pieza sin código (foto)</button>
-          <button type="button" id="btnFotoCam" class="hide" style="flex:1 1 140px">📷 Tomar foto</button>
-          <button type="button" id="btnFotoGal" class="hide" style="flex:1 1 140px">🖼 Foto de galería</button>
         </div>
         <div id="photoRead" class="hide small" style="background:var(--soft,#f3f4f6);border-radius:10px;padding:10px;display:grid;gap:6px"></div>
         <div><label for="descq">¿Sin código? Busca por descripción</label><input id="descq" autocomplete="off" placeholder="Ej. pesa manubrio, sello barras"></div>
       </form>
       <div id="result"></div>
     </div>
-    <aside class="card" style="align-self:start">
-      <h2 style="font-size:20px">Últimos registrados</h2>
+    <aside class="card lastcard" style="align-self:start">
+      <h2 style="font-size:17px">Últimos registrados</h2>
       <ul class="last" id="lastList"><li class="small">Aún no hay registros en este inventario.</li></ul>
     </aside>
   </div>
@@ -243,6 +255,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;overflow:auto;max-height:200px}
 </style>
 <section id="v-bases" class="hide">
+  <a href="#mas" class="back">‹ Más</a>
   <h2 style="font-size:26px;margin-bottom:6px">Bases de inventario</h2>
   <p class="small" style="max-width:70ch">Puedes subir el <b>maestro</b> (todos los códigos, para validar) y después las <b>existencias</b> (stock) del mismo inventario: al subir el segundo archivo elige “Existencias para…”. La app valida contra el maestro y mide el avance con lo que tiene existencia. También puedes subir un solo archivo con todo.</p><p class="small" style="max-width:70ch;display:none"> La app usa la columna de código para validar, la descripción para buscar y la existencia para medir el avance. Puedes cargar varias bases y cambiar entre ellas arriba.</p>
   <div class="drop" id="drop">
@@ -274,6 +287,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 </section>
 
 <section id="v-reglas" class="hide">
+  <a href="#mas" class="back">‹ Más</a>
   <h2 style="font-size:26px;margin-bottom:6px" id="rTitle">Reglas de conversión</h2>
   <p class="small" style="max-width:70ch">Cada inventario tiene sus propias reglas y las comparte todo el equipo. Cuando la etiqueta no está igual en la base, la app prueba primero las equivalencias aprendidas y luego estas reglas (hasta 3 combinadas), y se queda con la conversión más corta que sí existe. Guiones, puntos, espacios y ceros al inicio siempre se ignoran al comparar.</p>
   <div class="card" style="margin-top:12px" id="sugBox">
@@ -308,9 +322,40 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <div class="scroll"><table><thead><tr><th>Ejemplo</th><th>Etiqueta</th><th>Sistema</th><th>Tipo</th></tr></thead><tbody id="rEx"></tbody></table></div>
   </div>
 </section>
+<section id="v-reportes" class="hide">
+  <h2 style="font-size:26px;margin-bottom:12px">Reportes</h2>
+  <div style="display:grid;gap:14px;max-width:760px">
+    <div class="chips" id="repPer" role="group" aria-label="Periodo" style="margin:0">
+      <button type="button" data-per="hoy" aria-pressed="true">Hoy</button><button type="button" data-per="ayer" aria-pressed="false">Ayer</button><button type="button" data-per="todo" aria-pressed="false">Todo</button><button type="button" data-per="rango" aria-pressed="false">Fechas…</button>
+    </div>
+    <div class="row hide" id="repRange"><div style="flex:1 1 140px"><label for="repFrom">Desde</label><input id="repFrom" type="date"></div><div style="flex:1 1 140px"><label for="repTo">Hasta</label><input id="repTo" type="date"></div></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="font-size:18px">Reporte de Variaciones</h3><span class="pill" id="repVarB">Todas las bodegas</span></div>
+      <div class="vtiles" id="repVarT"></div>
+      <p class="small" style="margin:0">Lo contado en modo <b>Contar piezas</b> contra la existencia del sistema, con quién contó y la diferencia por código. Toma todo el conteo.</p>
+      <div class="row"><button type="button" class="dark" id="repVarPdf" style="flex:1">PDF</button><button type="button" id="repVarX" style="flex:1">Excel</button></div>
+    </div>
+    <h3 style="font-size:15px;color:var(--mute);margin-top:4px">Otros reportes</h3>
+    <div class="replist" id="repList">
+      <button type="button" data-rep="cierre"><span class="ri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/></svg></span><span><b>Cierre del día</b><span class="small">Avance, personas y pendientes, listo para el encargado</span></span><span class="fmt">PDF</span></button>
+      <button type="button" data-rep="prod"><span class="ri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span><b>Productividad por persona</b><span class="small">Códigos por hora, inicio y fin de cada uno</span></span><span class="fmt">Excel</span></button>
+      <button type="button" data-rep="ubic"><span class="ri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>Avance por ubicación</b><span class="small">Etiquetado, impreso y por confirmar por estante</span></span><span class="fmt">Excel</span></button>
+      <button type="button" data-rep="pend"><span class="ri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 3"/><circle cx="12" cy="12" r="9"/></svg></span><span><b>Pendientes por etiquetar</b><span class="small">Códigos con existencia que aún faltan (todo el inventario)</span></span><span class="fmt">Excel</span></button>
+      <button type="button" data-rep="revisar"><span class="ri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v5M12 17h.01M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><span><b>No catalogados y parecidos</b><span class="small">Lo que el encargado debe revisar</span></span><span class="fmt">PDF</span></button>
+      <button type="button" data-rep="todo"><span class="ri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 10h16M10 4v16"/></svg></span><span><b>Registro completo</b><span class="small">Todas las hojas: registrados, pendientes, por confirmar, productividad</span></span><span class="fmt">Excel</span></button>
+    </div>
+    <button type="button" class="okbtn" id="repSend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"/></svg>Enviar cierre del día</button>
+    <p class="small" id="repMsg" style="margin:0"></p>
+  </div>
+</section>
+
 <section id="v-mas" class="hide">
-  <h2 style="font-size:26px;margin-bottom:12px">Herramientas y ajustes</h2>
+  <h2 style="font-size:26px;margin-bottom:12px">Más</h2>
   <div style="display:grid;gap:16px;max-width:900px">
+  <div class="golist">
+    <a href="#bases" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span><b>Bases e inventarios</b><span class="small">Subir maestro y existencias por bodega</span></span></a>
+    <a href="#reglas" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 17h7M15 4l3 3-3 3M11 14l3 3-3 3"/></svg><span><b>Reglas de conversión</b><span class="small">Prefijos, sufijos y equivalencias aprendidas</span></span></a>
+  </div>
   <div class="card nat hide" id="teamCard">
     <h3 style="font-size:20px">Equipo: protege los datos</h3>
     <p class="small" style="margin:0" id="teamState"></p>
@@ -389,6 +434,69 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 </section>
 
 </main>
+<style id="look">
+:root{--page:light-dark(#F3F5F8,#0b1220);--bg:light-dark(#ffffff,#121a2b);--ink:light-dark(#0F172A,#E5EAF3);--mute:light-dark(#5B6577,#9AA6BA);--zone:light-dark(#EEF2F7,#1a2438);--line:light-dark(#DDE3EC,#26324a);--blue:#1D4ED8;--blue2:light-dark(#1D4ED8,#7aa2ff);--navy:#0B1F3A;--navy2:#12345C;--ok:light-dark(#15803D,#4ade80);--warn:light-dark(#B45309,#fbbf24);--bad:light-dark(#B91C1C,#f87171);--okbg:light-dark(#DCFCE7,#0f2a1d);--warnbg:light-dark(#FEF3C7,#2d2210);--badbg:light-dark(#FEE2E2,#2e1513);--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--shadow:0 1px 3px #0F172A14,0 1px 2px #0F172A0a}
+body{background:var(--page);padding-bottom:84px}
+h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+button{border-radius:12px;font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:var(--navy);border-color:var(--navy);color:#fff}
+input,select,textarea{border-radius:10px}
+header{background:var(--navy);color:#fff}
+header .hd{display:grid;gap:12px;padding-block:16px 18px}
+.hd-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hd-inv{display:grid;gap:0;flex:1 1 auto}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9FB3CF;font-weight:600}
+header select{background:transparent;border:0;color:#fff;font-size:18px;font-weight:700;padding:0 22px 0 0;min-height:32px;max-width:100%;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239FB3CF' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right center}
+.sync{display:inline-flex;align-items:center;gap:6px;background:var(--navy2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:#A7F3D0;white-space:nowrap}.sync.wait{color:#FDE68A}
+.prog{display:grid;gap:8px}
+.hd-num{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#pTxt{font-family:var(--mono);font-size:30px;font-weight:700}#pTxt small{font-size:16px;color:#9FB3CF;font-weight:500}
+#pPct{font-size:15px;font-weight:700;color:#F59E0B}
+.bar{height:8px;background:#1E3A5F;border-radius:99px}.bar i{background:#F59E0B;border-radius:99px}
+.hd-sub{font-size:13px;color:#9FB3CF}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
+.bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;padding:6px 0;min-height:44px;border:0}
+.bnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+.bnav a[aria-current]{color:var(--blue2);font-weight:700}
+#status{background:transparent}
+main section{padding:16px 0 32px}
+.card,.scan,.lastcard{background:var(--bg);border:0;border-radius:16px;box-shadow:var(--shadow)}
+.scan{padding:16px;gap:12px}
+.seg{border:0;background:var(--zone);border-radius:12px;padding:4px;gap:4px}.seg button{border-radius:9px;background:transparent;color:var(--mute);font-weight:600}.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px #0F172A22}
+.scanbig{display:flex;align-items:center;justify-content:center;gap:12px;min-height:64px;font-size:19px;font-weight:700;border-radius:14px}
+.scanbig svg,.quick svg,.okbtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:58px;font-size:13px;border-color:var(--line)}
+.quick svg{width:20px;height:20px}
+.scan .big{font-family:var(--mono);font-size:20px}
+#loc{font-family:var(--mono);font-weight:700}
+code,.code,.dif,.cmp{font-family:var(--mono)}
+.code{font-weight:700;font-size:28px}
+.st{padding:12px 14px;border-radius:12px;font-size:16px}
+.st.ok{background:var(--ok);color:#fff}
+.exist{border-radius:12px;padding:8px 14px}.exist b{font-family:var(--mono)}
+.alt button{border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow);background:var(--bg)}
+.last li{padding:10px 0}.last code{font-size:15px;font-weight:700}
+.chips button{border-radius:999px;font-weight:600}
+.kpi{background:var(--bg);box-shadow:var(--shadow);border-radius:14px}.kpi .num{font-family:var(--mono);font-weight:700}
+.tile{background:var(--bg);border:0;box-shadow:var(--shadow);border-radius:14px}.tile b{font-family:var(--mono)}
+.inv{background:var(--bg);border:0;box-shadow:var(--shadow);border-radius:14px}
+.back{display:inline-block;margin-bottom:8px;text-decoration:none;font-weight:600;color:var(--blue2)}
+.golist{display:grid;gap:8px}
+.go{display:flex;align-items:center;gap:14px;background:var(--bg);box-shadow:var(--shadow);border-radius:14px;padding:14px 16px;text-decoration:none;color:var(--ink);min-height:44px}
+.go>svg{width:24px;height:24px;fill:none;stroke:var(--blue2);stroke-width:2;flex:none}.go>span{display:grid;gap:2px}
+.pill{font-size:12px;font-weight:600;color:var(--mute);background:var(--zone);border-radius:999px;padding:4px 10px}
+.vtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vtiles div{border-radius:12px;padding:10px;display:grid;gap:2px}.vtiles span{font-size:12px;font-weight:600}.vtiles b{font-family:var(--mono);font-size:22px}
+.vtiles .v1{background:var(--okbg);color:var(--ok)}.vtiles .v2{background:var(--badbg);color:var(--bad)}.vtiles .v3{background:light-dark(#EFF6FF,#132447);color:var(--blue2)}
+.replist{background:var(--bg);border-radius:16px;box-shadow:var(--shadow);display:grid;overflow:hidden}
+.replist button{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;display:flex;align-items:center;gap:12px;text-align:start;padding:12px 14px;min-height:64px}
+.replist button>span:nth-child(2){flex:1;display:grid;gap:2px}.replist b{font-weight:600}
+.ri{width:36px;height:36px;border-radius:10px;background:light-dark(#EEF2FF,#1a2650);display:grid;place-items:center;flex:none}.ri svg{width:18px;height:18px;fill:none;stroke:var(--blue2);stroke-width:2}
+.fmt{font-size:12px;font-weight:600;color:var(--mute);background:var(--zone);border-radius:6px;padding:3px 7px}
+.okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:54px;font-size:16px;font-weight:700;border-radius:14px}
+@media(min-width:900px){.bnav{left:50%;right:auto;transform:translateX(-50%);width:480px;bottom:12px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}}
+</style>
 
 <style>
 #dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
@@ -407,7 +515,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="bc"><svg id="bcBig"></svg></div>
   <div class="row" style="justify-content:flex-end"><button type="button" id="bcCopy">Copiar código</button><button type="button" class="pri" id="bcClose">Cerrar</button></div>
 </div></div>
-<button type="button" id="reScan" class="pri hide" aria-label="Escanear con la cámara" style="position:fixed;right:16px;bottom:20px;z-index:8;width:64px;height:64px;min-height:64px;padding:0;border-radius:50%;font-size:28px;line-height:1;box-shadow:0 4px 14px #0006">📷</button>
+<button type="button" id="reScan" class="pri hide" aria-label="Escanear con la cámara" style="position:fixed;right:16px;bottom:88px;z-index:8;width:64px;height:64px;min-height:64px;padding:0;border-radius:50%;font-size:28px;line-height:1;box-shadow:0 4px 14px #0006">📷</button>
 <div id="txtDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="txtTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="txtForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
   <h3 id="txtTitle" style="font-size:20px;margin:0"></h3><p class="small" id="txtMsg" style="margin:0"></p>
   <input id="txtIn" autocomplete="off" autocapitalize="characters" style="font-size:22px;text-align:center" aria-labelledby="txtMsg">
@@ -511,8 +619,8 @@ $('btnRules').onclick=async()=>{
 $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) return; setRules(E.PRESETS[v]); $('rMsg').textContent='Preset cargado. Revisa y toca “Guardar reglas del inventario” para aplicarlo.'; };
 
 /* ---------- navegación ---------- */
-const VIEWS=['validar','registro','bases','reglas','mas'];
-function route(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); } if(v==='validar')focusQ(); }
+const VIEWS=['validar','registro','reportes','bases','reglas','mas'];
+function route(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); } if(v==='validar')focusQ(); }
 addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ syncReScan(); }catch{} });
 
 /* ---------- inventarios ---------- */
@@ -709,10 +817,12 @@ function stats(){
 }
 function render(){
   const s=stats(); const pct=s.total?s.done/s.total*100:0;
-  $('pBar').style.width=pct.toFixed(1)+'%'; $('pTxt').textContent=`${s.done.toLocaleString('es')} / ${s.total.toLocaleString('es')}`;
+  $('pBar').style.width=pct.toFixed(1)+'%'; $('pTxt').innerHTML=`${s.done.toLocaleString('es')}<small> / ${s.total.toLocaleString('es')}</small>`; $('pPct').textContent=s.total?pct.toLocaleString('es',{maximumFractionDigits:1})+' %':'';
+  { const tk=dayKey(Date.now()); const ppl=new Set([...S.reg.values()].filter(e=>dayKey(e.t)===tk).map(e=>e.by||'Sin nombre')); $('pSub').textContent=`Códigos con existencia etiquetados${ppl.size?` · ${ppl.size} ${ppl.size===1?'persona':'personas'} hoy`:''}`; }
   const regs=[...S.reg.values()].sort((a,b)=>b.t-a.t).slice(0,12);
   $('lastList').innerHTML = regs.length? regs.map(e=>`<li ${e.st!=='nc'?`data-lbar="${esc(e.id)}" style="cursor:pointer" title="Ver barra"`:''}><span><code>${esc(e.c)}</code><br><span class="small">${esc(e.d)}${e.loc?' · '+esc(e.loc):''}${e.by&&e.by!=='Sin nombre'?' · '+esc(e.by):''}</span></span><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span></li>`).join('') : '<li class="small">Aún no hay registros en este inventario.</li>';
   if(!$('v-registro').classList.contains('hide')) renderReg();
+  if(!$('v-reportes').classList.contains('hide')) renderRep();
 }
 const TAG={ok:'Correcta',conv:'Convertido',manual:'Elegido',multi:'Elegido',nc:'No catalogado'};
 const needsReview = e => !e.rev && (e.st==='nc'||e.st==='manual'||e.st==='multi');
@@ -1210,7 +1320,7 @@ window.nativeTextAuto=lines=>{
   if($('verify').checked) return verifyPrinted(best.input);
   best.sym='Texto'; handle(best,{focus:false}); nativeResult(best);
 };
-if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); if(typeof Android.photoRead==='function'){ $('btnFotoCam').classList.remove('hide'); $('btnFotoGal').classList.remove('hide'); $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; syncReScan(); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
+if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('quickRow').classList.remove('hide'); if(typeof Android.photoRead!=='function'){ $('btnFotoCam').classList.add('hide'); $('btnFotoGal').classList.add('hide'); } else { $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; syncReScan(); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
 $('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
 $('scanForm').onsubmit=e=>{ e.preventDefault(); runValidate($('q').value); };
 $('loc').onchange=()=>{ lsSet('loc',$('loc').value); setTimeout(flushPend,0); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} };
@@ -1776,8 +1886,8 @@ $('prAuto').addEventListener('change',()=>lsSet('prAuto',$('prAuto').checked));
 /* ---------- sincronización: registros que faltan subir ---------- */
 S.pendW=0;
 function syncUI(){ const b=$('syncB'); if(!NATIVE||!S.db){ b.classList.add('hide'); return; } const off=navigator.onLine===false, n=S.pendW;
-  if(!n&&!off){ b.classList.add('hide'); return; }
-  b.textContent=n?`⏳ ${n} sin subir${off?' · sin internet':''}`:'Sin internet'; b.title='Los registros quedan guardados en este teléfono y se suben solos al volver el internet. No borres la app ni sus datos.'; b.classList.remove('hide'); }
+  b.classList.toggle('wait',!!(n||off));
+  b.textContent=n?`${n} sin subir${off?' · sin internet':''}`:off?'Sin internet':'✓ Sincronizado'; b.title='Los registros quedan guardados en este teléfono y se suben solos al volver el internet. No borres la app ni sus datos.'; b.classList.remove('hide'); }
 window.onPendingWrites=n=>{ S.pendW=n; syncUI(); };
 addEventListener('online',syncUI); addEventListener('offline',syncUI);
 /* ---------- equipo (código que protege los datos) ---------- */
@@ -1824,6 +1934,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['3.0','Diseño nuevo: menú abajo, avance grande arriba, botón grande para escanear y la sección Reportes (Variaciones, cierre del día, productividad, ubicaciones, pendientes y por revisar). Bases y Reglas ahora están en Más'],
   ['2.6','En los parecidos la descripción va en su propia línea, debajo del código y los cambios'],
   ['2.5','“Leído en la etiqueta” más grande, con descripción, modelo, cantidad y lote de la etiqueta'],
   ['2.4','Equipo con código para proteger los datos · Aviso de registros sin subir · Imprimir sola al registrar · Ubicaciones mal leídas se corrigen con las conocidas · Buscar por descripción en inglés o español · Respaldo diario en Excel · Varias bodegas en un inventario'],
@@ -1846,6 +1957,64 @@ function setupMas(){
   if(NATIVE){ prLoad(); $('prAuto').checked=lsGet('prAuto',false); teamRender(); newsRender(); setTimeout(newsShow,1500); fbRender(); updRender(); $('autoUpd').checked=lsGet('autoUpd',true); S.updAtStart=true; lsSet('updPostponed',false); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),3000); setTimeout(()=>{ S.updAtStart=false; },120000); }
   luRefresh(); renderPinState();
 }
+
+/* ---------- reportes ---------- */
+S.per='hoy';
+$('btnWrite').onclick=()=>{ $('q').focus(); $('q').scrollIntoView({block:'center',behavior:'smooth'}); };
+$('repPer').onclick=e=>{ const b=e.target.closest('[data-per]'); if(!b) return; S.per=b.dataset.per; renderRep(); };
+['repFrom','repTo'].forEach(id=>$(id).addEventListener('change',renderRep));
+function perRange(){ const d0=new Date(); d0.setHours(0,0,0,0); const day=864e5;
+  if(S.per==='hoy') return [d0.getTime(),d0.getTime()+day,'Hoy '+d0.toLocaleDateString('es')];
+  if(S.per==='ayer') return [d0.getTime()-day,d0.getTime(),'Ayer '+new Date(d0-day).toLocaleDateString('es')];
+  if(S.per==='rango'){ const a=$('repFrom').value?new Date($('repFrom').value+'T00:00').getTime():0, b=$('repTo').value?new Date($('repTo').value+'T00:00').getTime()+day:Infinity; return [a,b,`${$('repFrom').value||'inicio'} a ${$('repTo').value||'hoy'}`]; }
+  return [0,Infinity,'Todo el inventario']; }
+const regsPer=()=>{ const [a,b]=perRange(); return [...S.reg.values()].filter(e=>e.t>=a&&e.t<b); };
+function renderRep(){
+  document.querySelectorAll('#repPer [data-per]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.per===S.per)));
+  $('repRange').classList.toggle('hide',S.per!=='rango');
+  const bods=bodegasOf(S.meta); $('repVarB').textContent=bods.length>1?bods.map(b=>b.b).join(' + '):'Existencia del sistema';
+  let v={ok:0,falt:0,sobr:0}; try{ if(S.ix) v=varSum(varData()); }catch{}
+  $('repVarT').innerHTML=`<div class="v1"><span>Cuadran</span><b>${v.ok.toLocaleString('es')}</b></div><div class="v2"><span>Faltantes</span><b>${v.falt.toLocaleString('es')}</b></div><div class="v3"><span>Sobrantes</span><b>${v.sobr.toLocaleString('es')}</b></div>`;
+  const n=regsPer().length; $('repMsg').textContent=S.cur?`${perRange()[2]}: ${n.toLocaleString('es')} registros.`:'Primero carga un inventario.';
+}
+$('repVarPdf').onclick=()=>{ $('vFilter').value='dif'; $('btnVarPdf').click(); };
+$('repVarX').onclick=()=>$('btnVarXlsx').click();
+async function xlsxOut(sheets,name){ await loadScript(XLSX_URL); const wb=XLSX.utils.book_new(); for(const [t,rows] of sheets) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{'Sin datos':''}]),t.slice(0,31)); return save(name,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})])); }
+// PDF sencillo: título, subtítulo y tabla con columnas proporcionales, en varias páginas
+async function pdfOut(title,sub,cols,rows,name,lines){
+  await loadScript(PDF_URL); const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'}); const W=210,H=297,M=12; let y=M+6;
+  const head=()=>{ pdf.setFont('helvetica','bold'); pdf.setFontSize(16); pdf.setTextColor(11,31,58); pdf.text(title,M,y); y+=6; pdf.setFont('helvetica','normal'); pdf.setFontSize(9); pdf.setTextColor(90); pdf.text(sub,M,y); y+=6; };
+  head();
+  if(lines){ pdf.setFontSize(11); pdf.setTextColor(20); for(const l of lines){ const w=pdf.splitTextToSize(l||' ',W-2*M); if(y+w.length*5>H-M){ pdf.addPage(); y=M+6; } pdf.text(w,M,y); y+=w.length*5; } }
+  if(cols){ const tot=cols.reduce((a,c)=>a+c[1],0), ws=cols.map(c=>c[1]/tot*(W-2*M));
+    const hdr=()=>{ pdf.setFillColor(238,242,247); pdf.rect(M,y-4,W-2*M,6,'F'); pdf.setFont('helvetica','bold'); pdf.setFontSize(8); pdf.setTextColor(40); let x=M; cols.forEach((c,i)=>{ pdf.text(c[0],x+1,y); x+=ws[i]; }); y+=5; pdf.setFont('helvetica','normal'); };
+    hdr();
+    for(const r of rows){ const cell=r.map((v,i)=>pdf.splitTextToSize(String(v??''),ws[i]-2)); const h=Math.max(...cell.map(c=>c.length))*3.6+1.5;
+      if(y+h>H-M){ pdf.addPage(); y=M+6; hdr(); }
+      let x=M; pdf.setTextColor(20); cell.forEach((c,i)=>{ pdf.text(c,x+1,y); x+=ws[i]; }); pdf.setDrawColor(225); pdf.line(M,y+h-3.4,W-M,y+h-3.4); y+=h; }
+    if(!rows.length){ pdf.setTextColor(120); pdf.text('Sin datos en este periodo.',M,y); } }
+  return save(name,pdf.output('blob'));
+}
+const fname=t=>`${t} ${(S.meta?.nombre||'').replace(/[^\w .-]+/g,'')} ${new Date().toISOString().slice(0,10)}`;
+$('repList').onclick=async e=>{ const b=e.target.closest('[data-rep]'); if(!b||!S.cur) return; const k=b.dataset.rep; const [a,z,lbl]=perRange(); const regs=regsPer().sort((x,y)=>x.t-y.t);
+  status('Preparando reporte…');
+  try{
+    if(k==='cierre'){ const day=S.per==='ayer'?dayKey(Date.now()-864e5):dayKey(Date.now()); await pdfOut('Cierre del día',`${S.meta?.nombre||''} · ${dayLbl(day)}`,null,[],fname('Cierre del dia')+'.pdf',cierreText(day).split('\n').slice(1)); }
+    else if(k==='prod'){ const P=prodData(); const ds=P.days.filter(d=>{ const t=new Date(d.k+'T12:00').getTime(); return t>=a-864e5/2&&t<z; });
+      await xlsxOut([['Por persona',ds.flatMap(d=>[...d.people.values()].map(p=>({Día:d.k,Persona:p.p,Códigos:p.codes,Etiquetas:p.labels,'No catalogados':p.nc,Inicio:hm(p.first),Fin:hm(p.last),'Ritmo/hora':+p.rate.toFixed(1)}))) ],['Por día',ds.map(d=>({Día:d.k,Códigos:d.codes,Etiquetas:d.labels,Personas:d.people.size,Inicio:hm(d.first),Fin:hm(d.last),'Ritmo persona/hora':+d.rate.toFixed(1)}))]],fname('Productividad')+'.xlsx'); }
+    else if(k==='ubic'){ const m=new Map(); for(const e of regs){ const l=e.loc||'(sin ubicación)'; const o=m.get(l)||{Ubicación:l,Códigos:0,Etiquetas:0,Impresas:0,'Sin imprimir':0,Verificadas:0,'Por confirmar':0,'No catalogados':0,P:new Set()}; m.set(l,o);
+        if(e.st==='nc') o['No catalogados']++; else { o.Códigos++; o.Etiquetas+=(e.n||1); if(e.imp) o.Impresas++; else o['Sin imprimir']++; } if(e.ver) o.Verificadas++; if(needsReview(e)) o['Por confirmar']++; o.P.add(e.by||'Sin nombre'); }
+      await xlsxOut([['Por ubicación',[...m.values()].sort((x,y)=>x.Ubicación.localeCompare(y.Ubicación)).map(({P,...o})=>({...o,Personas:[...P].join(', ')}))]],fname('Avance por ubicacion')+'.xlsx'); }
+    else if(k==='pend'){ const s=stats(); const bn=bodegasOf(S.meta).map(b=>b.b); const multi=bn.length>1;
+      const rows=S.ix.rows.filter(r=>s.tset.has(E.key(r.c))&&!s.doneSet.has(E.key(r.c))&&+r.q>0).map(r=>{ const o={Código:r.c,Descripción:r.d,Existencia:+r.q,Ubicación:r.u||''}; if(multi) for(const b of bn) o[b]=r.qb?.[b]||0; return o; });
+      await xlsxOut([['Pendientes',rows]],fname('Pendientes')+'.xlsx'); }
+    else if(k==='revisar'){ const rr=regs.filter(e=>e.st==='nc'||needsReview(e));
+      await pdfOut('No catalogados y parecidos',`${S.meta?.nombre||''} · ${lbl} · ${rr.length} por revisar`,[['Leído',26],['Código',22],['Descripción',30],['Ubicación',14],['Estado',14],['Quién',14],['Hora',10]],rr.map(e=>[e.lab||'',e.st==='nc'?'—':e.c,e.d,e.loc||'',TAG[e.st]||e.st,e.by||'',hm(e.t)]),fname('Por revisar')+'.pdf'); }
+    else if(k==='todo'){ await exportXlsx(); }
+  }catch(err){ status('No se pudo generar: '+err.message,'bad'); }
+};
+$('repSend').onclick=()=>{ if(!S.cur) return; const day=S.per==='ayer'?dayKey(Date.now()-864e5):dayKey(Date.now()); const t=cierreText(day);
+  if(NATIVE){ try{ Android.shareText(t); return; }catch{} } navigator.clipboard?.writeText(t).then(()=>status('Cierre copiado: pégalo en WhatsApp.','ok'),()=>status('No se pudo copiar.','bad')); };
 
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
