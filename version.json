@@ -1,6 +1,6 @@
 {
-  "versionCode": 27,
-  "versionName": "3.9",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.9/validador.apk",
-  "notas": "3.9: lista de impresión con Añadir e Imprimir; fila incompleta repite la última"
+  "versionCode": 28,
+  "versionName": "4.0",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.0/validador.apk",
+  "notas": "4.0: confirmar impresión consultando el estado de la impresora (~HS)"
 }
