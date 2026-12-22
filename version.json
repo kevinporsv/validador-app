@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "2.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v2.6/validador.apk",
-  "notas": "2.6: descripción en su propia línea en parecidos"
+  "versionCode": 18,
+  "versionName": "3.0",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.0/validador.apk",
+  "notas": "3.0: diseño nuevo (menú abajo, avance grande, escanear grande) y sección Reportes"
 }
