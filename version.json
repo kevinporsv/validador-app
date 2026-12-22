@@ -1,6 +1,6 @@
 {
-  "versionCode": 34,
-  "versionName": "4.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.6/validador.apk",
-  "notas": "4.6: prefijo mal leído, líneas unidas, ceros de más"
+  "versionCode": 35,
+  "versionName": "4.7",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v4.7/validador.apk",
+  "notas": "4.7: sonido al imprimir"
 }
