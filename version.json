@@ -1,6 +1,6 @@
 {
-  "versionCode": 19,
-  "versionName": "3.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.1/validador.apk",
-  "notas": "3.1: pantalla de carga, sin desplazamiento lateral, casillas del mismo tamaño, barra de estado azul marino"
+  "versionCode": 20,
+  "versionName": "3.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v3.2/validador.apk",
+  "notas": "3.2: impresión 2 por fila y formato igual a LabelMatrix"
 }
