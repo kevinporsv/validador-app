@@ -27,7 +27,11 @@ window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf
 
   // Las escrituras quedan guardadas en el teléfono al instante y se suben solas cuando hay internet.
   // No esperamos la confirmación del servidor para que la app no se quede trabada sin señal.
-  const quick = p => Promise.race([p, new Promise(r => setTimeout(r, 1500))]);
+  // Cuenta las escrituras que el servidor todavía no confirma (sin internet se quedan en el teléfono)
+  let pend = 0; const pendUI = () => { try { window.onPendingWrites && window.onPendingWrites(pend); } catch (e) { } };
+  const track = p => { pend++; pendUI(); p.then(() => { pend--; pendUI(); }, () => { pend--; pendUI(); }); return p; };
+  window.pendingWrites = () => pend;
+  const quick = p => Promise.race([track(p), new Promise(r => setTimeout(r, 1500))]);
   // Firestore no acepta listas dentro de listas (las filas de la base y las reglas lo son):
   // esas se guardan como texto JSON y se reconstruyen al leer.
   const enc = v => {
@@ -46,13 +50,18 @@ window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf
   };
   const snapDoc = s => ({ id: s.id, exists: s.exists, data: () => dec(s.data()) });
   const snapCol = q => ({ docs: q.docs.map(snapDoc), size: q.size, empty: q.empty });
-  const wrap = fs => ({
+  // Código de equipo: los inventarios del equipo viven en equipos/{código}/inventarios/…
+  // Solo quien conoce el código llega a esos datos (las reglas de Firestore no dejan listar los equipos).
+  const team = (() => { try { return String(JSON.parse(localStorage.getItem('equipo') || '""') || '').trim(); } catch (e) { return ''; } })();
+  window.TEAM = team;
+  const pre = (path, raw) => (!raw && team && /^inventarios(\/|$)/.test(path)) ? `equipos/${team}/${path}` : path;
+  const wrap = (fs, raw) => ({
     doc: path => {
-      const d = fs.doc(path);
+      const d = fs.doc(pre(path, raw));
       return { get: () => d.get().then(snapDoc), set: v => quick(d.set(enc(v))), delete: () => quick(d.delete()) };
     },
     collection: path => {
-      const c = fs.collection(path);
+      const c = fs.collection(pre(path, raw));
       return { get: () => c.get().then(snapCol), onSnapshot: (ok, err) => c.onSnapshot(q => ok(snapCol(q)), err) };
     }
   });
@@ -74,13 +83,14 @@ window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf
       const auth = firebase.auth();
       const user = await new Promise(res => { const un = auth.onAuthStateChanged(u => { un(); res(u); }); });
       if (!user) await Promise.race([auth.signInAnonymously(), new Promise((_, r) => setTimeout(() => r(new Error('sin internet')), 15000))]);
-      return wrap(fs);
+      return { fs, db: wrap(fs, false), legacy: wrap(fs, true) };
     })();
   }
 
   window.claude = {
     use(name) {
-      if (name === 'db') return db();
+      if (name === 'db') return db().then(x => x.db);
+      if (name === 'dbLegacy') return db().then(x => x.legacy);
       if (name === 'downloads') return Promise.resolve(downloads);
       return Promise.reject(new Error('no disponible'));
     }

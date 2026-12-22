@@ -56,6 +56,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <h1>Validador de etiquetas</h1>
   <select id="invSel" aria-label="Inventario activo"><option value="">Sin inventario cargado</option></select>
   <div class="prog" title="Códigos con existencia ya registrados"><div class="bar"><i id="pBar"></i></div><b id="pTxt">0 / 0</b></div>
+  <span id="syncB" class="hide" role="status" style="background:#fff3;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600"></span>
 </div></header>
 <nav><div class="wrap">
   <a href="#validar">Validar</a><a href="#registro">Registro</a><a href="#bases">Bases</a><a href="#reglas">Reglas</a><a href="#mas">Más</a>
@@ -255,6 +256,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <h3 style="font-size:20px">Configura la base</h3>
     <div class="map">
       <div><label for="mKind">¿Qué es este archivo?</label><select id="mKind"></select></div>
+      <div id="mBodBox" class="hide"><label for="mBodega">Bodega de estas existencias</label><input id="mBodega" autocomplete="off" placeholder="Ej. Acahualinca"><p class="small" id="mBodNote" style="margin:4px 0 0"></p></div>
       <div id="mNameBox"><label for="mName">Nombre del inventario</label><input id="mName"></div>
       <div><label for="mSheet">Hoja</label><select id="mSheet"></select></div>
       <div><label for="mHead">Fila de encabezados</label><input id="mHead" type="number" min="1"></div>
@@ -310,6 +312,18 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 <section id="v-mas" class="hide">
   <h2 style="font-size:26px;margin-bottom:12px">Herramientas y ajustes</h2>
   <div style="display:grid;gap:16px;max-width:900px">
+  <div class="card nat hide" id="teamCard">
+    <h3 style="font-size:20px">Equipo: protege los datos</h3>
+    <p class="small" style="margin:0" id="teamState"></p>
+    <div class="row"><input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="RGIS-XXXX-XXXX" style="flex:1 1 200px;font-size:18px" aria-label="Código de equipo"><button type="button" id="teamSave" class="pri">Usar este código</button></div>
+    <div class="row"><button type="button" id="teamNew">Crear código nuevo</button><button type="button" id="teamShare">Compartir código</button><button type="button" id="teamMove">Pasar inventarios de antes a este equipo</button></div>
+    <details><summary>Reglas de Firestore (se pegan una vez en la consola de Firebase)</summary><pre id="teamRules" style="white-space:pre-wrap;font-size:13px"></pre><button type="button" id="teamRulesCopy">Compartir reglas</button></details>
+    <p class="small" id="teamMsg" style="margin:0"></p>
+  </div>
+  <div class="card nat hide">
+    <h3 style="font-size:20px">Novedades</h3>
+    <div id="newsList" class="small"></div>
+  </div>
   <div class="card">
     <h3 style="font-size:20px">Etiquetas de ubicación</h3>
     <p class="small" style="margin:0">Barras para pegar en los estantes. Al escanearlas, la app toma la ubicación sola. El rango aumenta el último número: A01A0001 → A01A0002…</p>
@@ -327,6 +341,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="card">
     <h3 style="font-size:20px">Trabajo en piso</h3>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="reqLoc" style="width:22px;min-height:22px">Exigir ubicación para registrar etiquetas (si no, registra sin ubicación; el conteo nunca la usa)</label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="bkOn" checked style="width:22px;min-height:22px">Respaldo diario: desde las 3 p. m., al salir de la app se guarda el Excel del registro en Descargas</label>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="oneShot" checked style="width:22px;min-height:22px">Cerrar la cámara después de cada lectura y mostrar la información (vuelve a abrirla con el botón)</label>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="gunOn" checked style="width:22px;min-height:22px">Aceptar la pistola Bluetooth aunque el cursor no esté en la casilla</label>
     <p class="small" id="gunInfo" style="margin:0">Empareja la pistola con el teléfono o la PC en modo teclado (HID). Las lecturas entran solas en la pestaña Validar.</p>
@@ -346,6 +361,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div><label for="prOpt">Contenido</label><select id="prOpt"><option value="desc">Código + descripción</option><option value="descloc">Código + ubicación + descripción</option><option value="code">Solo código</option></select></div>
     </div>
     <div class="row"><button type="button" id="prBtScan">Buscar Bluetooth</button><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prTest">Imprimir prueba</button></div>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="prAuto" style="width:22px;min-height:22px">Imprimir la etiqueta sola al registrar un código nuevo</label>
     <p class="small" id="prMsg" style="margin:0"></p>
   </div>
   <div class="card">
@@ -398,7 +414,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <input id="txtIn" autocomplete="off" autocapitalize="characters" style="font-size:22px;text-align:center" aria-labelledby="txtMsg">
   <div class="row" style="justify-content:flex-end"><button type="button" id="txtNo">Cancelar</button><button type="submit" class="pri">Guardar</button></div>
 </form></div>
-<div id="dlg" class="hide" role="dialog" aria-modal="true"><div class="box"><p id="dlgMsg" style="margin:0"></p><div class="row" style="justify-content:flex-end"><button type="button" id="dlgNo">Cancelar</button><button type="button" class="pri" id="dlgYes">Aceptar</button></div></div></div>
+<div id="dlg" class="hide" role="dialog" aria-modal="true"><div class="box"><p id="dlgMsg" style="margin:0;white-space:pre-line"></p><div class="row" style="justify-content:flex-end"><button type="button" id="dlgNo">Cancelar</button><button type="button" class="pri" id="dlgYes">Aceptar</button></div></div></div>
 
 <script src="engine.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
@@ -499,7 +515,7 @@ addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ s
 function renderInvs(){
   const sel=$('invSel'); const cur=S.cur;
   sel.innerHTML = S.invs.length? S.invs.map(i=>`<option value="${esc(i.id)}" ${i.id===cur?'selected':''}>${esc(i.nombre)}</option>`).join('') : '<option value="">Sin inventario: ve a Bases</option>';
-  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos · ${(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')} con existencia · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?`<div class="small">Existencias: ${esc(i.stockNombre||'archivo de stock')} (${(i.stockFilas||0).toLocaleString('es')} filas) · ${esc(fmtTime(i.stockCreado))}</div>`:'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
+  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos · ${bodegasOf(i).length>1?bodegasOf(i).length+' bodegas':(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')+' con existencia'} · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?bodegasOf(i).map(b=>`<div class="small">Existencias ${esc(b.b)}: ${esc(b.archivo||'archivo de stock')} (${(b.filas||0).toLocaleString('es')} filas, ${(b.con||0).toLocaleString('es')} con existencia) · ${esc(fmtTime(b.creado))}</div>`).join(''):'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
 }
 $('invList').onclick=async e=>{ const u=e.target.closest('[data-use]'), d=e.target.closest('[data-del]');
   if(u){ selectInv(u.dataset.use); location.hash='#validar'; }
@@ -535,10 +551,13 @@ async function selectInv(id){
   }
   if(!rows){ status('Esta base no está en este dispositivo.','bad'); return; }
   let extra='';
-  if(meta.stockChunks){
-    let st=await IDB.get(stockKey(meta));
-    if(!st&&S.db){ try{ st=[]; for(let n=0;n<meta.stockChunks;n++){ const snap=await withTimeout(S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).get(),20000,'tiempo agotado'); if(!snap.exists) throw new Error('falta una parte de las existencias'); st.push(...snap.data().r.map(([c,d,q,u])=>({c,d,q,u}))); status(`Cargando existencias… ${Math.round((n+1)/meta.stockChunks*100)}%`); } IDB.set(stockKey(meta),st); }catch(e){ st=null; status('No se pudieron cargar las existencias: '+e.message,'bad'); } }
-    if(st){ const m=mergeStock(rows,st); rows=m.rows; extra=` · existencias: ${(meta.stockConExist||0).toLocaleString('es')} códigos${m.solo?` (${m.solo} no están en el maestro)`:''}`; }
+  const bods=bodegasOf(meta);
+  if(bods.length){
+    const lists=[];
+    for(const b of bods){ let st=await IDB.get(bKey(id,b));
+      if(!st&&S.db){ try{ st=[]; for(let n=0;n<b.chunks;n++){ const snap=await withTimeout(S.db.doc(`inventarios/${id}/stock/${b.pre}c${String(n).padStart(4,'0')}`).get(),20000,'tiempo agotado'); if(!snap.exists) throw new Error('falta una parte de las existencias de '+b.b); st.push(...snap.data().r.map(([c,d,q,u])=>({c,d,q,u}))); status(`Cargando existencias${bods.length>1?' de '+b.b:''}… ${Math.round((n+1)/b.chunks*100)}%`); } IDB.set(bKey(id,b),st); }catch(e){ status('No se pudieron cargar las existencias: '+e.message,'bad'); st=null; } }
+      if(st) lists.push({b:b.b,rows:st}); }
+    if(lists.length){ const m=mergeStock(rows,lists); rows=m.rows; const con=new Set(rows.filter(r=>+r.q>0).map(r=>E.key(r.c))).size; extra=` · existencias${lists.length>1?' ('+lists.map(l=>l.b).join(' + ')+')':''}: ${con.toLocaleString('es')} códigos${m.solo?` (${m.solo} no están en el maestro)`:''}`; }
   }
   if(S.cur!==id) return;
   S.ix=E.buildIndex(rows); status(`"${meta.nombre}" lista · ${rows.length.toLocaleString('es')} códigos${extra}.`,'ok');
@@ -551,7 +570,7 @@ async function deleteInv(id){
     if(S.db){ const meta=S.invs.find(i=>i.id===id);
       const regs=await S.db.collection(`inventarios/${id}/reg`).get(); for(const d of regs.docs) await S.db.doc(`inventarios/${id}/reg/${d.id}`).delete();
       for(let n=0;n<(meta?.chunks||0);n++) await S.db.doc(`inventarios/${id}/chunks/c${String(n).padStart(4,'0')}`).delete();
-      for(let n=0;n<(meta?.stockChunks||0);n++) await S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).delete();
+      for(const b of bodegasOf(meta)) for(let n=0;n<(b.chunks||0);n++) await S.db.doc(`inventarios/${id}/stock/${b.pre}c${String(n).padStart(4,'0')}`).delete();
       const ls=await S.db.collection(`inventarios/${id}/aprend`).get(); for(const d of ls.docs) await S.db.doc(`inventarios/${id}/aprend/${d.id}`).delete();
       await S.db.doc(`inventarios/${id}/cfg/reglas`).delete();
       await S.db.doc(`inventarios/${id}`).delete();
@@ -646,6 +665,7 @@ function register(row, how, label, opts={}){
   if(S.lastPhoto && S.lastPhoto.for===label) entry.ph=S.lastPhoto.url; else if(prev?.ph) entry.ph=prev.ph;
   const otherLocs=[...S.reg.values()].filter(e=>e.id!==id&&E.key(e.c)===E.key(code)).map(e=>e.loc||'sin ubicación');
   putReg(entry); S.lastDone={kind:'reg',id};
+  if(NATIVE&&!prev&&lsGet('prAuto',false)&&prReady()) printItems([{c:entry.c,d:entry.d,loc:entry.loc,n:entry.n}]).then(ok=>{ if(ok){ const e=S.reg.get(id); if(e) putReg({...e,imp:true,impT:Date.now()}); } });
   if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   status(prev?`Ya estaba registrado: se actualizó ${entry.c}${entry.loc?' en '+entry.loc:''}`:`Registrado: ${entry.c}${entry.loc?' en '+entry.loc:''}`,'ok');
   $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
@@ -656,6 +676,19 @@ const LOC_RE=/^[A-Z]{1,2}\d{2}[A-Z]\d{3,4}$/i;
 // Lotes de fábrica (Batch NO: SL24X3005) tienen la misma forma que una ubicación: no se toman como ubicación
 const LOTE_RE=/^SL\d{2}[A-Z]\d{3,4}$/i;
 function loteTokens(lines){ const t=new Set(); lines.forEach((l,i)=>{ if(/BATCH|LOTE|\bLOT\b/i.test(l)){ const after=(l.split(/BATCH\s*NO|BATCH|LOTE|\bLOT\b/i).pop()||'')+' '+(lines[i+1]||''); for(const w of after.split(/[\s:.#]+/)) if(w) t.add(w.toUpperCase()); } }); return t; }
+// Ubicaciones ya usadas en este inventario (registros + etiquetas de ubicación): sirven para corregir lecturas
+function knownLocs(){ const k=new Set(); for(const e of S.reg.values()) if(e.loc&&LOC_RE.test(e.loc)) k.add(e.loc.toUpperCase()); for(const x of (lsGet('luKnown',[])||[])) k.add(x); return [...k]; }
+function fuzzyLoc(lines,lotes){
+  const known=knownLocs(); if(!known.length) return '';
+  const cf=x=>[...x].map(ch=>CONF[ch]||ch).join('');
+  let best=null, second=99;
+  for(const l of lines){ if(/BATCH|LOTE|\bLOT\b|QTY|MODEL|P\s*\/\s*N/i.test(l)) continue;
+    for(const t of [l.replace(/[\s.]/g,''),...l.split(/\s+/)]){ const c=t.toUpperCase().replace(/[^A-Z0-9]/g,''); if(c.length<6||c.length>9||lotes.has(c)) continue;
+      if(S.ix&&S.ix.byKey.has(E.key(c))) continue;
+      for(const k of known){ const d=Math.min(E.lev(cf(c),cf(k)),E.lev(cf(c),cf(k.slice(1)))+1);
+        if(!best||d<best.d){ if(best) second=Math.min(second,best.d); best={k,d}; } else if(k!==best.k) second=Math.min(second,d); } } }
+  return best&&best.d<=2&&second>best.d?best.k:'';
+}
 function locOf(l,lotes){ if(/BATCH|LOTE|\bLOT\b|QTY|MODEL|P\s*\/\s*N/i.test(l)) return ''; const c=l.replace(/[\s.]/g,'').toUpperCase(); return LOC_RE.test(c)&&!LOTE_RE.test(c)&&!lotes.has(c)?c:''; }
 const focusQ=f=>{ if(f===false){ document.activeElement?.blur?.(); return; } if(f===true||matchMedia('(pointer:fine)').matches) $('q').focus(); };
 function setLoc(v,why){ v=String(v||'').trim().toUpperCase(); if(!v) return; $('loc').value=v; lsSet('loc',v); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation(v); }catch{} if(why) status(`Ubicación ${v} ${why}.`,'ok'); flushPend(); }
@@ -929,7 +962,7 @@ function showResult(r){
     const m=r.matches[0];
     h+=`<div class="code" id="resCode">${esc(m.row.c)}</div><div class="desc">${esc(m.row.d)}</div>`;
     const hq=m.row.q!=null&&m.row.q!=='';
-    h+=`<div class="row" style="gap:8px;align-items:center"><span class="exist ${hq?(+m.row.q>0?'':'zero'):'nd'}">${hq?`Existencia <b>${esc(Number(m.row.q).toLocaleString('es'))}</b>`:'Sin dato de existencia'}</span>${r.done?.count?`<span class="exist ${r.done.total>+m.row.q?'zero':''}">Contado <b>${r.done.total.toLocaleString('es')}</b></span>`:''}${m.row.u?`<span class="small">Ubicación en base: ${esc(m.row.u)}</span>`:''}</div>`;
+    h+=`<div class="row" style="gap:8px;align-items:center"><span class="exist ${hq?(+m.row.q>0?'':'zero'):'nd'}">${hq?`Existencia <b>${esc(Number(m.row.q).toLocaleString('es'))}</b>`:'Sin dato de existencia'}</span>${m.row.qb&&Object.keys(m.row.qb).length>1?`<span class="small">${Object.entries(m.row.qb).map(([b,v])=>`${esc(b)} <b>${esc(Number(v).toLocaleString('es'))}</b>`).join(' · ')}</span>`:''}${r.done?.count?`<span class="exist ${r.done.total>+m.row.q?'zero':''}">Contado <b>${r.done.total.toLocaleString('es')}</b></span>`:''}${m.row.u?`<span class="small">Ubicación en base: ${esc(m.row.u)}</span>`:''}</div>`;
     if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span>${/class="chg"/.test(cmpBox(r.input,m.row.c))?'<span><span class="dif"><span class="chg">amarillo</span></span> la cámara confundió letra y número</span>':''}</div>`+cmpBox(r.input,m.row.c);
     if(m.steps.length||r.notes.length) h+=`<ul class="steps">${[...m.steps,...r.notes].map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
     h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>`;
@@ -1044,7 +1077,7 @@ function syncReScan(){ const v=VIEWS.includes(location.hash.slice(1))?location.h
 try{ new IntersectionObserver(es=>{ S.liveBtnVisible=es[0].isIntersecting; syncReScan(); }).observe($('btnLive')); }catch{}
 /* ---------- Leer desde foto (app Android) ---------- */
 // Descripción en inglés de la etiqueta → palabras de la base (para ordenar parecidos)
-const DESC_ES={HORN:['BOCINA','PITO'],CHAIN:['CADENA','CUBRECADENA'],COVER:['TAPA','TOLVA','CUBIERTA','CUBRE'],FUEL:['GASOLI','COMBUST'],TANK:['TANQUE'],PISTON:['PISTON'],RING:['ANILLO'],GASKET:['EMPAQ','EMPAQUE'],GRIP:['MANGUILLO','PUNO'],HANDLE:['MANUBRIO','MANGUILLO'],SWITCH:['SWITCH','INTERRUP'],MIRROR:['ESPEJO','RETROV'],BULB:['AMPOLLETA','BOMBILLO','FOCO'],LAMP:['FAROL','LAMPARA','LUZ'],LIGHT:['FAROL','LUZ'],HEAD:['FAROL','CULATA'],TAIL:['STOP','COLA','TRASER'],CABLE:['CABLE','GUAYA'],FILTER:['FILTRO'],PLUG:['BUJIA'],SPARK:['BUJIA'],BEARING:['BALERO','RODAMIENTO'],SEAL:['RETENEDOR','SELLO','RETEN'],OIL:['ACEITE','ACE'],BOLT:['TORNILLO','PERNO'],SCREW:['TORNILLO'],NUT:['TUERCA'],WASHER:['ARANDELA','RONDANA'],SPRING:['RESORTE'],SENSOR:['SENSOR'],FENDER:['GUARDAFANGO','LODERA'],BRAKE:['FRENO'],CLUTCH:['CLUTCH','EMBRAGUE'],SPROCKET:['PINON','CATARINA','SPROCKET'],PAD:['PASTILLA','ZAPATA'],SHOE:['ZAPATA'],CYLINDER:['CILINDRO'],VALVE:['VALVULA'],BATTERY:['BATERIA'],RELAY:['RELAY','RELE'],FUSE:['FUSIBLE'],PUMP:['BOMBA'],WATER:['AGUA'],RADIATOR:['RADIADOR'],CARB:['CARBUR'],CARBURETOR:['CARBUR'],SEAT:['ASIENTO','SILLIN'],WHEEL:['RIN','RUEDA'],TIRE:['LLANTA'],TUBE:['TUBO','NEUMAT'],MUFFLER:['MOFLE','SILENCIADOR'],EXHAUST:['ESCAPE','MOFLE'],SHOCK:['AMORTIG'],ABSORBER:['AMORTIG'],LEVER:['PALANCA','MANECILLA'],PEDAL:['PEDAL'],STAND:['PATA','PARAL'],KEY:['LLAVE','LLAVIN'],LOCK:['LLAVIN','CHAPA'],METER:['VELOCIM','TABLERO'],SPEEDOMETER:['VELOCIM'],WIRE:['ARNES','CABLE'],HARNESS:['ARNES'],REGULATOR:['REGULADOR'],RECTIFIER:['REGULADOR','RECTIF'],COIL:['BOBINA'],IGNITION:['ENCEND','BOBINA'],STARTER:['ARRANQ','MOTOR'],MOTOR:['MOTOR'],ROTOR:['ROTOR'],STATOR:['ESTATOR','BOBINA'],SHAFT:['EJE','ARBOL'],AXLE:['EJE'],GEAR:['ENGRAN','PINON'],BELT:['FAJA','BANDA'],DISC:['DISCO'],DISK:['DISCO'],HOSE:['MANGUERA'],PIPE:['TUBO'],PIN:['PIN','PASADOR'],CLIP:['CLIP','GRAPA'],BRACKET:['SOPORTE','BASE'],GUARD:['PROTECTOR','GUARDA'],CAP:['TAPON','TAPA'],LEFT:['LH','IZQ'],RIGHT:['RH','DER'],FRONT:['DEL'],REAR:['TRAS']};
+const DESC_ES=E.DESC_ES;
 function descHints(lines){
   const w=new Set(); for(const l of lines) for(const t of E.foldTxt(l).split(/\s+/)) if(DESC_ES[t]) DESC_ES[t].forEach(x=>w.add(x));
   return [...w];
@@ -1058,6 +1091,7 @@ window.nativePhoto=data=>{
   const lines=(data.lines||[]).map(x=>String(x).trim()).filter(Boolean);
   const lotes=loteTokens(lines); let locSet='';
   for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la foto'); locSet=c; break; } }
+  if(!locSet){ const f=fuzzyLoc(lines,lotes); if(f){ setLoc(f,'corregida con las ubicaciones conocidas'); locSet=f; } }
   const toks=[...new Set([...bars.map(b=>b.v),...lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,''))])].filter(x=>x.length>=5&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())&&(x.match(/\d/g)||[]).length>=3);
   const hints=descHints(lines);
   // Lo que se leyó, a la vista: cada posible código se puede probar con un toque
@@ -1093,6 +1127,7 @@ window.nativeText=lines=>{
   let locSet='';
   const lotes=loteTokens(lines);
   for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la etiqueta'); locSet=c; break; } }
+  if(!locSet){ const f=fuzzyLoc(lines,lotes); if(f){ setLoc(f,'corregida con las ubicaciones conocidas'); locSet=f; } }
   if(!S.ix){ nativeSay(locSet?'Ubicación '+locSet:'Primero carga una base',locSet?'loc':'bad'); return; }
   const cands=[...new Set(lines.flatMap(l=>[l,...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).filter(x=>x.length>=5&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))];
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
@@ -1316,37 +1351,49 @@ $('btnReviewXlsx').onclick=async()=>{
   await save(`Revision ${($('mName').value||'base').replace(/[^\w .-]+/g,'')}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]));
 };
 $('btnCancelBase').onclick=()=>{ $('mapper').classList.add('hide'); S.parsed=null; };
-function kindUI(){ const st=$('mKind').value.startsWith('stock:'); $('mNameBox').classList.toggle('hide',st); $('mPresetBox').classList.toggle('hide',st); $('btnSaveBase').textContent=st?'Guardar existencias':'Guardar base'; }
+function kindUI(){ const st=$('mKind').value.startsWith('stock:'); $('mNameBox').classList.toggle('hide',st); $('mBodBox').classList.toggle('hide',!st);
+  if(st){ const m=S.invs.find(i=>i.id===$('mKind').value.slice(6)); const b=bodegasOf(m); $('mBodega').value=guessBodega(m,S.parsed?.name); $('mBodNote').textContent=b.length?`Bodegas ya cargadas: ${b.map(x=>x.b).join(', ')}. Con el mismo nombre se reemplaza; con otro nombre se suma como otra bodega.`:'Ponle el nombre de la bodega (ej. Acahualinca). Luego puedes sumar otra bodega con otro nombre.'; } $('mPresetBox').classList.toggle('hide',st); $('btnSaveBase').textContent=st?'Guardar existencias':'Guardar base'; }
 $('mKind').onchange=kindUI;
-const stockKey=m=>'stock:'+m.id+':'+m.stockCreado;
-async function saveStock(id,rows){
+// Bodegas: cada archivo de existencias es una bodega (Acahualinca, Comalapa…). La existencia total es la suma.
+function bodegasOf(m){ if(!m) return []; if(Array.isArray(m.bodegas)) return m.bodegas;
+  return m.stockChunks?[{b:/comalapa/i.test(m.stockNombre||'')?'Comalapa':/acahualinca/i.test(m.stockNombre||'')?'Acahualinca':'Existencias',pre:'',chunks:m.stockChunks,creado:m.stockCreado,filas:m.stockFilas,con:m.stockConExist,archivo:m.stockNombre||''}]:[]; }
+const bKey=(id,b)=>b.pre?`stock:${id}:${b.pre}:${b.creado}`:`stock:${id}:${b.creado}`;
+function guessBodega(meta,file){ const f=String(file||''); if(/comalapa/i.test(f)) return 'Comalapa'; if(/acahualinca/i.test(f)) return 'Acahualinca'; const b=bodegasOf(meta); return b.length===1?b[0].b:(b.length?'':'Existencias'); }
+async function saveStock(id,rows,bName){
   const meta=S.invs.find(i=>i.id===id); if(!meta) throw new Error('no encontré el inventario');
   if($('mQty').value==='-1') throw new Error('elige la columna de existencia');
-  const old=meta.stockChunks||0; const chunks=Math.ceil(rows.length/CHUNK); const creado=Date.now();
+  const name=String(bName||'').trim()||'Existencias';
+  const bods=bodegasOf(meta).map(x=>({...x})); let b=bods.find(x=>x.b.toUpperCase()===name.toUpperCase());
+  let pre=b?b.pre:'';
+  if(!b&&bods.length){ const base=(name.normalize('NFD').replace(/[^A-Za-z0-9]/g,'').toUpperCase().slice(0,16)||'B')+'_'; pre=base; let k=2; while(bods.some(x=>x.pre===pre)) pre=base.slice(0,-1)+(k++)+'_'; }
+  const old=b?b.chunks:0; const chunks=Math.ceil(rows.length/CHUNK); const creado=Date.now();
   if(S.db){
-    for(let n=0;n<chunks;n++){ const part=rows.slice(n*CHUNK,(n+1)*CHUNK).map(r=>[r.c,r.d,r.q,r.u]); await S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).set({id:'c'+n,r:part}); status(`Guardando existencias… ${Math.round((n+1)/chunks*100)}%`); }
-    for(let n=chunks;n<old;n++) S.db.doc(`inventarios/${id}/stock/c${String(n).padStart(4,'0')}`).delete();
+    for(let n=0;n<chunks;n++){ const part=rows.slice(n*CHUNK,(n+1)*CHUNK).map(r=>[r.c,r.d,r.q,r.u]); await S.db.doc(`inventarios/${id}/stock/${pre}c${String(n).padStart(4,'0')}`).set({id:pre+'c'+n,r:part}); status(`Guardando existencias de ${name}… ${Math.round((n+1)/chunks*100)}%`); }
+    for(let n=chunks;n<old;n++) S.db.doc(`inventarios/${id}/stock/${pre}c${String(n).padStart(4,'0')}`).delete();
   }
-  const nm={...meta,stockChunks:chunks,stockCreado:creado,stockFilas:rows.length,stockNombre:S.parsed?.name||'',stockConExist:new Set(rows.filter(r=>+r.q>0).map(r=>E.key(r.c))).size};
-  await IDB.set(stockKey(nm),rows);
+  const nb={b:name,pre,chunks,creado,filas:rows.length,con:new Set(rows.filter(r=>+r.q>0).map(r=>E.key(r.c))).size,archivo:S.parsed?.name||''};
+  if(b) Object.assign(b,nb); else bods.push(nb);
+  const nm={...meta,bodegas:bods,stockChunks:bods.reduce((a,x)=>a+x.chunks,0),stockCreado:creado,stockFilas:bods.reduce((a,x)=>a+(x.filas||0),0),stockNombre:bods.map(x=>x.b).join(' + '),stockConExist:nb.con};
+  await IDB.set(bKey(id,nb),rows);
   if(S.db) await S.db.doc(`inventarios/${id}`).set(nm);
   else { S.invs=S.invs.map(i=>i.id===id?nm:i); await IDB.set('invs',S.invs); renderInvs(); }
   return nm;
 }
 // Une maestro y existencias: valida contra todos los códigos del maestro y mide el avance con los que tienen existencia
-function mergeStock(master,stock){
-  const q=new Map(), info=new Map();
-  for(const r of stock){ const k=E.key(r.c); q.set(k,(q.get(k)||0)+(+r.q||0)); if(!info.has(k)) info.set(k,r); }
+function mergeStock(master,lists){
+  if(!lists[0]?.rows) lists=[{b:'',rows:lists}];
+  const q=new Map(), qb=new Map(), info=new Map(), multi=lists.length>1;
+  for(const {b,rows} of lists) for(const r of rows){ const k=E.key(r.c), v=+r.q||0; q.set(k,(q.get(k)||0)+v); if(multi){ const o=qb.get(k)||{}; o[b]=(o[b]||0)+v; qb.set(k,o); } if(!info.has(k)) info.set(k,r); }
   const used=new Set();
-  const out=master.map(r=>{ const k=E.key(r.c); const first=!used.has(k); used.add(k); return {...r,q:first&&q.has(k)?q.get(k):0,u:r.u||info.get(k)?.u||''}; });
-  let solo=0; for(const [k,r] of info) if(!used.has(k)){ out.push({c:r.c,d:r.d||'',q:q.get(k),u:r.u||'',solo:1}); solo++; }
+  const out=master.map(r=>{ const k=E.key(r.c); const first=!used.has(k); used.add(k); const o={...r,q:first&&q.has(k)?q.get(k):0,u:r.u||info.get(k)?.u||''}; if(first&&qb.has(k)) o.qb=qb.get(k); return o; });
+  let solo=0; for(const [k,r] of info) if(!used.has(k)){ const o={c:r.c,d:r.d||'',q:q.get(k),u:r.u||'',solo:1}; if(qb.has(k)) o.qb=qb.get(k); out.push(o); solo++; }
   return {rows:out,solo};
 }
 $('btnSaveBase').onclick=async()=>{
   const {rows}=buildRows(); if(!rows.length) return status('No hay filas con código.','bad');
   if($('mKind').value.startsWith('stock:')){
     const id=$('mKind').value.slice(6); $('btnSaveBase').disabled=true;
-    try{ const nm=await saveStock(id,rows); $('mapper').classList.add('hide'); S.parsed=null; status(`Existencias guardadas en “${nm.nombre}”.`,'ok'); if(S.cur===id){ S.meta=nm; selectInv(id); } else setTimeout(()=>selectInv(id),300); }
+    try{ const nm=await saveStock(id,rows,$('mBodega').value); $('mapper').classList.add('hide'); S.parsed=null; status(`Existencias guardadas en “${nm.nombre}”.`,'ok'); if(S.cur===id){ S.meta=nm; selectInv(id); } else setTimeout(()=>selectInv(id),300); }
     catch(err){ status('No se pudieron guardar las existencias: '+err.message,'bad'); }
     $('btnSaveBase').disabled=false; return;
   }
@@ -1375,9 +1422,9 @@ async function save(filename,data){
   if(!S.dl) return status('Las descargas no están disponibles en esta vista.','bad');
   try{ await S.dl.save({filename,data}); status('Archivo listo.','ok'); return true; }catch(e){ if(e?.code!=='declined') status('No se pudo guardar: '+(e?.message||e?.code),'bad'); return false; }
 }
-$('btnXlsx').onclick=async()=>{
-  if(!S.cur) return;
-  status('Preparando Excel…');
+async function exportXlsx(fname,quiet){
+  if(!S.cur) return false;
+  if(!quiet) status('Preparando Excel…');
   try{
     await loadScript(XLSX_URL);
     const regs=[...S.reg.values()].sort((a,b)=>a.t-b.t);
@@ -1395,9 +1442,21 @@ $('btnXlsx').onclick=async()=>{
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P.days.map(d=>({Día:d.k,Códigos:d.codes,Etiquetas:d.labels,'No catalogados':d.nc,Personas:d.people.size,Inicio:hm(d.first),Fin:hm(d.last),'Ritmo por persona/hora':+d.rate.toFixed(1)}))),'Por día');
     XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P.days.flatMap(d=>[...d.people.values()].map(p=>({Día:d.k,Persona:p.p,Códigos:p.codes,Etiquetas:p.labels,'No catalogados':p.nc,Inicio:hm(p.first),Fin:hm(p.last),'Ritmo/hora':+p.rate.toFixed(1)})))),'Por persona');
     const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
-    await save(`Registro ${S.meta.nombre.replace(/[^\w .-]+/g,'')}.xlsx`,new Blob([buf]));
-  }catch(err){ status('No se pudo exportar: '+err.message,'bad'); }
-};
+    await save(fname||`Registro ${S.meta.nombre.replace(/[^\w .-]+/g,'')}.xlsx`,new Blob([buf]));
+    return true;
+  }catch(err){ status('No se pudo exportar: '+err.message,'bad'); return false; }
+}
+$('btnXlsx').onclick=()=>exportXlsx();
+// Respaldo automático: una vez al día (desde las 3 p. m.), al salir de la app, si hubo registros
+async function autoBackup(){
+  if(!NATIVE||!S.cur||!S.meta||!S.reg.size||!$('bkOn').checked) return;
+  const d=new Date(), day=d.toISOString().slice(0,10), k='bk:'+S.cur;
+  if(d.getHours()<15||lsGet(k,'')===day) return;
+  const last=Math.max(...[...S.reg.values()].map(e=>e.t||0)); if(last<Date.now()-12*3600e3) return;
+  lsSet(k,day);
+  if(await exportXlsx(`Respaldo ${S.meta.nombre.replace(/[^\w .-]+/g,'')} ${day}.xlsx`,true)) status(`Respaldo del día guardado en Descargas/Validador.`,'ok'); else lsSet(k,'');
+}
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') autoBackup(); });
 const printList=()=>($('lwhich').value==='pend'?[...S.reg.values()].filter(e=>!e.imp):regView()).filter(e=>e.st!=='nc').sort((a,b)=>a.t-b.t);
 $('btnLM').onclick=async()=>{
   if(!S.cur) return;
@@ -1544,10 +1603,11 @@ $('btnVarXlsx').onclick=async()=>{
     if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ if(now-last>150) buf=''; buf+=e.key; last=now; }
   });
 })();
-['reqLoc','gunOn','oneShot'].forEach(id=>$(id).addEventListener('change',()=>{ lsSet(id,$(id).checked); if(id==='reqLoc'&&!$(id).checked) S.pend=null; }));
+['reqLoc','gunOn','oneShot','bkOn'].forEach(id=>$(id).addEventListener('change',()=>{ lsSet(id,$(id).checked); if(id==='reqLoc'&&!$(id).checked) S.pend=null; }));
 
 /* ---------- etiquetas de ubicación ---------- */
-function luList(){
+function luList(){ const r=luList0(); if(r.list?.length){ const k=new Set(lsGet('luKnown',[])||[]); r.list.filter(x=>LOC_RE.test(x)).forEach(x=>k.add(x)); lsSet('luKnown',[...k].slice(-3000)); } return r; }
+function luList0(){
   const lines=$('luList').value.split('\n').map(x=>x.trim().toUpperCase()).filter(Boolean);
   if(lines.length) return {list:lines};
   const a=$('luFrom').value.trim().toUpperCase(), b=$('luTo').value.trim().toUpperCase();
@@ -1691,15 +1751,81 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 window.nativeUpdate=(msg,kind)=>status(msg,kind);
 $('updCheck').onclick=()=>checkUpdate(false);
 $('autoUpd').addEventListener('change',()=>lsSet('autoUpd',$('autoUpd').checked));
+$('prAuto').addEventListener('change',()=>lsSet('prAuto',$('prAuto').checked));
+/* ---------- sincronización: registros que faltan subir ---------- */
+S.pendW=0;
+function syncUI(){ const b=$('syncB'); if(!NATIVE||!S.db){ b.classList.add('hide'); return; } const off=navigator.onLine===false, n=S.pendW;
+  if(!n&&!off){ b.classList.add('hide'); return; }
+  b.textContent=n?`⏳ ${n} sin subir${off?' · sin internet':''}`:'Sin internet'; b.title='Los registros quedan guardados en este teléfono y se suben solos al volver el internet. No borres la app ni sus datos.'; b.classList.remove('hide'); }
+window.onPendingWrites=n=>{ S.pendW=n; syncUI(); };
+addEventListener('online',syncUI); addEventListener('offline',syncUI);
+/* ---------- equipo (código que protege los datos) ---------- */
+const TEAM_RULES=`rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo quien conoce el código del equipo llega a sus inventarios.
+    // No hay regla para /equipos: nadie puede listar los códigos.
+    match /equipos/{equipo}/inventarios/{resto=**} {
+      allow read, write: if request.auth != null && equipo.size() >= 12;
+    }
+  }
+}`;
+function teamGen(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789', r=crypto.getRandomValues(new Uint8Array(8)); const t=[...r].map(x=>A[x%A.length]).join(''); return `RGIS-${t.slice(0,4)}-${t.slice(4)}`; }
+function teamRender(){ const t=window.TEAM||'';
+  $('teamState').innerHTML=t?`Equipo activo: <b>${esc(t)}</b>. Solo los teléfonos con este código ven estos inventarios.`:'<b>Sin equipo:</b> cualquiera con la app puede ver y cambiar los inventarios. Crea un código, compártelo solo con tu equipo y escríbelo en cada teléfono.';
+  $('teamIn').value=t; $('teamRules').textContent=TEAM_RULES; $('teamMove').classList.toggle('hide',!t); $('teamShare').classList.toggle('hide',!t); }
+$('teamNew').onclick=async()=>{ if(!await needPin()) return; $('teamIn').value=teamGen(); $('teamMsg').textContent='Código creado. Toca “Usar este código” y luego compártelo con tu equipo.'; };
+$('teamSave').onclick=async()=>{ const t=$('teamIn').value.trim().toUpperCase().replace(/\s+/g,'');
+  if(t&&!/^[A-Z0-9-]{12,40}$/.test(t)) return $('teamMsg').textContent='El código debe tener al menos 12 letras o números (ej. RGIS-AB12-CD34).';
+  if(t===(window.TEAM||'')) return; if(!await ask(t?`¿Usar el equipo ${t}? La app se reinicia y verá solo los inventarios de ese equipo.`:'¿Quitar el equipo? Verás los inventarios sin proteger.')) return;
+  lsSet('equipo',t); lsSet('curInv',''); location.reload(); };
+$('teamShare').onclick=()=>{ try{ Android.shareText(`Código de equipo del Validador de etiquetas: ${window.TEAM}\nEn la app: Más › Equipo › escribe el código › Usar este código.`); }catch{} };
+$('teamRulesCopy').onclick=()=>{ try{ Android.shareText(TEAM_RULES); }catch{} };
+$('teamMove').onclick=async()=>{
+  if(!window.TEAM||!S.db) return; if(!await needPin()) return;
+  let old; try{ old=await window.claude.use('dbLegacy'); }catch(e){ return $('teamMsg').textContent='No se pudo conectar: '+e.message; }
+  let invs; try{ invs=(await old.collection('inventarios').get()).docs; }catch(e){ return $('teamMsg').textContent='No se pudieron leer los inventarios de antes (¿ya pegaste las reglas nuevas?): '+e.message; }
+  if(!invs.length) return $('teamMsg').textContent='No hay inventarios de antes para pasar.';
+  if(!await ask(`Se copian ${invs.length} inventario(s) con su base, existencias y registros a este equipo. Puede tardar unos minutos. ¿Seguir?`)) return;
+  const pad=n=>String(n).padStart(4,'0'); let docs=0;
+  const cp=async path=>{ const sn=await old.doc(path).get(); if(sn.exists){ await S.db.doc(path).set(sn.data()); docs++; } };
+  try{
+    for(const d of invs){ const id=d.id, m=d.data(); $('teamMsg').textContent=`Copiando “${m.nombre||id}”…`;
+      for(let n=0;n<(m.chunks||0);n++){ await cp(`inventarios/${id}/chunks/c${pad(n)}`); if(n%10===0) $('teamMsg').textContent=`Copiando “${m.nombre||id}”: base ${n+1}/${m.chunks}`; }
+      for(const b of bodegasOf(m)) for(let n=0;n<(b.chunks||0);n++) await cp(`inventarios/${id}/stock/${b.pre}c${pad(n)}`);
+      for(const sub of ['reg','conteo','aprend']){ const c=(await old.collection(`inventarios/${id}/${sub}`).get()).docs; for(const x of c){ await S.db.doc(`inventarios/${id}/${sub}/${x.id}`).set(x.data()); docs++; } $('teamMsg').textContent=`Copiando “${m.nombre||id}”: ${sub} (${c.length})`; }
+      await cp(`inventarios/${id}/cfg/reglas`); await cp(`inventarios/${id}/cfg/seguridad`);
+      await S.db.doc(`inventarios/${id}`).set(m); docs++;
+    }
+    $('teamMsg').textContent=`Listo: ${docs} documentos copiados. Cuando todos los teléfonos tengan el código, pega las reglas en Firebase (Firestore › Reglas › Publicar).`;
+    listInvs();
+  }catch(e){ $('teamMsg').textContent='Se detuvo la copia: '+e.message+'. Puedes tocar el botón otra vez; lo ya copiado se sobrescribe.'; }
+};
+/* ---------- novedades por versión ---------- */
+const NEWS=[
+  ['2.4','Equipo con código para proteger los datos · Aviso de registros sin subir · Imprimir sola al registrar · Ubicaciones mal leídas se corrigen con las conocidas · Buscar por descripción en inglés o español · Respaldo diario en Excel · Varias bodegas en un inventario'],
+  ['2.3','Las sugerencias muestran el código limpio y debajo los cambios'],
+  ['2.2','Parecidos aunque el error esté al inicio (letra a mano)'],
+  ['1.9','Leer código desde foto (cámara o galería)'],
+  ['1.8','Registra sin ubicación · La cámara se cierra después de cada lectura'],
+  ['1.7','Reglas de motos como respaldo · Parecidos de etiquetas escritas a mano'],
+  ['1.4','El lote (Batch NO) ya no se toma como ubicación · Corregir ubicación de varios registros'],
+];
+const verN=v=>String(v||'0').split('.').map(Number).reduce((a,x)=>a*1000+(x||0),0);
+function newsRender(){ $('newsList').innerHTML=NEWS.map(([v,t])=>`<p style="margin:4px 0"><b>${esc(v)}</b> · ${esc(t)}</p>`).join(''); }
+async function newsShow(){ let v=''; try{ v=Android.version(); }catch{} if(!v) return; const last=lsGet('verSeen','');
+  lsSet('verSeen',v); if(!last||last===v) return;
+  const nuevas=NEWS.filter(([x])=>verN(x)>verN(last)&&verN(x)<=verN(v)); if(!nuevas.length) return;
+  await ask(`Novedades de la versión ${v}:\n\n${nuevas.map(([x,t])=>'• '+t.split(' · ').join('\n• ')).join('\n')}`); }
 function setupMas(){
   document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
   $('natNote').textContent=NATIVE?'':'Impresora directa, Firebase y actualizaciones están en la app Android.';
-  if(NATIVE){ prLoad(); fbRender(); updRender(); $('autoUpd').checked=lsGet('autoUpd',true); S.updAtStart=true; lsSet('updPostponed',false); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),3000); setTimeout(()=>{ S.updAtStart=false; },120000); }
+  if(NATIVE){ prLoad(); $('prAuto').checked=lsGet('prAuto',false); teamRender(); newsRender(); setTimeout(newsShow,1500); fbRender(); updRender(); $('autoUpd').checked=lsGet('autoUpd',true); S.updAtStart=true; lsSet('updPostponed',false); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),3000); setTimeout(()=>{ S.updAtStart=false; },120000); }
   luRefresh(); renderPinState();
 }
 
 /* ---------- arranque ---------- */
-$('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('gunOn').checked=lsGet('gunOn',true);
+$('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
 status('Conectando…');
 (async()=>{
@@ -1710,6 +1836,7 @@ status('Conectando…');
   if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
   $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;
   if(!db) status('Sin conexión a la nube: los datos se guardan solo en este dispositivo.');
+  syncUI();
   listInvs(); setupMas();
 })();
 }

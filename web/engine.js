@@ -178,14 +178,24 @@
     return { input, status, matches, others, notes, similar: status === 'ok' ? [] : similar(ix, input, rules, 6).filter(s => !matches.some(m => m.row === s.row)) };
   }
 
+  // Descripción en inglés de las etiquetas → palabras de la base en español (abreviadas como en el sistema)
+  const DESC_ES = {HORN:['BOCINA','PITO'],CHAIN:['CADENA','CUBRECADENA'],COVER:['TAPA','TOLVA','CUBIERTA','CUBRE'],FUEL:['GASOLI','COMBUST'],TANK:['TANQUE'],PISTON:['PISTON'],RING:['ANILLO'],GASKET:['EMPAQ','EMPAQUE'],GRIP:['MANGUILLO','PUNO'],HANDLE:['MANUBRIO','MANGUILLO'],SWITCH:['SWITCH','INTERRUP'],MIRROR:['ESPEJO','RETROV'],BULB:['AMPOLLETA','BOMBILLO','FOCO'],LAMP:['FAROL','LAMPARA','LUZ'],LIGHT:['FAROL','LUZ'],HEAD:['FAROL','CULATA'],TAIL:['STOP','COLA','TRASER'],CABLE:['CABLE','GUAYA'],FILTER:['FILTRO'],PLUG:['BUJIA'],SPARK:['BUJIA'],BEARING:['BALERO','RODAMIENTO'],SEAL:['RETENEDOR','SELLO','RETEN'],OIL:['ACEITE','ACE'],BOLT:['TORNILLO','PERNO'],SCREW:['TORNILLO'],NUT:['TUERCA'],WASHER:['ARANDELA','RONDANA'],SPRING:['RESORTE'],SENSOR:['SENSOR'],FENDER:['GUARDAFANGO','LODERA'],BRAKE:['FRENO'],CLUTCH:['CLUTCH','EMBRAGUE'],SPROCKET:['PINON','CATARINA','SPROCKET'],PAD:['PASTILLA','ZAPATA'],SHOE:['ZAPATA'],CYLINDER:['CILINDRO'],VALVE:['VALVULA'],BATTERY:['BATERIA'],RELAY:['RELAY','RELE'],FUSE:['FUSIBLE'],PUMP:['BOMBA'],WATER:['AGUA'],RADIATOR:['RADIADOR'],CARB:['CARBUR'],CARBURETOR:['CARBUR'],SEAT:['ASIENTO','SILLIN'],WHEEL:['RIN','RUEDA'],TIRE:['LLANTA'],TUBE:['TUBO','NEUMAT'],MUFFLER:['MOFLE','SILENCIADOR'],EXHAUST:['ESCAPE','MOFLE'],SHOCK:['AMORTIG'],ABSORBER:['AMORTIG'],LEVER:['PALANCA','MANECILLA'],PEDAL:['PEDAL'],STAND:['PATA','PARAL'],KEY:['LLAVE','LLAVIN'],LOCK:['LLAVIN','CHAPA'],METER:['VELOCIM','TABLERO'],SPEEDOMETER:['VELOCIM'],WIRE:['ARNES','CABLE'],HARNESS:['ARNES'],REGULATOR:['REGULADOR'],RECTIFIER:['REGULADOR','RECTIF'],COIL:['BOBINA'],IGNITION:['ENCEND','BOBINA'],STARTER:['ARRANQ','MOTOR'],MOTOR:['MOTOR'],ROTOR:['ROTOR'],STATOR:['ESTATOR','BOBINA'],SHAFT:['EJE','ARBOL'],AXLE:['EJE'],GEAR:['ENGRAN','PINON'],BELT:['FAJA','BANDA'],DISC:['DISCO'],DISK:['DISCO'],HOSE:['MANGUERA'],PIPE:['TUBO'],PIN:['PIN','PASADOR'],CLIP:['CLIP','GRAPA'],BRACKET:['SOPORTE','BASE'],GUARD:['PROTECTOR','GUARDA'],CAP:['TAPON','TAPA'],LEFT:['LH','IZQ'],RIGHT:['RH','DER'],FRONT:['DEL'],REAR:['TRAS']};
+  // Grupos de sinónimos: inglés ↔ español (HORN ↔ BOCINA ↔ PITO)
+  const SYN = new Map();
+  for (const [en, es] of Object.entries(DESC_ES)) {
+    const g = [en, ...es];
+    for (const w of g) SYN.set(w, [...new Set([...(SYN.get(w) || [w]), ...g])]);
+  }
   function searchDesc(ix, q, limit = 60) {
     const toks = foldTxt(q).split(/\s+/).filter(Boolean);
+    // Cada palabra vale si aparece ella o un sinónimo (horn → BOCINA/PITO; bocina → PITO)
+    const alts = toks.map(t => (SYN.get(t) || [t]));
     const nq = norm(q);
     if (!toks.length) return [];
     const res = [];
     for (const r of ix.rows) {
       const codeHit = nq.length >= 4 && norm(r.c).includes(nq);
-      if (codeHit || toks.every(t => r._t.includes(t))) { res.push(r); if (res.length >= limit) break; }
+      if (codeHit || alts.every(a => a.some(w => r._t.includes(w)))) { res.push(r); if (res.length >= limit) break; }
     }
     return res;
   }
@@ -202,6 +212,6 @@
     if (/^\d+$/.test(n)) return 'Numérico';
     return n ? 'Alfanumérico' : '';
   }
-  const api = { codeType, PRESETS, suggestRule, norm, key, foldTxt, DEFAULT_RULES, variants, validate, buildIndex, searchDesc, similar, lev };
+  const api = { codeType, PRESETS, suggestRule, norm, key, foldTxt, DEFAULT_RULES, variants, validate, buildIndex, searchDesc, similar, lev, DESC_ES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
