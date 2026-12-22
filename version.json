@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.6/validador.apk",
-  "notas": "1.6: regla P06 (Keeway) y parecidos aunque la etiqueta traiga un prefijo delante"
+  "versionCode": 8,
+  "versionName": "1.7",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v1.7/validador.apk",
+  "notas": "1.7: reglas de motos como respaldo y parecidos de etiquetas escritas a mano"
 }
