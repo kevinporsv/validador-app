@@ -127,10 +127,11 @@
     const out = new Map();
     for (const v of new Set(vs)) {
       // La familia son los 5 primeros caracteres; también se busca saltando un prefijo de 1 a 4 (P06…, P16…, 20B…)
-      for (let k = 0; k <= 4 && v.length - k >= 7; k++) {
+      for (let k = 0; k <= 6 && v.length - k >= 7; k++) {
         for (const i of ix.byFam.get(v.slice(k, k + 5)) || []) {
           const c = key(ix.rows[i].c);
           let d = lev(v, c);
+          if (k) d = Math.min(d, lev(v.slice(k), c) + 1); // prefijo de marca delante (70U33… → 97004…)
           if (k && v.slice(k) === c) d = Math.min(d, 1); // la etiqueta es el código con algo delante
           if (d <= Math.max(3, Math.ceil(v.length * 0.3)) && (!out.has(i) || out.get(i) > d)) out.set(i, d);
         }
