@@ -1447,7 +1447,7 @@ function ocrCands(lines,min,lotes){ const base=lines.flatMap(l=>[l.replace(/\s+/
   const longs=[...new Set(lines.map(l=>l.replace(/\s+/g,'').replace(/-[A-Z]{2,4}$/i,'')).filter(x=>(x.match(/\d/g)||[]).length>=7))].slice(0,4);
   for(const a of shorts) for(const b of longs) base.push(a+b);
   const isLocTxt=x=>LOC_RE.test(String(x).replace(/[\s-]+/g,'')), nz2=x=>String(x).toUpperCase().replace(/[^0-9A-Z]/g,'');
-  for(let i=0;i+1<lines.length;i++){ if(isLocTxt(lines[i])||isLocTxt(lines[i+1])||E.lev(nz2(lines[i]),nz2(lines[i+1]))<=Math.max(2,nz2(lines[i]).length*0.3)) continue; base.push((lines[i]+lines[i+1]).replace(/\s+/g,'')); const a=lines[i].trim().split(/\s+/), b=lines[i+1].trim().split(/\s+/); base.push(a[a.length-1]+b[0]); }
+  for(let i=0;i+1<lines.length;i++){ if(isLocTxt(lines[i])||isLocTxt(lines[i+1])||E.lev(nz2(lines[i]),nz2(lines[i+1]))<=Math.max(2,nz2(lines[i]).length*0.3)) continue; base.push((lines[i]+lines[i+1]).replace(/\s+/g,'')); const a=lines[i].trim().split(/\s+/), b=lines[i+1].trim().split(/\s+/); if(/\d/.test(b[0])&&/\d/.test(a[a.length-1])) base.push(a[a.length-1]+b[0]); }
   return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(preVars).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
 const HAND={'1':['7','4'],'7':['1','2'],'4':['9','1'],'9':['4','3','8'],'5':['6','3'],'6':['5','0','8'],'3':['8','9','5'],'8':['3','9','6','0'],'0':['6','8'],'2':['7']};
 function handMatch(c){
@@ -2302,6 +2302,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['6.7','Ya no pega el código con la primera palabra de la descripción de abajo (45200M79F21 + ARM)'],
   ['6.6','Ubicaciones escritas a mano con la I como número (B03I0806 leída B0310806) o con O por 0: ahora se toman como ubicación'],
   ['6.5','Modo Texto: solo lee lo que está dentro del marco, también al probar el texto de lado'],
   ['6.4','Ubicaciones escritas a mano (A03I0704) ya no se mezclan con el código ni salen como “no está en la base”'],
