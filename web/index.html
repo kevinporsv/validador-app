@@ -338,12 +338,12 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 <section id="v-buscar" class="hide">
   <h2 style="font-size:26px;margin-bottom:12px">Buscar en la base</h2>
   <div class="card" style="display:grid;gap:10px;position:sticky;top:0;z-index:3">
-    <input id="bq" type="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Parte del código o descripción: 52R00, M79F, tijera…" style="font-size:18px" aria-label="Buscar en la base">
+    <input id="bq" type="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código, descripción o los dos: M79F tijera" style="font-size:18px" aria-label="Buscar en la base">
     <div class="row" style="align-items:center">
       <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="bqStock"> Con existencia</label>
       <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="bqPend"> Sin registrar</label>
     </div>
-    <p class="small" id="bqInfo" style="margin:0">Escribe al menos 2 letras o números. No importan guiones, espacios ni O/0, I/1, S/5.</p>
+    <p class="small" id="bqInfo" style="margin:0">Escribe parte del código, de la descripción o los dos separados por espacio (ej. <b>M79F tijera</b>). No importan guiones ni O/0, I/1, S/5.</p>
   </div>
   <div id="bqList" class="rlist" style="margin-top:10px"></div>
 </section>
@@ -2316,6 +2316,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.1','Buscar con parte del código y parte de la descripción juntos (ej. “M79F tijera”, “52R00 amort”)'],
   ['7.0','Buscar: “+ Añadir a la lista” en cada resultado para juntar varios y luego imprimirlos todos de una vez'],
   ['6.9','Con el teclado abierto se esconde la barra de abajo y lo que escribes queda a la vista; en Buscar el buscador queda fijo arriba con los resultados debajo'],
   ['6.8','Nueva pestaña Buscar: encuentra códigos escribiendo cualquier parte (inicio, medio o final), sin importar guiones ni O/0, I/1; también por descripción; con filtros y botones para validar, elegir o imprimir'],
@@ -2482,10 +2483,18 @@ function bqRun(){ const raw=$('bq').value.trim(), out=$('bqList'), info=$('bqInf
   if(raw.length<2){ out.innerHTML=''; info.textContent='Escribe al menos 2 letras o números. No importan guiones, espacios ni O/0, I/1, S/5.'; return; }
   const X=bqIndex(), rows=S.ix.rows, qc=conf(q), words=E.foldTxt(raw).split(/\s+/).filter(w=>w.length>=2), stock=$('bqStock').checked, pend=$('bqPend').checked;
   const regK=new Set([...S.reg.values()].map(e=>E.key(e.c)));
+  // Varias palabras: cada una puede ser parte del código o de la descripción (ej. "M79F tijera", "52R00 amort")
+  const DES=E.DESC_ES||{}; const toks=raw.split(/\s+/).filter(t=>t.length>=2).map(t=>{ const n=t.toUpperCase().replace(/[^0-9A-Z]/g,''), w=E.foldTxt(t); return {n,nc:conf(n),w,tr:DES[w]||[],code:/\d/.test(n)}; });
   const hits=[];
   for(let i=0;i<rows.length;i++){ const r=rows[i]; if(stock&&!(+r.q>0)) continue; if(pend&&regK.has(E.key(r.c))) continue;
     let sc=0, at=-1, len=q.length; const k=X.k[i];
     if(q.length>=2){ if(k===q) sc=1000; else if(k.startsWith(q)) sc=800-k.length; else if((at=k.indexOf(q))>=0) sc=600-at; else if(qc.length>=3&&(at=X.kc[i].indexOf(qc))>=0) sc=400-at; }
+    if(!sc&&toks.length>=2){ const k2=X.k[i], d=X.d[i]; let ok=true, cm=0, at2=-1, l2=0;
+      for(const t of toks){ let p=-1;
+        if(t.n.length>=2&&((p=k2.indexOf(t.n))>=0||(t.nc.length>=3&&(p=X.kc[i].indexOf(t.nc))>=0))){ cm++; if(at2<0){ at2=p; l2=t.n.length; } continue; }
+        if(t.w.length>=2&&(d.includes(t.w)||t.tr.some(x=>d.includes(x)))) continue;
+        ok=false; break; }
+      if(ok){ sc=500+cm*40; at=at2; len=l2; } }
     if(!sc&&words.length){ const d=X.d[i]; const m=words.filter(w=>d.includes(w)).length; if(m===words.length) sc=300+m; else { const syn=E.searchDescHit?E.searchDescHit(r,raw):0; if(syn) sc=200; } }
     if(sc){ if(at<0&&sc>=800) at=0; hits.push({r,sc:sc+(+r.q>0?50:0),at,len}); } }
   // Sin nada: los más parecidos (un número distinto)
