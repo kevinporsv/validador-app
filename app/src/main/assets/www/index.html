@@ -584,6 +584,9 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 .rc{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}.rc1{grid-column:1/-1}.rcd,.rcm{grid-column:1}.rca{grid-column:2;grid-row:2/4;display:flex;gap:6px;align-self:center}.rca button{width:44px;min-height:44px;padding:0;display:grid;place-items:center}.rca span{display:none}.rca svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rpager{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0;text-align:center;line-height:1.2}.rpager button{min-height:44px;padding:0 12px}.rpager button[disabled]{opacity:.35}.rpager>span{flex:1;min-width:0}
 .rfilt{display:grid;gap:8px;margin-bottom:10px}.rsel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.rsel label{font-size:12px}.rsel select{padding-inline:8px;font-size:14px}.rexp{margin-bottom:6px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.rexp>summary{font-weight:600;min-height:32px;display:flex;align-items:center}
+body.vb>header,body.vb #status:empty,body.vb #v-buscar>h2{display:none}
+body.vb #v-buscar .card{position:sticky;top:0;z-index:3;margin-top:4px;padding:10px 12px;gap:4px}
+body.kb .bnav,body.kb #reScan,body.kb #pqBar{display:none!important}
 mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
 .lprint{width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px}.lprint svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:54px;font-size:16px;font-weight:700;border-radius:14px}
@@ -735,7 +738,7 @@ $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) ret
 
 /* ---------- navegación ---------- */
 const VIEWS=['validar','registro','buscar','reportes','bases','reglas','mas'];
-function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); if(v==='buscar'){ bqRun(); setTimeout(()=>$('bq').focus(),50); } window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
+function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); document.body.classList.toggle('vb',v==='buscar'); if(v==='buscar'){ bqRun(); setTimeout(()=>$('bq').focus(),50); } window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
 addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ syncReScan(); }catch{} });
 
 /* ---------- inventarios ---------- */
@@ -2317,6 +2320,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['6.9','Con el teclado abierto se esconde la barra de abajo y lo que escribes queda a la vista; en Buscar el buscador queda fijo arriba con los resultados debajo'],
   ['6.8','Nueva pestaña Buscar: encuentra códigos escribiendo cualquier parte (inicio, medio o final), sin importar guiones ni O/0, I/1; también por descripción; con filtros y botones para validar, elegir o imprimir'],
   ['6.7','Ya no pega el código con la primera palabra de la descripción de abajo (45200M79F21 + ARM)'],
   ['6.6','Ubicaciones escritas a mano con la I como número (B03I0806 leída B0310806) o con O por 0: ahora se toman como ubicación'],
@@ -2512,6 +2516,13 @@ $('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!car
   const box=card.querySelector('.bqAct'); const lab=S.last&&S.last.status==='none'&&S.last.input?S.last.input:'';
   box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="flex:1 1 100%">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val" style="flex:1">Validar este código</button>${prReady()?'<button type="button" class="dark" data-ba="pr" style="flex:1">Imprimir</button>':''}<button type="button" data-ba="copy" style="flex:1">Copiar</button>`;
   box.classList.toggle('hide'); };
+
+// Teclado abierto: se esconde la barra de abajo y lo que se escribe queda arriba, a la vista
+(()=>{ const vv=window.visualViewport; if(!vv) return; let base=Math.max(innerHeight,vv.height);
+  const chk=()=>{ base=Math.max(base,vv.height); const kb=vv.height<base*0.78; document.body.classList.toggle('kb',kb);
+    if(kb){ const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)) setTimeout(()=>a.scrollIntoView({block:a.id==='bq'?'start':'center'}),60); } };
+  vv.addEventListener('resize',chk); addEventListener('orientationchange',()=>{ base=0; setTimeout(chk,300); }); })();
+$('bq').addEventListener('focus',()=>window.scrollTo(0,0));
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
