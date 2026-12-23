@@ -541,7 +541,15 @@ class MainActivity : AppCompatActivity() {
                 .addOnSuccessListener { t ->
                     val lineas = JSONArray()
                     // Derecho: solo el texto dentro del marco. Girado: todo lo leído (el marco no aplica a la imagen girada)
-                    t.textBlocks.forEach { b -> b.lines.forEach { if (extra != 0 || marco.dentro(it.boundingBox)) lineas.put(it.text) } }
+                    // Solo lo que está dentro del marco. En la imagen girada se devuelve cada renglón a su lugar en la imagen derecha
+                    fun enMarco(bb: android.graphics.Rect?): Boolean {
+                        if (bb == null) return false
+                        if (extra == 0) return marco.dentro(bb)
+                        val cx = bb.exactCenterX(); val cy = bb.exactCenterY()
+                        val (x, y) = if (extra == 90) Pair(cy, alto - cx) else Pair(ancho - cy, cx)
+                        return marco.dentro(android.graphics.Rect(x.toInt() - 1, y.toInt() - 1, x.toInt() + 1, y.toInt() + 1))
+                    }
+                    t.textBlocks.forEach { b -> b.lines.forEach { if (enMarco(it.boundingBox)) lineas.put(it.text) } }
                     if (manual) {
                         if (lineas.length() == 0) ponerEstado("No se ve texto dentro del marco: acércate y vuelve a intentar", "bad")
                         else js("window.nativeText && window.nativeText($lineas)")
