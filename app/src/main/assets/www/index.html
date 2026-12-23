@@ -1285,7 +1285,8 @@ function runValidate(text,o={}){
   if(r.status==='none') for(const v of preVars(t).slice(1)){ if(v===t.toUpperCase()) continue; const r2=E.validate(S.ix,v,S.rules,S.learn); if(r2.status==='none') continue;
     r2.input=t; if(r2.status==='ok') r2.status='conv'; r2.notes=[...(r2.notes||[]),v===stripPre(t)&&v!==fixPre(t)?'Se quitó el prefijo '+fixPre(t).slice(0,fixPre(t).length-v.length):'Prefijo leído como '+t.slice(0,3).toUpperCase()+', se tomó como '+v.slice(0,3)]; if(o.sym) r2.sym=o.sym; r=r2; break; }
   // Sin parecidos por el inicio: busca uno que solo cambie letras y números que se confunden (I/1, O/0, S/5…)
-  if(r.status==='none'&&!(r.similar||[]).length){ const m=confMatch(t); if(m){ r.similar=[{row:m.row}]; r.notes=[...(r.notes||[]),'Parecido: cambia letras por números que se confunden (I/1, O/0, S/5…)']; } }
+  // Letra y número que se confunden (I/1, O/0, Z/2, S/5…): es el mismo código, se toma directo
+  if(r.status==='none'){ const m=confMatch(t); if(m){ const rc=confResult(t,m); rc.notes=[...rc.notes,'La etiqueta tiene letra y número que se confunden (I/1, O/0, Z/2, S/5…)']; if(o.sym) rc.sym=o.sym; r=rc; } }
   // Código escrito a mano: un número que se confunde al escribir (7 que es 1, 9 que es 4…) va primero en los parecidos
   if(r.status==='none'){ const h=handMatch(t); if(h){ const have=new Set(h.all.map(x=>x.c)); r.similar=[...h.all.map(row=>({row})),...(r.similar||[]).filter(x=>!have.has(x.row.c))]; r.notes=[...(r.notes||[]),'Parecido por letra a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']; } }
   if(r.status==='none' && LOC_RE.test(t) && !LOTE_RE.test(t)){ $('q').value=''; nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; focusQ(f); return; }
@@ -1376,6 +1377,7 @@ window.nativePhoto=data=>{
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
   for(const t of toks){ const r=valid(t); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status==='multi'&&hints.length){ best.matches.sort((a,b)=>hintScore(b.row,hints)-hintScore(a.row,hints)); best.notes=[...(best.notes||[]),'Ordenado por la descripción de la etiqueta ('+hints.slice(0,3).join(', ')+')']; }
+  if(!best||best.status==='none') for(const t of toks){ const m=confMatch(t); if(m){ best=confResult(t,m); break; } }
   if(best&&best.status!=='none'){ const b=bars.find(x=>x.v===best.input); if(b) best.sym=SYM[b.fmt]||b.fmt; $('q').value=best.input; handle(best,{focus:false,scroll:true}); return; }
   // 2) Parecidos (también escrito a mano), ordenados por la descripción
   let cand=null;
@@ -1430,7 +1432,7 @@ function valid(t){ const r=E.validate(S.ix,t,S.rules,S.learn); const raw=DER.get
   if(raw&&raw!==t&&r.status!=='none'){ r.input=raw; if(r.status==='ok') r.status='conv'; r.notes=[...(r.notes||[]),`Leído como ${raw}: se tomó como ${t}`]; }
   return r; }
 function ocrCands(lines,min,lotes){ const base=lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]);
-  for(let i=0;i+1<lines.length;i++) base.push((lines[i]+lines[i+1]).replace(/\s+/g,''));
+  for(let i=0;i+1<lines.length;i++){ base.push((lines[i]+lines[i+1]).replace(/\s+/g,'')); const a=lines[i].trim().split(/\s+/), b=lines[i+1].trim().split(/\s+/); base.push(a[a.length-1]+b[0]); }
   return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(preVars).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
 const HAND={'1':['7','4'],'7':['1','2'],'4':['9','1'],'9':['4','3','8'],'5':['6','3'],'6':['5','0','8'],'3':['8','9','5'],'8':['3','9','6','0'],'0':['6','8'],'2':['7']};
 function handMatch(c){
@@ -2277,6 +2279,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.7','Letra y número que se confunden en la etiqueta (16101-139Z-00001 = 16101I39Z00001): ahora lo encuentra directo, escrito, con foto o con la cámara'],
   ['5.6','Novedades más cortas: al actualizar solo ves lo más reciente; el resto está en Más'],
   ['5.5','Diseño de etiqueta (Más): arma tu etiqueta con código, barra, descripción, ubicación, existencia, fecha, texto, logo, líneas y recuadros; todas se imprimen así'],
   ['5.4','Imprimir imágenes (Más › Impresión personalizada): logos, avisos o fotos, ajustadas a la etiqueta en blanco y negro'],
