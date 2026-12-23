@@ -1,6 +1,6 @@
 {
-  "versionCode": 46,
-  "versionName": "5.8",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v5.8/validador.apk",
-  "notas": "5.8: prefijo de marca faltante"
+  "versionCode": 47,
+  "versionName": "5.9",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v5.9/validador.apk",
+  "notas": "5.9: parecidos saltando prefijo de marca"
 }
