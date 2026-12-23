@@ -304,6 +304,12 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 callbackArchivo?.onReceiveValue(null)
                 callbackArchivo = filePathCallback
+                val esImagen = params.acceptTypes.any { it.startsWith("image") }
+                if (esImagen) {
+                    val img = Intent(Intent.ACTION_GET_CONTENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/*" }
+                    return try { elegirArchivo.launch(Intent.createChooser(img, "Elige la imagen")); true }
+                    catch (e: Exception) { callbackArchivo = null; false }
+                }
                 val i = Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"

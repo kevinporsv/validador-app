@@ -371,6 +371,16 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div style="flex:0 0 110px"><label for="cusN">Cantidad</label><input id="cusN" type="number" min="1" max="500" value="1" inputmode="numeric"></div>
     </div>
     <p class="small" id="cusInfo" style="margin:0"></p>
+    <div class="row" style="align-items:center"><button type="button" id="cusImgBtn" style="flex:1">🖼 Imprimir una imagen</button><input type="file" id="cusImgIn" accept="image/*" class="hide"></div>
+    <div id="cusImgBox" class="hide" style="display:grid;gap:8px">
+      <canvas id="cusPrev" style="width:100%;max-width:320px;border:1px solid var(--line);border-radius:8px;image-rendering:pixelated;justify-self:center;background:#fff"></canvas>
+      <div class="row" style="align-items:center">
+        <label style="flex:1 1 150px;display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="cusDither"> Foto (tramado)</label>
+        <label style="flex:1 1 150px;display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="cusInv"> Invertir</label>
+      </div>
+      <div><label for="cusTh">Contraste</label><input type="range" id="cusTh" min="40" max="220" value="140" style="width:100%"></div>
+      <button type="button" id="cusImgX">Quitar imagen (volver a texto)</button>
+    </div>
     <div class="row"><button type="button" id="cusAdd" style="flex:1">+ Añadir a la lista</button><button type="button" class="dark" id="cusPrint" style="flex:1">Imprimir</button></div>
   </div>
   <div class="golist">
@@ -1938,6 +1948,7 @@ function zplLabel(it,c,ox=0){
   const code=String(it.c);
   const fit=(avail)=>Math.max(1,Math.min(4,Math.floor(avail/bcMods(code))));
   let z=`^LH${ox},0`;
+  if(it.img){ const g=it.img; return z+`^FO${Math.max(0,Math.round((W-g.w)/2))},${Math.max(0,Math.round((H-g.h)/2+(+c.dy||0)*dpm))}${g.gf}^FS`; }
   if(it.noBar){ // Solo texto: lo más grande que quepa, hasta 3 líneas, centrado
     const words=String(it.c).trim().split(/\s+/), avail=W-2*m;
     let best=null;
@@ -1946,7 +1957,7 @@ function zplLabel(it,c,ox=0){
       for(const w of words){ const t=cur?cur+' '+w:w; if(fits(t)) cur=t; else { if(cur) lines.push(cur); cur=w; } }
       if(cur) lines.push(cur);
       const gs=lines.map(l=>textGF(l,pt,c.tW||'normal',c.dpi,avail)), th=gs.reduce((a,g)=>a+g.h,0)+(gs.length-1)*Math.round(dpm*0.6);
-      if(lines.length<=3&&th<=H-2*m-Math.abs(+c.dy||0)*dpm*2&&lines.every(l=>fits(l))){ best={gs,th}; break; }
+      if(lines.length<=3&&th<=H-2*m-Math.abs(+c.dy||0)*dpm&&lines.every(l=>fits(l))){ best={gs,th}; break; }
     }
     if(!best) best={gs:[textGF(String(it.c).slice(0,40),7,'normal',c.dpi,W-2*m)],th:0};
     let y=Math.max(0,Math.round((H-best.th)/2+(+c.dy||0)*dpm));
@@ -2060,28 +2071,31 @@ function pqUI(){ const n=S.pq.length;
   b.classList.toggle('hide',!n||!NATIVE); if(!n) return;
   $('pqTxt').textContent=`${n} ${n===1?'etiqueta':'etiquetas'} en la lista`; $('pqGo').textContent='Imprimir'; }
 async function pqPrint(slots){ if(!slots.length) return true;
-  const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1,noBar:!!x.noBar})));
+  const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1,noBar:!!x.noBar,img:x.img||null})));
   if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now()}); } }
   return ok; }
 // Lista de impresión: se van añadiendo etiquetas y salen todas al tocar Imprimir.
 // Si la última fila queda incompleta (rollo de 2), se repite la última etiqueta para no dejar una en blanco.
 async function queueAdd(items,auto){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
-  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar});
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null});
   const across=Math.max(1,+prCfg().across||1);
   if(auto){ const full=Math.floor(S.pq.length/across)*across; if(full){ const send=S.pq.slice(0,full); S.pq=S.pq.slice(full); pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } return; } }
   pqSave(); status(`${S.pq.length} ${S.pq.length===1?'etiqueta':'etiquetas'} en la lista. Añade más o toca Imprimir.`,'ok');
 }
 async function printNow(items=[]){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
-  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar});
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null});
   const orig=S.pq.slice(), send=orig.slice(); if(!send.length) return; const across=Math.max(1,+prCfg().across||1);
   while(send.length%across){ const l=send[send.length-1]; send.push({...l,id:null}); }
   S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=orig; pqSave(); }
 }
 async function queueFlush(){ return printNow(); }
 // Impresión personalizada: cualquier código o texto, con barra o sin ella
-function cusItem(){ const t=$('cusTxt').value.trim(); if(!t){ status('Escribe el código o texto a imprimir.','bad'); $('cusTxt').focus(); return null; }
+function cusItem(){
+  if(S.cusGF){ if(prCfg().lang!=='zpl'){ status('Las imágenes solo se imprimen en impresoras ZPL (como la Honeywell).','bad'); return null; }
+    return {c:'IMAGEN',d:'',n:Math.max(1,Math.min(500,parseInt($('cusN').value,10)||1)),img:S.cusGF}; }
+  const t=$('cusTxt').value.trim(); if(!t){ status('Escribe el código o texto a imprimir.','bad'); $('cusTxt').focus(); return null; }
   const bar=$('cusBar').checked;
   if(bar&&/[^\x20-\x7E]/.test(t)){ status('La barra no admite tildes ni ñ: quítalas o imprime sin barra.','bad'); return null; }
   if(bar&&t.length>30){ status('Para barra usa máximo 30 caracteres.','bad'); return null; }
@@ -2091,7 +2105,32 @@ function cusInfo(){ const t=$('cusTxt').value.trim(); let h='';
     h=m?(r.status==='ok'?`✓ Está en la base: ${esc(m.row.d||'')} · exist. ${esc(m.row.q??'')}`:`En la base aparece como <code>${esc(m.row.c)}</code> (${esc(m.row.d||'')}). Se imprimirá tal como lo escribiste.`):'No está en la base: se imprime tal cual.'; }
   $('cusInfo').innerHTML=h; }
 $('cusTxt').oninput=cusInfo; $('cusBar').onchange=cusInfo;
-$('cusAdd').onclick=async()=>{ const it=cusItem(); if(!it) return; if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad'); const n=it.n; for(let i=0;i<n;i++) S.pq.push({c:it.c,d:'',loc:'',id:null,noBar:it.noBar}); pqSave(); status(`${n} ${n===1?'etiqueta añadida':'etiquetas añadidas'} a la lista (${S.pq.length} en total).`,'ok'); };
+// Imagen: se ajusta a la etiqueta y se pasa a blanco y negro (umbral o tramado para fotos)
+function cusImgRender(){ const im=S.cusImg; if(!im) return; const c=prCfg(), dpm=c.dpi/25.4, m=Math.round(1*dpm);
+  const W=Math.round(c.w*dpm)-2*m, H=Math.round(c.h*dpm)-2*m-Math.round(Math.abs(+c.dy||0)*dpm), k=Math.min(W/im.naturalWidth,H/im.naturalHeight);
+  const w=Math.max(8,Math.round(im.naturalWidth*k)), h=Math.max(8,Math.round(im.naturalHeight*k));
+  const cv=$('cusPrev'); cv.width=w; cv.height=h; const g=cv.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(im,0,0,w,h);
+  const id=g.getImageData(0,0,w,h), d=id.data, th=+$('cusTh').value, dith=$('cusDither').checked, inv=$('cusInv').checked, L=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++){ const a=d[i*4+3]/255; let v=(0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2])*a+255*(1-a); L[i]=inv?255-v:v; }
+  const bpr=Math.ceil(w/8), bits=new Uint8Array(bpr*h);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=y*w+x, old=L[i], blk=old<th, nv=blk?0:255;
+    if(blk) bits[y*bpr+(x>>3)]|=128>>(x&7);
+    if(dith){ const e=old-nv; if(x+1<w) L[i+1]+=e*7/16; if(y+1<h){ if(x>0) L[i+w-1]+=e*3/16; L[i+w]+=e*5/16; if(x+1<w) L[i+w+1]+=e/16; } }
+    const o=i*4; d[o]=d[o+1]=d[o+2]=blk?0:255; d[o+3]=255; }
+  g.putImageData(id,0,0);
+  let hex=''; for(const b of bits) hex+=(b<16?'0':'')+b.toString(16).toUpperCase();
+  S.cusGF={gf:`^GFA,${bits.length},${bits.length},${bpr},${hex}`,w,h};
+  $('cusInfo').textContent=`Imagen lista: ${(w/dpm).toFixed(1)} × ${(h/dpm).toFixed(1)} mm, centrada en la etiqueta.`; }
+$('cusImgBtn').onclick=()=>$('cusImgIn').click();
+$('cusImgIn').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const im=new Image();
+  im.onload=()=>{ S.cusImg=im; $('cusImgBox').classList.remove('hide'); $('cusTxt').disabled=true; $('cusBar').disabled=true;
+    // Fotos (muchos tonos) con tramado; logos y dibujos con umbral
+    const t=document.createElement('canvas'); t.width=t.height=32; const tg=t.getContext('2d'); tg.drawImage(im,0,0,32,32); const px=tg.getImageData(0,0,32,32).data; let mid=0; for(let i=0;i<px.length;i+=4){ const v=(px[i]+px[i+1]+px[i+2])/3; if(v>40&&v<215) mid++; }
+    $('cusDither').checked=mid>32*32*0.35; cusImgRender(); };
+  im.onerror=()=>status('No se pudo abrir la imagen.','bad'); im.src=URL.createObjectURL(f); e.target.value=''; };
+for(const id of ['cusDither','cusInv','cusTh']) $(id).addEventListener('input',cusImgRender);
+$('cusImgX').onclick=()=>{ S.cusImg=null; S.cusGF=null; $('cusImgBox').classList.add('hide'); $('cusTxt').disabled=false; $('cusBar').disabled=false; cusInfo(); };
+$('cusAdd').onclick=async()=>{ const it=cusItem(); if(!it) return; if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad'); const n=it.n; for(let i=0;i<n;i++) S.pq.push({c:it.c,d:'',loc:'',id:null,noBar:it.noBar,img:it.img||null}); pqSave(); status(`${n} ${n===1?'etiqueta añadida':'etiquetas añadidas'} a la lista (${S.pq.length} en total).`,'ok'); };
 $('cusPrint').onclick=()=>{ const it=cusItem(); if(it) printNow([it]); };
 function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
@@ -2214,6 +2253,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.4','Imprimir imágenes (Más › Impresión personalizada): logos, avisos o fotos, ajustadas a la etiqueta en blanco y negro'],
   ['5.3','Impresión personalizada (Más): imprime cualquier código o texto, con barra o sin ella, y la cantidad que quieras'],
   ['5.2','También con la cámara en vivo: si leyó letras confundidas (D por 0, 5 por S) y el número de parte está en otro código con existencia, te muestra los dos'],
   ['5.1','Si el número de parte está en más de un código con existencia (ej. P16E034001-SLIF-00030 → 20BE034001SLIF y 034001SLIF0030), ya no elige uno solo: te muestra los dos para escoger por la descripción'],
