@@ -2277,6 +2277,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.6','Novedades más cortas: al actualizar solo ves lo más reciente; el resto está en Más'],
   ['5.5','Diseño de etiqueta (Más): arma tu etiqueta con código, barra, descripción, ubicación, existencia, fecha, texto, logo, líneas y recuadros; todas se imprimen así'],
   ['5.4','Imprimir imágenes (Más › Impresión personalizada): logos, avisos o fotos, ajustadas a la etiqueta en blanco y negro'],
   ['5.3','Impresión personalizada (Más): imprime cualquier código o texto, con barra o sin ella, y la cantidad que quieras'],
@@ -2313,11 +2314,15 @@ const NEWS=[
   ['1.4','El lote (Batch NO) ya no se toma como ubicación · Corregir ubicación de varios registros'],
 ];
 const verN=v=>String(v||'0').split('.').map(Number).reduce((a,x)=>a*1000+(x||0),0);
-function newsRender(){ $('newsList').innerHTML=NEWS.map(([v,t])=>`<p style="margin:4px 0"><b>${esc(v)}</b> · ${esc(t)}</p>`).join(''); }
+function newsRender(){ const row=([v,t])=>`<p style="margin:4px 0"><b>${esc(v)}</b> · ${esc(t)}</p>`;
+  $('newsList').innerHTML=NEWS.slice(0,5).map(row).join('')+(NEWS.length>5?`<details style="margin-top:6px"><summary>Ver anteriores (${NEWS.length-5})</summary>${NEWS.slice(5).map(row).join('')}</details>`:''); }
 async function newsShow(){ let v=''; try{ v=Android.version(); }catch{} if(!v) return; const last=lsGet('verSeen','');
   lsSet('verSeen',v); if(!last||last===v) return;
   const nuevas=NEWS.filter(([x])=>verN(x)>verN(last)&&verN(x)<=verN(v)); if(!nuevas.length) return;
-  await ask(`Novedades de la versión ${v}:\n\n${nuevas.map(([x,t])=>'• '+t.split(' · ').join('\n• ')).join('\n')}`); }
+  // Solo lo más reciente y corto; el resto queda en Más › Novedades
+  const corto=t=>{ const x=t.split(/[:(]/)[0].trim(); return x.length>90?x.slice(0,88)+'…':x; };
+  const top=nuevas.slice(0,3), resto=nuevas.length-top.length;
+  await ask(`Novedades de la versión ${v}:\n\n${top.map(([x,t])=>'• '+corto(t)).join('\n')}${resto?`\n\n…y ${resto} ${resto===1?'mejora más':'mejoras más'} en Más › Novedades.`:''}`); }
 function setupMas(){
   document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
   $('natNote').textContent=NATIVE?'':'Impresora directa, Firebase y actualizaciones están en la app Android.';
