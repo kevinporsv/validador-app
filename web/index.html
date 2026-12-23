@@ -1437,7 +1437,8 @@ function ocrCands(lines,min,lotes){ const base=lines.flatMap(l=>[l.replace(/\s+/
   const shorts=[...new Set(lines.flatMap(l=>l.split(/\s+/)).map(x=>x.toUpperCase().replace(/[^0-9A-Z]/g,'')).filter(x=>/^(?=.*[A-Z])(?=.*[0-9])[0-9A-Z]{3}$/.test(x)))].slice(0,3);
   const longs=[...new Set(lines.map(l=>l.replace(/\s+/g,'').replace(/-[A-Z]{2,4}$/i,'')).filter(x=>(x.match(/\d/g)||[]).length>=7))].slice(0,4);
   for(const a of shorts) for(const b of longs) base.push(a+b);
-  for(let i=0;i+1<lines.length;i++){ base.push((lines[i]+lines[i+1]).replace(/\s+/g,'')); const a=lines[i].trim().split(/\s+/), b=lines[i+1].trim().split(/\s+/); base.push(a[a.length-1]+b[0]); }
+  const isLocTxt=x=>LOC_RE.test(String(x).replace(/[\s-]+/g,'')), nz2=x=>String(x).toUpperCase().replace(/[^0-9A-Z]/g,'');
+  for(let i=0;i+1<lines.length;i++){ if(isLocTxt(lines[i])||isLocTxt(lines[i+1])||E.lev(nz2(lines[i]),nz2(lines[i+1]))<=Math.max(2,nz2(lines[i]).length*0.3)) continue; base.push((lines[i]+lines[i+1]).replace(/\s+/g,'')); const a=lines[i].trim().split(/\s+/), b=lines[i+1].trim().split(/\s+/); base.push(a[a.length-1]+b[0]); }
   return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(preVars).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
 const HAND={'1':['7','4'],'7':['1','2'],'4':['9','1'],'9':['4','3','8'],'5':['6','3'],'6':['5','0','8'],'3':['8','9','5'],'8':['3','9','6','0'],'0':['6','8'],'2':['7']};
 function handMatch(c){
@@ -1466,12 +1467,14 @@ function confMatch(c){
 window.nativeTextAuto=lines=>{
   if(!S.ix||!S.live) return;
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
-  { const t0=Date.now(); S.ocrMem=(S.ocrMem||[]).filter(m=>t0-m.t<3000); const extra=S.ocrMem.map(m=>m.l).filter(l=>!lines.includes(l)); for(const l of lines) S.ocrMem.push({l,t:t0}); if(S.ocrMem.length>40) S.ocrMem=S.ocrMem.slice(-40); lines=[...lines,...extra.slice(-8)]; }
+  { const t0=Date.now(); S.ocrMem=(S.ocrMem||[]).filter(m=>t0-m.t<3000); const nz=x=>x.toUpperCase().replace(/[^0-9A-Z]/g,''); const extra=[...new Set(S.ocrMem.map(m=>m.l))].filter(l=>!lines.some(c=>c===l||E.lev(nz(c),nz(l))<=Math.max(2,nz(l).length*0.3))); for(const l of lines) S.ocrMem.push({l,t:t0}); if(S.ocrMem.length>40) S.ocrMem=S.ocrMem.slice(-40); S.curLines=lines.slice(); lines=[...lines,...extra.filter(l=>!LOC_RE.test(l.replace(/[\s-]+/g,''))).slice(-8)]; }
   setReadCtx(lines);
   const now=Date.now(), cur=$('loc').value.trim().toUpperCase();
   const lotes=loteTokens(lines);
-  for(const l of lines){ const c=locOf(l,lotes);
-    if(c&&!S.ix.byKey.has(E.key(c))&&c!==cur){ try{ Android.beep(); }catch{} nativeSay('Ubicación '+c,'loc'); setLoc(c,'leída de la etiqueta'); return; } }
+  for(const l of (S.curLines||lines)){ const c=locOf(l,lotes);
+    // Relectura de la misma ubicación con una letra distinta (A03I0704 leída como A03E0704/A03T0704): no se cambia
+    if(c&&cur&&c!==cur&&E.lev(c,cur)<=1&&now-(S.locT||0)<10000){ S.locT=now; continue; }
+    if(c&&!S.ix.byKey.has(E.key(c))&&c!==cur){ S.locT=now; try{ Android.beep(); }catch{} nativeSay('Ubicación '+c,'loc'); setLoc(c,'leída de la etiqueta'); return; } }
   const cands=ocrCands(lines,6,lotes);
   let best=null;
   for(const c of cands){ const r=valid(c); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
@@ -1484,7 +1487,7 @@ window.nativeTextAuto=lines=>{
     if(!sim) for(const c of cands){ if((c.match(/\d/g)||[]).length<6) continue; const h=handMatch(c); if(h){ sim={input:c,status:'none',matches:[],others:[],similar:h.all.map(row=>({row})),notes:['Escrito a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']}; break; } }
     // Ninguno está en la base: igual se muestra lo leído (número largo, con el prefijo escrito a mano si lo hay), sin registrarlo
     if(!sim){ const sc=c=>(c.replace(/[^0-9]/g,'').length)+(/^(?=[0-9A-Z]{3})(?=.{0,2}[A-Z])[0-9A-Z]{3}\d{7,}/i.test(c.replace(/[^0-9A-Z]/gi,''))?6:0)-(/[a-z]{3}/.test(c)?4:0);
-      const c0=cands.filter(c=>(c.match(/\d/g)||[]).length>=8).sort((a,b)=>sc(b)-sc(a))[0];
+      const c0=cands.filter(c=>(c.match(/\d/g)||[]).length>=8&&!/[A-Z]{1,2}\d{2}[A-Z]\d{3,4}/i.test(c.replace(/[\s-]+/g,''))).sort((a,b)=>sc(b)-sc(a))[0];
       if(c0){ const r=E.validate(S.ix,c0,S.rules,S.learn); sim={...r,input:c0,status:'none',matches:[],others:[],notes:[...(r.notes||[]),'Leído con la cámara: no está en la base']}; } }
     if(!sim){ S.txtSim=null; return; }
     const k='S'+E.norm(sim.input);
@@ -2290,6 +2293,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['6.4','Ubicaciones escritas a mano (A03I0704) ya no se mezclan con el código ni salen como “no está en la base”'],
   ['6.3','Más ordenado: cada sección es una opción del menú (como Bases y Reglas) y se abre en su propia pantalla'],
   ['6.2','Cámara con modos: toca el botón de modo para elegir Barras, Texto (escrito o impreso, también de lado) o Barras+Texto'],
   ['6.1','Texto auto lee también lo escrito de lado (prueba la imagen girada) y une un prefijo escrito a mano como 70U con el número impreso'],
