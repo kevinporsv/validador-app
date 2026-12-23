@@ -2320,6 +2320,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.0','Buscar: “+ Añadir a la lista” en cada resultado para juntar varios y luego imprimirlos todos de una vez'],
   ['6.9','Con el teclado abierto se esconde la barra de abajo y lo que escribes queda a la vista; en Buscar el buscador queda fijo arriba con los resultados debajo'],
   ['6.8','Nueva pestaña Buscar: encuentra códigos escribiendo cualquier parte (inicio, medio o final), sin importar guiones ni O/0, I/1; también por descripción; con filtros y botones para validar, elegir o imprimir'],
   ['6.7','Ya no pega el código con la primera palabra de la descripción de abajo (45200M79F21 + ARM)'],
@@ -2509,12 +2510,13 @@ $('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!car
   if(act){ const a=act.dataset.ba;
     if(a==='val'){ location.hash='#validar'; $('q').value=r.c; runValidate(r.c,{focus:false,scroll:true}); }
     if(a==='lab'){ const lab=S.last.input; if(await ask(`¿La pieza con la etiqueta ${lab} es ${r.c} (${r.d})? Se registra como elegido a mano y la app recordará esta equivalencia.`)){ location.hash='#validar'; register(r,'manual',lab,{r:{steps:['elegido en Buscar']}}); } }
-    if(a==='pr') printNow([{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null}]);
+    if(a==='pr'){ const add=card.querySelector('[data-ba="add"]'); printNow(add&&add.disabled?[]:[{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null}]); }
+    if(a==='add'){ await queueAdd([{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null,n:1}]); act.textContent='✓ En la lista'; act.disabled=true; const pb=card.querySelector('[data-ba="pr"]'); if(pb) pb.textContent=`Imprimir (${S.pq.length})`; status(`${r.c} añadido a la lista (${S.pq.length}). Toca Imprimir abajo cuando termines.`,'ok'); }
     if(a==='copy'){ try{ await navigator.clipboard.writeText(r.c); status('Código copiado.','ok'); }catch{ status(r.c,'ok'); } }
     return; }
   card.parentElement.querySelectorAll('.bqAct').forEach(x=>{ if(x!==card.querySelector('.bqAct')) x.classList.add('hide'); });
   const box=card.querySelector('.bqAct'); const lab=S.last&&S.last.status==='none'&&S.last.input?S.last.input:'';
-  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="flex:1 1 100%">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val" style="flex:1">Validar este código</button>${prReady()?'<button type="button" class="dark" data-ba="pr" style="flex:1">Imprimir</button>':''}<button type="button" data-ba="copy" style="flex:1">Copiar</button>`;
+  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="flex:1 1 100%">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val" style="flex:1">Validar este código</button>${prReady()?`<button type="button" data-ba="add" style="flex:1 1 45%">+ Añadir a la lista</button><button type="button" class="dark" data-ba="pr" style="flex:1 1 45%">${S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir'}</button>`:''}<button type="button" data-ba="copy" style="flex:1">Copiar</button>`;
   box.classList.toggle('hide'); };
 
 // Teclado abierto: se esconde la barra de abajo y lo que se escribe queda arriba, a la vista
