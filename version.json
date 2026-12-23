@@ -1,6 +1,6 @@
 {
-  "versionCode": 38,
-  "versionName": "5.0",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v5.0/validador.apk",
-  "notas": "5.0: foto con correcciones de escritos a mano y prefijos"
+  "versionCode": 39,
+  "versionName": "5.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v5.1/validador.apk",
+  "notas": "5.1: mismo número de parte en varios códigos"
 }
