@@ -118,6 +118,7 @@ class MainActivity : AppCompatActivity() {
     private val lectorTexto = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     private val pedirTexto = AtomicBoolean(false)
     @Volatile private var textoAuto = false
+    private var giroOcr = 0
     @Volatile private var ultimoOcr = 0L
     @Volatile private var ultimoValor = ""
     @Volatile private var ultimoTiempo = 0L
@@ -523,14 +524,17 @@ class MainActivity : AppCompatActivity() {
         val ahoraA = System.currentTimeMillis()
         val manual = pedirTexto.getAndSet(false)
         // Texto automático: solo cuando no se ha visto una barra en el último segundo y medio, una vez por segundo
-        val auto = !manual && textoAuto && ahoraA - ultimaDeteccion > 1500 && ahoraA - ultimoOcr > 1000
+        val auto = !manual && textoAuto && ahoraA - ultimaDeteccion > 1500 && ahoraA - ultimoOcr > 700
         if (manual || auto) {
             ultimoOcr = ahoraA
-            lectorTexto.process(imagen)
+            // Lo escrito de lado también se lee: cada lectura automática prueba otra orientación (derecho, girado a un lado y al otro)
+            val extra = if (manual) 0 else listOf(0, 90, 270)[(giroOcr++) % 3]
+            val img = if (extra == 0) imagen else InputImage.fromMediaImage(media, (rot + extra) % 360)
+            lectorTexto.process(img)
                 .addOnSuccessListener { t ->
                     val lineas = JSONArray()
-                    // Solo el texto que está dentro del marco
-                    t.textBlocks.forEach { b -> b.lines.forEach { if (marco.dentro(it.boundingBox)) lineas.put(it.text) } }
+                    // Derecho: solo el texto dentro del marco. Girado: todo lo leído (el marco no aplica a la imagen girada)
+                    t.textBlocks.forEach { b -> b.lines.forEach { if (extra != 0 || marco.dentro(it.boundingBox)) lineas.put(it.text) } }
                     if (manual) {
                         if (lineas.length() == 0) ponerEstado("No se ve texto dentro del marco: acércate y vuelve a intentar", "bad")
                         else js("window.nativeText && window.nativeText($lineas)")

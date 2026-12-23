@@ -1430,6 +1430,10 @@ function valid(t){ const r=E.validate(S.ix,t,S.rules,S.learn); const raw=DER.get
   if(raw&&raw!==t&&r.status!=='none'){ r.input=raw; if(r.status==='ok') r.status='conv'; r.notes=[...(r.notes||[]),`Leído como ${raw}: se tomó como ${t}`]; }
   return r; }
 function ocrCands(lines,min,lotes){ const base=lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]);
+  // Prefijo corto escrito a mano (70U, 20A…) aparte del número impreso: se prueban juntos
+  const shorts=[...new Set(lines.flatMap(l=>l.split(/\s+/)).map(x=>x.toUpperCase().replace(/[^0-9A-Z]/g,'')).filter(x=>/^(?=.*[A-Z])(?=.*[0-9])[0-9A-Z]{3}$/.test(x)))].slice(0,3);
+  const longs=[...new Set(lines.map(l=>l.replace(/\s+/g,'').replace(/-[A-Z]{2,4}$/i,'')).filter(x=>(x.match(/\d/g)||[]).length>=7))].slice(0,4);
+  for(const a of shorts) for(const b of longs) base.push(a+b);
   for(let i=0;i+1<lines.length;i++){ base.push((lines[i]+lines[i+1]).replace(/\s+/g,'')); const a=lines[i].trim().split(/\s+/), b=lines[i+1].trim().split(/\s+/); base.push(a[a.length-1]+b[0]); }
   return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(preVars).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
 const HAND={'1':['7','4'],'7':['1','2'],'4':['9','1'],'9':['4','3','8'],'5':['6','3'],'6':['5','0','8'],'3':['8','9','5'],'8':['3','9','6','0'],'0':['6','8'],'2':['7']};
@@ -1458,7 +1462,9 @@ function confMatch(c){
 // Texto automático: solo actúa si encuentra un código que existe en la base (exacto o convertible)
 window.nativeTextAuto=lines=>{
   if(!S.ix||!S.live) return;
-  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean); setReadCtx(lines);
+  lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
+  { const t0=Date.now(); S.ocrMem=(S.ocrMem||[]).filter(m=>t0-m.t<3000); const extra=S.ocrMem.map(m=>m.l).filter(l=>!lines.includes(l)); for(const l of lines) S.ocrMem.push({l,t:t0}); if(S.ocrMem.length>40) S.ocrMem=S.ocrMem.slice(-40); lines=[...lines,...extra.slice(-8)]; }
+  setReadCtx(lines);
   const now=Date.now(), cur=$('loc').value.trim().toUpperCase();
   const lotes=loteTokens(lines);
   for(const l of lines){ const c=locOf(l,lotes);
@@ -1473,6 +1479,10 @@ window.nativeTextAuto=lines=>{
     let sim=null;
     for(const c of cands){ if((c.match(/\d/g)||[]).length<3||E.norm(c).length<8) continue; const r=E.validate(S.ix,c,S.rules,S.learn); const s0=r.similar?.[0]; if(r.status==='multi'){ sim=r; break; } if(s0&&simClose(c,s0.row.c)){ sim=r; break; } }
     if(!sim) for(const c of cands){ if((c.match(/\d/g)||[]).length<6) continue; const h=handMatch(c); if(h){ sim={input:c,status:'none',matches:[],others:[],similar:h.all.map(row=>({row})),notes:['Escrito a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']}; break; } }
+    // Ninguno está en la base: igual se muestra lo leído (número largo, con el prefijo escrito a mano si lo hay), sin registrarlo
+    if(!sim){ const sc=c=>(c.replace(/[^0-9]/g,'').length)+(/^(?=[0-9A-Z]{3})(?=.{0,2}[A-Z])[0-9A-Z]{3}\d{7,}/i.test(c.replace(/[^0-9A-Z]/gi,''))?6:0)-(/[a-z]{3}/.test(c)?4:0);
+      const c0=cands.filter(c=>(c.match(/\d/g)||[]).length>=8).sort((a,b)=>sc(b)-sc(a))[0];
+      if(c0){ const r=E.validate(S.ix,c0,S.rules,S.learn); sim={...r,input:c0,status:'none',matches:[],others:[],notes:[...(r.notes||[]),'Leído con la cámara: no está en la base']}; } }
     if(!sim){ S.txtSim=null; return; }
     const k='S'+E.norm(sim.input);
     // Debe leerse igual dos veces seguidas, para no avisar por una mala lectura
@@ -1481,7 +1491,7 @@ window.nativeTextAuto=lines=>{
     if(S.txt&&S.txt.k===k&&now-S.txt.t<6000){ S.txt.t=now; return; }
     S.txt={k,t:now}; $('q').value=sim.input; showResult(sim); try{ Android.beep(); }catch{}
     const p0=sim.status==='multi'?sim.matches[0]:sim.similar[0];
-    nativeCard({kind:'warn',title:sim.status==='multi'?'Varias coincidencias: elige abajo':'Parecido, no igual: confirma abajo',code:sim.input,desc:p0?`¿${p0.row.c}? ${p0.row.d||''}`:'',extra:'No se registra hasta que alguien lo confirme'}); return;
+    nativeCard({kind:'warn',title:sim.status==='multi'?'Varias coincidencias: elige abajo':!(sim.similar||[]).length?'Leído, pero no está en la base':'Parecido, no igual: confirma abajo',code:sim.input,desc:p0?`¿${p0.row.c}? ${p0.row.d||''}`:'',extra:'No se registra hasta que alguien lo confirme'}); return;
   }
   const k=E.key(best.matches[0].row.c);
   // La misma etiqueta sigue frente a la cámara: no se vuelve a leer
@@ -2277,6 +2287,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['6.1','Texto auto lee también lo escrito de lado (prueba la imagen girada) y une un prefijo escrito a mano como 70U con el número impreso'],
   ['6.0','La cámara corrige O/0 e I/1 en medio de los números al leer códigos escritos a mano (2OD351OOO → 20D351000)'],
   ['5.9','Parecidos también cuando la etiqueta trae el prefijo de la marca delante (70U3397004917 → escobillas 97004…)'],
   ['5.8','Etiquetas que solo traen el número del fabricante (3 397 004 917-HSG): encuentra el código del sistema con el prefijo de la marca (70U3397004917)'],
