@@ -175,7 +175,17 @@
     // Si las reglas guardadas del inventario no lo encuentran, se prueba con las reglas de motos (P16→20B, P06, -000…)
     let viaMoto = false;
     if (!hits.size && rules !== DEFAULT_RULES) { vs = variants(input, DEFAULT_RULES); collect(); viaMoto = hits.size > 0; if (viaMoto) rules = DEFAULT_RULES; }
-    if (!hits.size) return { input, status: 'none', matches: [], similar: similar(ix, input, rules) };
+    // La etiqueta trae solo el número del fabricante y el sistema le antepone la marca (3397004917-HSG → 70U3397004917)
+    if (!hits.size) {
+      const ik = key(input), keys = [...new Set([ik, ik.replace(/[A-Z]{2,4}$/, '')])].filter(k => k.length >= 8 && /\d{6}/.test(k));
+      const found = new Map();
+      for (const k of keys) for (const i of ix.byTail.get(k.slice(-5)) || []) { const rk = key(ix.rows[i].c); if (rk !== k && rk.endsWith(k) && rk.length - k.length <= 4 && /^(?=.*[A-Z])[0-9A-Z]{2,4}$/.test(rk.slice(0, rk.length - k.length))) found.set(i, [`agregar "${rk.slice(0, rk.length - k.length)}" al inicio (prefijo de la marca en el sistema)`, ...(k !== ik ? [`quitar "${ik.slice(k.length)}" del final`] : [])]); }
+      if (found.size) {
+        const ms = [...found].map(([i, steps]) => ({ row: ix.rows[i], steps }));
+        return { input, status: ms.length > 1 ? 'multi' : 'conv', matches: ms, others: [], notes: ['la etiqueta no trae el prefijo de la marca que usa el sistema'], similar: [] };
+      }
+      return { input, status: 'none', matches: [], similar: similar(ix, input, rules) };
+    }
     const min = Math.min(...[...hits.values()].map(s => s.length));
     const matches = [...hits].filter(([, s]) => s.length === min).map(([i, steps]) => ({ row: ix.rows[i], steps }));
     const others = [...hits].filter(([, s]) => s.length > min).map(([i, steps]) => ({ row: ix.rows[i], steps }));
