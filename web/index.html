@@ -363,6 +363,11 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 <section id="v-mas" class="hide">
   <h2 style="font-size:26px;margin-bottom:12px">Más</h2>
   <div style="display:grid;gap:16px;max-width:900px">
+  <div class="card nat" id="dsCard">
+    <h3 style="font-size:20px;margin:0">Diseño de etiqueta</h3>
+    <p class="small" style="margin:0">Arma tu etiqueta (código, barra, descripción, ubicación, texto, logo, líneas) y todas se imprimen así.</p>
+    <button type="button" class="dark" id="dsOpen">Abrir el editor de diseño</button>
+  </div>
   <div class="card nat" id="cusCard">
     <h3 style="font-size:20px;margin:0">Impresión personalizada</h3>
     <p class="small" style="margin:0">Cualquier código o texto, con barra o sin ella. No se guarda en el registro.</p>
@@ -434,7 +439,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div><label for="prDpi">Resolución</label><select id="prDpi"><option value="203">203 dpi (8 puntos/mm)</option><option value="300">300 dpi (12 puntos/mm)</option></select></div>
       <div><label for="prW">Ancho etiqueta (mm)</label><input id="prW" type="number" value="50" inputmode="decimal"></div>
       <div><label for="prH">Alto etiqueta (mm)</label><input id="prH" type="number" value="25" inputmode="decimal"></div>
-      <div><label for="prOpt">Contenido</label><select id="prOpt"><option value="desc">Código + descripción</option><option value="descloc">Código + ubicación + descripción</option><option value="code">Solo código</option><option value="lm">Código arriba + barra (como LabelMatrix)</option></select></div>
+      <div><label for="prOpt">Contenido</label><select id="prOpt"><option value="desc">Código + descripción</option><option value="descloc">Código + ubicación + descripción</option><option value="code">Solo código</option><option value="lm">Código arriba + barra (como LabelMatrix)</option><option value="design">Mi diseño (Más › Diseño de etiqueta)</option></select></div>
       <div class="prLmBox"><label for="prTW">Letra del código</label><select id="prTW"><option value="normal">Normal (como Arial)</option><option value="bold">Negrita</option></select></div>
       <div class="prLmBox"><label for="prTPt">Tamaño de letra (pt)</label><input id="prTPt" type="number" step="0.5" min="6" max="28" value="12" inputmode="decimal"></div>
       <div class="prLmBox"><label for="prBH">Alto de la barra (mm)</label><input id="prBH" type="number" step="0.1" min="4" max="20" value="10.9" inputmode="decimal"></div>
@@ -580,6 +585,23 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
   <label for="pinIn" class="hide">PIN</label><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:24px;letter-spacing:.3em;text-align:center">
   <div class="row" style="justify-content:flex-end"><button type="button" id="pinNo">Cancelar</button><button type="submit" class="pri">Aceptar</button></div>
 </form></div>
+<div id="dsDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="dsTitle" style="position:fixed;inset:0;background:var(--bg);z-index:12;overflow:auto;padding:12px 14px 40px">
+  <div style="max-width:620px;margin:0 auto;display:grid;gap:12px">
+    <div class="row" style="align-items:center"><h2 id="dsTitle" style="flex:1;margin:0;font-size:22px">Diseño de etiqueta</h2><button type="button" class="pri" id="dsClose">Listo</button></div>
+    <div style="background:#e2e8f0;border-radius:12px;padding:10px;position:sticky;top:0;z-index:2;box-shadow:0 4px 12px #0002"><canvas id="dsCv" style="width:100%;display:block;background:#fff;touch-action:none;image-rendering:pixelated;border-radius:4px"></canvas></div>
+    <p class="small" style="margin:0">Así sale impresa (blanco y negro, tamaño real de la etiqueta). Toca un elemento para seleccionarlo y arrástralo para moverlo.</p>
+    <div class="row"><div style="flex:1 1 180px"><label for="dsTry">Probar con el código</label><input id="dsTry" autocomplete="off" autocapitalize="characters" placeholder="El último registrado"></div>
+      <div style="flex:1 1 160px"><label for="dsTpl">Empezar de una plantilla</label><select id="dsTpl"><option value="">Elegir…</option><option value="lm">Como LabelMatrix</option><option value="desc">Con descripción</option><option value="loc">Con ubicación</option><option value="big">Código grande</option></select></div></div>
+    <div class="card" id="dsProps" style="margin:0;display:grid;gap:10px"></div>
+    <div><b>Agregar</b><div class="row" id="dsAddBtns" style="margin-top:6px">
+      <button type="button" data-add="text:c">Código</button><button type="button" data-add="bar">Barra</button><button type="button" data-add="text:d">Descripción</button><button type="button" data-add="text:loc">Ubicación</button>
+      <button type="button" data-add="text:q">Existencia</button><button type="button" data-add="text:date">Fecha</button><button type="button" data-add="text:by">Quién</button><button type="button" data-add="text">Texto fijo</button>
+      <button type="button" data-add="img">Imagen / logo</button><button type="button" data-add="line">Línea</button><button type="button" data-add="box">Recuadro</button></div>
+      <input type="file" id="dsImgIn" accept="image/*" class="hide"></div>
+    <label style="display:flex;gap:10px;align-items:center;min-height:48px;font-weight:600"><input type="checkbox" id="dsUse"> Imprimir todas las etiquetas con este diseño</label>
+    <button type="button" id="dsTest">Imprimir una de prueba</button>
+  </div>
+</div>
 <div id="bcDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="bcCode" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9"><div class="box" style="background:var(--bg);border-radius:12px;padding:20px;max-width:480px;width:100%;display:grid;gap:10px">
   <div class="code" id="bcCode"></div><div class="desc" id="bcDesc"></div><div class="small" id="bcInfo"></div>
   <div class="bc"><svg id="bcBig"></svg></div>
@@ -1959,6 +1981,7 @@ function zplLabel(it,c,ox=0){
     let y=Math.max(0,Math.round((H-best.th)/2+(+c.dy||0)*dpm));
     for(const g of best.gs){ z+=`^FO${Math.max(0,Math.round((W-g.w)/2))},${y}${g.gf}^FS`; y+=g.h+Math.round(dpm*0.6); }
     return z; }
+  if(c.opt==='design'&&!it.isLoc) return z+`^FO0,0${dsGF(it,c)}^FS`;
   if(it.isLoc){ const fs=Math.round(H*0.3), bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
     return z+`^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
   if(c.opt==='lm'){ // Como LabelMatrix: código arriba y barra Code 128 debajo, centrados; letra, tamaños y posición ajustables
@@ -2045,6 +2068,7 @@ async function printItems(items){
   if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
   const c=prCfg(), total=items.reduce((a,b)=>a+Math.max(1,b.n||1),0);
   try{ await document.fonts?.load(`400 34px Inter`); await document.fonts?.load(`700 34px Inter`); }catch{}
+  if(c.opt==='design'){ if(c.lang!=='zpl'){ status('Tu diseño solo se imprime en impresoras ZPL (como la Honeywell).','bad'); return false; } await dsPreload(); }
   const data=buildPrint(items,c);
   status(`Enviando ${total} etiquetas a la impresora…`);
   const r=await sendPrint(data);
@@ -2249,6 +2273,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.5','Diseño de etiqueta (Más): arma tu etiqueta con código, barra, descripción, ubicación, existencia, fecha, texto, logo, líneas y recuadros; todas se imprimen así'],
   ['5.4','Imprimir imágenes (Más › Impresión personalizada): logos, avisos o fotos, ajustadas a la etiqueta en blanco y negro'],
   ['5.3','Impresión personalizada (Más): imprime cualquier código o texto, con barra o sin ella, y la cantidad que quieras'],
   ['5.2','También con la cámara en vivo: si leyó letras confundidas (D por 0, 5 por S) y el número de parte está en otro código con existencia, te muestra los dos'],
@@ -2369,6 +2394,109 @@ status('Conectando…');
   syncUI();
   listInvs(); setupMas();
 })();
+// ===== Diseño de etiqueta: el usuario arma la etiqueta y todas se imprimen así (lo que ve es lo que sale) =====
+const DS_FIELDS={c:'Código',d:'Descripción',loc:'Ubicación',q:'Existencia',date:'Fecha',by:'Quién',fix:'Texto fijo'};
+const DS_TPL={
+  lm:{name:'Como LabelMatrix',els:[{t:'text',f:'c',x:1,y:2.5,w:48,pt:12,al:'c',lines:1,fit:1},{t:'bar',f:'c',x:1,y:8,w:48,h:10.9,al:'c'}]},
+  desc:{name:'Con descripción',els:[{t:'text',f:'c',x:1,y:1,w:48,pt:11,b:1,al:'c',lines:1,fit:1},{t:'bar',f:'c',x:1,y:5.5,w:48,h:9,al:'c'},{t:'text',f:'d',x:1,y:15.5,w:48,pt:8,al:'c',lines:2}]},
+  loc:{name:'Con ubicación',els:[{t:'text',f:'c',x:1,y:1,w:34,pt:11,b:1,al:'l',lines:1,fit:1},{t:'text',f:'loc',x:35,y:1,w:14,pt:9,al:'r',lines:1,fit:1},{t:'bar',f:'c',x:1,y:5.5,w:48,h:9,al:'c'},{t:'text',f:'d',x:1,y:15.5,w:48,pt:8,al:'l',lines:2}]},
+  big:{name:'Código grande',els:[{t:'text',f:'c',x:1,y:1.5,w:48,pt:18,b:1,al:'c',lines:1,fit:1},{t:'bar',f:'c',x:1,y:10,w:48,h:12,al:'c'}]}
+};
+S.ds=lsGet('design',null)||JSON.parse(JSON.stringify(DS_TPL.lm.els)); S.dsSel=-1; S.dsImg=new Map();
+const dsSave=()=>lsSet('design',S.ds);
+function dsLoadImg(src){ return new Promise(r=>{ if(S.dsImg.has(src)&&S.dsImg.get(src).complete) return r(); const im=new Image(); im.onload=()=>r(); im.onerror=()=>r(); im.src=src; S.dsImg.set(src,im); }); }
+async function dsPreload(){ await Promise.all(S.ds.filter(e=>e.t==='img'&&e.src).map(e=>dsLoadImg(e.src))); }
+function dsVal(e,it){ if(e.f==='fix') return e.txt||'';
+  const row=S.ix?((S.ix.byKey.get(E.key(it.c))||[]).map(i=>S.ix.rows[i]).find(r=>r.c===it.c)||S.ix.rows[(S.ix.byKey.get(E.key(it.c))||[])[0]]):null;
+  const reg=it.id&&S.reg?S.reg.get(it.id):null;
+  if(e.f==='c') return String(it.c||''); if(e.f==='d') return it.d||row?.d||'';
+  if(e.f==='loc') return it.loc||reg?.loc||$('loc').value||''; if(e.f==='q') return row?'Exist. '+(row.q??''):'';
+  if(e.f==='by') return reg?.by||$('who').value||''; if(e.f==='date'){ const d=new Date(); return d.toLocaleDateString('es-SV',{day:'2-digit',month:'2-digit',year:'numeric'}); }
+  return ''; }
+// Dibuja la etiqueta a la resolución de la impresora. off = corrimiento de la impresora (mm), solo al imprimir
+function dsRender(it,c,off={x:0,y:0}){
+  const dpm=c.dpi/25.4, W=Math.round(c.w*dpm), H=Math.round(c.h*dpm), cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const g=cv.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.fillStyle='#000'; g.strokeStyle='#000'; g.imageSmoothingEnabled=false;
+  g.save(); g.translate(Math.round(off.x*dpm),Math.round(off.y*dpm));
+  for(const e of S.ds){ const x=Math.round(e.x*dpm), y=Math.round(e.y*dpm), w=Math.max(4,Math.round((e.w||20)*dpm)), h=Math.max(1,Math.round((e.h||3)*dpm));
+    if(e.t==='text'){ const v=dsVal(e,it); let px=Math.max(6,Math.round((e.pt||10)/72*c.dpi)); const fnt=p=>`${e.b?700:400} ${p}px Arial, Inter, sans-serif`;
+      const wrap=p=>{ g.font=fnt(p); const out=[]; let cur=''; for(const word of String(v).split(/\s+/)){ const t=cur?cur+' '+word:word; if(g.measureText(t).width<=w||!cur) cur=t; else { out.push(cur); cur=word; } } if(cur) out.push(cur); return out; };
+      let L=wrap(px); const maxL=Math.max(1,e.lines||1);
+      if(e.fit) while(px>8&&(L.length>maxL||L.some(l=>g.measureText(l).width>w))){ px--; L=wrap(px); }
+      L=L.slice(0,maxL); g.font=fnt(px); g.textBaseline='top'; g.textAlign=e.al==='r'?'right':e.al==='c'?'center':'left';
+      const tx=e.al==='r'?x+w:e.al==='c'?x+w/2:x; L.forEach((l,i)=>g.fillText(l,tx,y+i*Math.round(px*1.08),w));
+      e._bb=[x,y,w,Math.max(px,L.length*Math.round(px*1.08))]; }
+    else if(e.t==='bar'){ const code=dsVal(e,it); e._bb=[x,y,w,h]; if(!code) continue;
+      try{ const mods=bcMods(code), mod=Math.max(1,Math.floor(w/mods)), bc=document.createElement('canvas');
+        JsBarcode(bc,code,{format:'CODE128',width:mod,height:h,displayValue:false,margin:0,background:'#fff',lineColor:'#000'});
+        const bx=e.al==='r'?x+w-bc.width:e.al==='l'?x:x+Math.round((w-bc.width)/2); g.drawImage(bc,bx,y); }catch{ g.font=`${Math.round(h/3)}px Arial`; g.fillText('código no válido para barra',x,y); } }
+    else if(e.t==='img'){ e._bb=[x,y,w,h]; const im=e.src&&S.dsImg.get(e.src); if(im&&im.complete&&im.naturalWidth){ const k=Math.min(w/im.naturalWidth,h/im.naturalHeight), iw=im.naturalWidth*k, ih=im.naturalHeight*k; g.imageSmoothingEnabled=true; g.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih); g.imageSmoothingEnabled=false; } }
+    else if(e.t==='line'){ g.fillRect(x,y,w,Math.max(1,Math.round((e.lw||0.3)*dpm))); e._bb=[x,y-3,w,Math.max(6,Math.round((e.lw||0.3)*dpm)+6)]; }
+    else if(e.t==='box'){ g.lineWidth=Math.max(1,Math.round((e.lw||0.3)*dpm)); g.strokeRect(x+g.lineWidth/2,y+g.lineWidth/2,w-g.lineWidth,h-g.lineWidth); e._bb=[x,y,w,h]; } }
+  g.restore();
+  // Blanco y negro puro, igual que la impresora
+  const id=g.getImageData(0,0,W,H), d=id.data; for(let i=0;i<d.length;i+=4){ const k=(d[i]+d[i+1]+d[i+2])/3<150?0:255; d[i]=d[i+1]=d[i+2]=k; d[i+3]=255; } g.putImageData(id,0,0);
+  return cv; }
+function dsGF(it,c){ const cv=dsRender(it,c,{x:0,y:+c.dy||0}), W=cv.width, H=cv.height, d=cv.getContext('2d').getImageData(0,0,W,H).data, bpr=Math.ceil(W/8); let hex='';
+  for(let y=0;y<H;y++) for(let b=0;b<bpr;b++){ let v=0; for(let i=0;i<8;i++){ const x=b*8+i; if(x<W&&d[(y*W+x)*4]===0) v|=128>>i; } hex+=(v<16?'0':'')+v.toString(16).toUpperCase(); }
+  return `^GFA,${bpr*H},${bpr*H},${bpr},${hex}`; }
+// --- Editor ---
+function dsSample(){ const t=$('dsTry').value.trim(); if(t) return {c:t}; const last=[...(S.reg?.values()||[])].sort((a,b)=>b.t-a.t)[0]; return last?{c:last.c,d:last.d,loc:last.loc,id:last.id}:{c:'64711H37200',d:'EJE RUEDA TRAS',loc:'A02D0809'}; }
+function dsDraw(){ const c=prCfg(), cv=dsRender(dsSample(),c), out=$('dsCv'), k=Math.max(1,Math.floor(Math.min(900,(out.parentElement.clientWidth||340)*2)/cv.width));
+  out.width=cv.width*k; out.height=cv.height*k; const g=out.getContext('2d'); g.imageSmoothingEnabled=false; g.drawImage(cv,0,0,out.width,out.height);
+  g.strokeStyle='#cbd5e1'; g.lineWidth=1; g.strokeRect(.5,.5,out.width-1,out.height-1);
+  const e=S.ds[S.dsSel]; if(e&&e._bb){ const [x,y,w,h]=e._bb; g.strokeStyle='#1d4ed8'; g.lineWidth=Math.max(2,k); g.setLineDash([6,4]); g.strokeRect(x*k,y*k,w*k,h*k); g.setLineDash([]); }
+  out._k=k; dsProps(); }
+function dsProps(){ const e=S.ds[S.dsSel], P=$('dsProps'); if(!e){ P.innerHTML='<p class="small" style="margin:0">Toca un elemento de la etiqueta para moverlo o cambiarlo, o agrega uno abajo.</p>'; return; }
+  const kind={text:'Texto',bar:'Código de barras',img:'Imagen',line:'Línea',box:'Recuadro'}[e.t];
+  const fld=(e.t==='text'||e.t==='bar')?`<div><label for="dsF">Contenido</label><select id="dsF">${Object.entries(DS_FIELDS).filter(([k])=>e.t==='text'||k==='c'||k==='loc'||k==='fix').map(([k,l])=>`<option value="${k}" ${e.f===k?'selected':''}>${l}</option>`).join('')}</select></div>`:'';
+  const fix=e.f==='fix'?`<div><label for="dsTxt">Texto</label><input id="dsTxt" value="${esc(e.txt||'')}"></div>`:'';
+  const rng=(id,lab,v,min,max,st)=>`<div><label for="${id}">${lab}: <b id="${id}V">${v}</b></label><input type="range" id="${id}" min="${min}" max="${max}" step="${st}" value="${v}" style="width:100%"></div>`;
+  P.innerHTML=`<b>${kind}</b>${fld}${fix}
+    ${e.t==='text'?rng('dsPt','Tamaño (pt)',e.pt||10,6,40,1)+`<div class="row"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dsB" ${e.b?'checked':''}> Negrita</label><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dsFit" ${e.fit?'checked':''}> Achicar si no cabe</label></div>`+rng('dsLines','Líneas',e.lines||1,1,4,1):''}
+    ${e.t!=='line'||1?rng('dsW','Ancho (mm)',e.w||20,2,+prCfg().w||50,0.5):''}
+    ${['bar','img','box'].includes(e.t)?rng('dsH','Alto (mm)',e.h||5,1,+prCfg().h||25,0.5):''}
+    ${['line','box'].includes(e.t)?rng('dsLw','Grosor (mm)',e.lw||0.3,0.1,2,0.1):''}
+    ${['text','bar'].includes(e.t)?`<div class="row">${['l','c','r'].map(a=>`<button type="button" data-al="${a}" class="${(e.al||'l')===a?'dark':''}" style="flex:1">${{l:'Izquierda',c:'Centro',r:'Derecha'}[a]}</button>`).join('')}</div>`:''}
+    <div class="row" style="justify-content:center">${[['←',-0.5,0],['↑',0,-0.5],['↓',0,0.5],['→',0.5,0]].map(([s,dx,dy])=>`<button type="button" data-mv="${dx},${dy}" style="width:56px;font-size:20px" aria-label="Mover">${s}</button>`).join('')}</div>
+    <p class="small" style="margin:0;text-align:center">Posición ${(+e.x).toFixed(1)} × ${(+e.y).toFixed(1)} mm · también puedes arrastrarlo</p>
+    <div class="row"><button type="button" id="dsDup" style="flex:1">Duplicar</button><button type="button" id="dsDel" style="flex:1">Quitar</button></div>`;
+  const on=(id,fn)=>{ const el=$(id); if(el) el.oninput=el.onchange=()=>{ fn(el); const vv=$(id+'V'); if(vv) vv.textContent=el.value; dsSave(); dsDraw(); }; };
+  on('dsF',el=>{ e.f=el.value; }); on('dsTxt',el=>{ e.txt=el.value; }); on('dsPt',el=>{ e.pt=+el.value; }); on('dsB',el=>{ e.b=el.checked?1:0; }); on('dsFit',el=>{ e.fit=el.checked?1:0; });
+  on('dsLines',el=>{ e.lines=+el.value; }); on('dsW',el=>{ e.w=+el.value; }); on('dsH',el=>{ e.h=+el.value; }); on('dsLw',el=>{ e.lw=+el.value; });
+  P.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{ e.al=b.dataset.al; dsSave(); dsDraw(); });
+  P.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{ const [dx,dy]=b.dataset.mv.split(',').map(Number); e.x=Math.round((+e.x+dx)*10)/10; e.y=Math.round((+e.y+dy)*10)/10; dsSave(); dsDraw(); });
+  $('dsDup').onclick=()=>{ const n={...e,y:+e.y+2}; delete n._bb; S.ds.push(n); S.dsSel=S.ds.length-1; dsSave(); dsDraw(); };
+  $('dsDel').onclick=()=>{ S.ds.splice(S.dsSel,1); S.dsSel=-1; dsSave(); dsDraw(); };
+}
+function dsAdd(t,f){ const c=prCfg(), W=+c.w||50; let e;
+  if(t==='text') e={t,f:f||'fix',txt:f?'':'TEXTO',x:1,y:1,w:W-2,pt:f==='d'?8:11,al:'c',lines:f==='d'?2:1,fit:1};
+  if(t==='bar') e={t,f:'c',x:1,y:6,w:W-2,h:9,al:'c'};
+  if(t==='line') e={t,x:1,y:+c.h/2||12,w:W-2,lw:0.3};
+  if(t==='box') e={t,x:0.5,y:0.5,w:W-1,h:(+c.h||25)-1,lw:0.3};
+  S.ds.push(e); S.dsSel=S.ds.length-1; dsSave(); dsDraw(); }
+function dsOpen(){ $('dsDlg').classList.remove('hide'); $('dsUse').checked=prCfg().opt==='design'; dsPreload().then(dsDraw); dsDraw(); }
+$('dsOpen').onclick=dsOpen; $('dsClose').onclick=()=>{ $('dsDlg').classList.add('hide'); };
+$('dsTry').oninput=dsDraw;
+$('dsAddBtns').onclick=e=>{ const b=e.target.closest('[data-add]'); if(!b) return; const [t,f]=b.dataset.add.split(':'); if(t==='img') return $('dsImgIn').click(); dsAdd(t,f); };
+$('dsImgIn').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const rd=new FileReader();
+  rd.onload=()=>{ const im=new Image(); im.onload=()=>{ // se guarda reducida para no llenar la memoria
+      const k=Math.min(1,400/Math.max(im.naturalWidth,im.naturalHeight)), cv=document.createElement('canvas'); cv.width=Math.round(im.naturalWidth*k); cv.height=Math.round(im.naturalHeight*k);
+      const g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); g.drawImage(im,0,0,cv.width,cv.height); const src=cv.toDataURL('image/png');
+      S.ds.push({t:'img',src,x:1,y:1,w:12,h:10}); S.dsSel=S.ds.length-1; dsSave(); dsLoadImg(src).then(dsDraw); };
+    im.src=rd.result; }; rd.readAsDataURL(f); e.target.value=''; };
+$('dsTpl').onchange=e=>{ const t=DS_TPL[e.target.value]; e.target.value=''; if(!t) return; S.ds=JSON.parse(JSON.stringify(t.els)); S.dsSel=-1; dsSave(); dsDraw(); };
+$('dsUse').onchange=()=>{ const c=lsGet('printer',{}); if($('dsUse').checked){ if(c.opt&&c.opt!=='design') c.optPrev=c.opt; c.opt='design'; } else c.opt=c.optPrev||'lm'; lsSet('printer',c); try{ $('prOpt').value=c.opt; }catch{} status($('dsUse').checked?'Todas las etiquetas se imprimirán con tu diseño.':'Se volvió al formato anterior.','ok'); };
+$('dsTest').onclick=async()=>{ if(prCfg().lang!=='zpl') return status('El diseño solo se imprime en impresoras ZPL (como la Honeywell).','bad'); const prev=lsGet('printer',{}); const was=prev.opt; prev.opt='design'; lsSet('printer',prev);
+  try{ const s=dsSample(); await printNow([{c:s.c,d:s.d,loc:s.loc,id:null,n:1}]); } finally { const p2=lsGet('printer',{}); p2.opt=$('dsUse').checked?'design':was; lsSet('printer',p2); } };
+// Arrastrar elementos sobre la etiqueta
+(()=>{ const cv=$('dsCv'); let drag=null;
+  const pt=ev=>{ const r=cv.getBoundingClientRect(), k=cv._k||1, sx=cv.width/r.width; return [(ev.clientX-r.left)*sx/k,(ev.clientY-r.top)*sx/k]; };
+  cv.addEventListener('pointerdown',ev=>{ const [px,py]=pt(ev); let hit=-1; for(let i=S.ds.length-1;i>=0;i--){ const b=S.ds[i]._bb; if(b&&px>=b[0]-4&&px<=b[0]+b[2]+4&&py>=b[1]-4&&py<=b[1]+b[3]+4){ hit=i; break; } }
+    S.dsSel=hit; if(hit>=0){ const e=S.ds[hit]; drag={px,py,x:+e.x,y:+e.y}; cv.setPointerCapture(ev.pointerId); } dsDraw(); });
+  cv.addEventListener('pointermove',ev=>{ if(!drag) return; const e=S.ds[S.dsSel]; if(!e) return; const [px,py]=pt(ev), dpm=prCfg().dpi/25.4;
+    e.x=Math.round((drag.x+(px-drag.px)/dpm)*10)/10; e.y=Math.round((drag.y+(py-drag.py)/dpm)*10)/10; dsDraw(); });
+  const end=()=>{ if(drag){ drag=null; dsSave(); } }; cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end); })();
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q,#loc,#nlab,#descq,#regq,#lw,#lh,#lmFmt,#lmQty,#who,#cPeople,#cHours,#cDays,#cRate,#pendq').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
