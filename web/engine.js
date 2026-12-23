@@ -170,8 +170,21 @@
     const others = [...hits].filter(([, s]) => s.length > min).map(([i, steps]) => ({ row: ix.rows[i], steps }));
     const exact = matches.some(m => String(m.row.c).toUpperCase() === input.toUpperCase());
     const sameChars = matches.some(m => norm(m.row.c) === norm(input));
-    const status = matches.length > 1 ? 'multi' : exact ? 'ok' : 'conv';
+    let status = matches.length > 1 ? 'multi' : exact ? 'ok' : 'conv';
     const notes = [];
+    // Mismo número de parte en otro código de la base (P16E034001-SLIF-00030 → 20BE034001SLIF y 034001SLIF0030):
+    // si el otro tiene existencia, no se elige solo; se muestran los dos para escoger por la descripción
+    if (status === 'conv') {
+      const ik = key(input), mk = key(matches[0].row.c);
+      let core = '';
+      for (let i = 0; i < mk.length; i++) for (let j = mk.length; j - i > core.length; j--) { if (ik.includes(mk.slice(i, j))) { core = mk.slice(i, j); break; } }
+      const core2 = (core.replace(/^[A-Z]+/, '').replace(/^0+/, '').length >= 7 ? core.replace(/^[A-Z]+/, '') : core).replace(/^0+/, '');
+      if (core2.length >= 7 && /\d{4}/.test(core2)) {
+        const rivals = [];
+        for (const r of ix.rows) { if (r === matches[0].row || !(+r.q > 0)) continue; const rk = key(r.c); if (rk.includes(core2) && Math.abs(rk.length - ik.length) <= 8) rivals.push(r); if (rivals.length > 4) break; }
+        if (rivals.length) { for (const r of rivals) matches.push({ row: r, steps: [`mismo número de parte (${core2}) en otro código`] }); status = 'multi'; notes.push('Este número de parte está en más de un código con existencia: elige por la descripción'); }
+      }
+    }
     if (!exact && sameChars) notes.push('mismo código con otros guiones, puntos o espacios');
     if (!exact && !sameChars && key(matches[0].row.c) === key(input)) notes.push('diferencia de ceros al inicio');
     if (viaMoto) notes.push('encontrado con las reglas de motos (este inventario tiene otras reglas guardadas)');
@@ -179,7 +192,7 @@
   }
 
   // Descripción en inglés de las etiquetas → palabras de la base en español (abreviadas como en el sistema)
-  const DESC_ES = {HORN:['BOCINA','PITO'],CHAIN:['CADENA','CUBRECADENA'],COVER:['TAPA','TOLVA','CUBIERTA','CUBRE'],FUEL:['GASOLI','COMBUST'],TANK:['TANQUE'],PISTON:['PISTON'],RING:['ANILLO'],GASKET:['EMPAQ','EMPAQUE'],GRIP:['MANGUILLO','PUNO'],HANDLE:['MANUBRIO','MANGUILLO'],SWITCH:['SWITCH','INTERRUP'],MIRROR:['ESPEJO','RETROV'],BULB:['AMPOLLETA','BOMBILLO','FOCO'],LAMP:['FAROL','LAMPARA','LUZ'],LIGHT:['FAROL','LUZ'],HEAD:['FAROL','CULATA'],TAIL:['STOP','COLA','TRASER'],CABLE:['CABLE','GUAYA'],FILTER:['FILTRO'],PLUG:['BUJIA'],SPARK:['BUJIA'],BEARING:['BALERO','RODAMIENTO'],SEAL:['RETENEDOR','SELLO','RETEN'],OIL:['ACEITE','ACE'],BOLT:['TORNILLO','PERNO'],SCREW:['TORNILLO'],NUT:['TUERCA'],WASHER:['ARANDELA','RONDANA'],SPRING:['RESORTE'],SENSOR:['SENSOR'],FENDER:['GUARDAFANGO','LODERA'],BRAKE:['FRENO'],CLUTCH:['CLUTCH','EMBRAGUE'],SPROCKET:['PINON','CATARINA','SPROCKET'],PAD:['PASTILLA','ZAPATA'],SHOE:['ZAPATA'],CYLINDER:['CILINDRO'],VALVE:['VALVULA'],BATTERY:['BATERIA'],RELAY:['RELAY','RELE'],FUSE:['FUSIBLE'],PUMP:['BOMBA'],WATER:['AGUA'],RADIATOR:['RADIADOR'],CARB:['CARBUR'],CARBURETOR:['CARBUR'],SEAT:['ASIENTO','SILLIN'],WHEEL:['RIN','RUEDA'],TIRE:['LLANTA'],TUBE:['TUBO','NEUMAT'],MUFFLER:['MOFLE','SILENCIADOR'],EXHAUST:['ESCAPE','MOFLE'],SHOCK:['AMORTIG'],ABSORBER:['AMORTIG'],LEVER:['PALANCA','MANECILLA'],PEDAL:['PEDAL'],STAND:['PATA','PARAL'],KEY:['LLAVE','LLAVIN'],LOCK:['LLAVIN','CHAPA'],METER:['VELOCIM','TABLERO'],SPEEDOMETER:['VELOCIM'],WIRE:['ARNES','CABLE'],HARNESS:['ARNES'],REGULATOR:['REGULADOR'],RECTIFIER:['REGULADOR','RECTIF'],COIL:['BOBINA'],IGNITION:['ENCEND','BOBINA'],STARTER:['ARRANQ','MOTOR'],MOTOR:['MOTOR'],ROTOR:['ROTOR'],STATOR:['ESTATOR','BOBINA'],SHAFT:['EJE','ARBOL'],AXLE:['EJE'],GEAR:['ENGRAN','PINON'],BELT:['FAJA','BANDA'],DISC:['DISCO'],DISK:['DISCO'],HOSE:['MANGUERA'],PIPE:['TUBO'],PIN:['PIN','PASADOR'],CLIP:['CLIP','GRAPA'],BRACKET:['SOPORTE','BASE'],GUARD:['PROTECTOR','GUARDA'],CAP:['TAPON','TAPA'],LEFT:['LH','IZQ'],RIGHT:['RH','DER'],FRONT:['DEL'],REAR:['TRAS']};
+  const DESC_ES = {HORN:['BOCINA','PITO'],CHAIN:['CADENA','CUBRECADENA'],COVER:['TAPA','TAP','TOLVA','CUBIERTA','CUBRE'],FUEL:['GASOLI','COMBUST'],TANK:['TANQUE'],PISTON:['PISTON'],RING:['ANILLO'],GASKET:['EMPAQ','EMPAQUE'],GRIP:['MANGUILLO','PUNO'],HANDLE:['MANUBRIO','MANGUILLO'],SWITCH:['SWITCH','INTERRUP'],MIRROR:['ESPEJO','RETROV'],BULB:['AMPOLLETA','BOMBILLO','FOCO'],LAMP:['FAROL','LAMPARA','LUZ'],LIGHT:['FAROL','LUZ'],HEAD:['FAROL','CULATA'],TAIL:['STOP','COLA','TRASER'],CABLE:['CABLE','GUAYA'],FILTER:['FILTRO'],PLUG:['BUJIA'],SPARK:['BUJIA'],BEARING:['BALERO','RODAMIENTO'],SEAL:['RETENEDOR','SELLO','RETEN'],OIL:['ACEITE','ACE'],BOLT:['TORNILLO','PERNO'],SCREW:['TORNILLO'],NUT:['TUERCA'],WASHER:['ARANDELA','RONDANA'],SPRING:['RESORTE'],SENSOR:['SENSOR'],FENDER:['GUARDAFANGO','LODERA'],BRAKE:['FRENO'],CLUTCH:['CLUTCH','EMBRAGUE'],SPROCKET:['PINON','CATARINA','SPROCKET'],PAD:['PASTILLA','ZAPATA'],SHOE:['ZAPATA'],CYLINDER:['CILINDRO'],VALVE:['VALVULA'],BATTERY:['BATERIA'],RELAY:['RELAY','RELE'],FUSE:['FUSIBLE'],PUMP:['BOMBA'],WATER:['AGUA'],RADIATOR:['RADIADOR'],CARB:['CARBUR'],CARBURETOR:['CARBUR'],SEAT:['ASIENTO','SILLIN'],WHEEL:['RIN','RUEDA'],TIRE:['LLANTA'],TUBE:['TUBO','NEUMAT'],MUFFLER:['MOFLE','SILENCIADOR'],EXHAUST:['ESCAPE','MOFLE'],SHOCK:['AMORTIG'],ABSORBER:['AMORTIG'],LEVER:['PALANCA','MANECILLA'],PEDAL:['PEDAL'],STAND:['PATA','PARAL'],KEY:['LLAVE','LLAVIN'],LOCK:['LLAVIN','CHAPA'],METER:['VELOCIM','TABLERO'],SPEEDOMETER:['VELOCIM'],WIRE:['ARNES','CABLE'],HARNESS:['ARNES'],REGULATOR:['REGULADOR'],RECTIFIER:['REGULADOR','RECTIF'],COIL:['BOBINA'],IGNITION:['ENCEND','BOBINA'],STARTER:['ARRANQ','MOTOR'],MOTOR:['MOTOR'],ROTOR:['ROTOR'],STATOR:['ESTATOR','BOBINA'],SHAFT:['EJE','ARBOL'],AXLE:['EJE'],GEAR:['ENGRAN','PINON'],BELT:['FAJA','BANDA'],DISC:['DISCO'],DISK:['DISCO'],HOSE:['MANGUERA'],PIPE:['TUBO'],PIN:['PIN','PASADOR'],CLIP:['CLIP','GRAPA'],BRACKET:['SOPORTE','BASE'],GUARD:['PROTECTOR','GUARDA'],CAP:['TAPON','TAPA'],LEFT:['LH','IZQ'],RIGHT:['RH','DER'],FRONT:['DEL'],REAR:['TRAS']};
   // Grupos de sinónimos: inglés ↔ español (HORN ↔ BOCINA ↔ PITO)
   const SYN = new Map();
   for (const [en, es] of Object.entries(DESC_ES)) {

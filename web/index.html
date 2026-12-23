@@ -1299,10 +1299,11 @@ function readCtxHtml(input){ const c=S.readCtx; if(!c||Date.now()-c.t>120000||!c
   if(meta.length) p.push(`<div class="small">${esc(meta.join(' · '))}</div>`);
   return p.join(''); }
 function descHints(lines){
-  const w=new Set(); for(const l of lines) for(const t of E.foldTxt(l).split(/\s+/)) if(DESC_ES[t]) DESC_ES[t].forEach(x=>w.add(x));
-  return [...w];
+  const w=new Set(), g=[]; for(const l of lines) for(const t of E.foldTxt(l).split(/\s+/)) if(DESC_ES[t]){ DESC_ES[t].forEach(x=>w.add(x)); g.push(DESC_ES[t]); }
+  const out=[...w]; out.groups=g; return out;
 }
-function hintScore(row,h){ const d=E.foldTxt(row.d||'').replace(/\s+/g,' '); return h.filter(x=>d.includes(x)).length; }
+// Cuenta palabras de la etiqueta que coinciden (GASKET y COVER valen 1 cada una, aunque coincidan varias traducciones)
+function hintScore(row,h){ const d=E.foldTxt(row.d||'').replace(/[^A-Z0-9]+/g,' '); if(h.groups) return h.groups.filter(gr=>gr.some(x=>d.includes(x))).length; return h.filter(x=>d.includes(x)).length; }
 window.nativePhoto=data=>{
   const box=$('photoRead');
   if(!data){ status('No se tomó ninguna foto.',''); return; }
@@ -2162,6 +2163,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.1','Si el número de parte está en más de un código con existencia (ej. P16E034001-SLIF-00030 → 20BE034001SLIF y 034001SLIF0030), ya no elige uno solo: te muestra los dos para escoger por la descripción'],
   ['5.0','Foto de códigos escritos a mano: ahora usa las mismas correcciones que la cámara (prefijo 20A/21E…, letra a mano, ceros). Se quita cualquier prefijo del proveedor como 21E'],
   ['4.9','Escritos a mano: más números que se confunden (3/9, 8/9, 6/8…) y la “b” que en realidad es un 6'],
   ['4.8','El sonido de impresión ahora lo genera el teléfono: suena aunque antes solo vibraba (usa el volumen de notificaciones)'],
