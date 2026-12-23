@@ -362,6 +362,17 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 <section id="v-mas" class="hide">
   <h2 style="font-size:26px;margin-bottom:12px">Más</h2>
   <div style="display:grid;gap:16px;max-width:900px">
+  <div class="card nat" id="cusCard">
+    <h3 style="font-size:20px;margin:0">Impresión personalizada</h3>
+    <p class="small" style="margin:0">Cualquier código o texto, con barra o sin ella. No se guarda en el registro.</p>
+    <div><label for="cusTxt">Código o texto</label><input id="cusTxt" autocomplete="off" autocapitalize="characters" placeholder="Ej. 64711H37200 o FRÁGIL" style="font-size:18px"></div>
+    <div class="row" style="align-items:flex-end">
+      <label style="flex:1 1 160px;display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="cusBar" checked> Con código de barras</label>
+      <div style="flex:0 0 110px"><label for="cusN">Cantidad</label><input id="cusN" type="number" min="1" max="500" value="1" inputmode="numeric"></div>
+    </div>
+    <p class="small" id="cusInfo" style="margin:0"></p>
+    <div class="row"><button type="button" id="cusAdd" style="flex:1">+ Añadir a la lista</button><button type="button" class="dark" id="cusPrint" style="flex:1">Imprimir</button></div>
+  </div>
   <div class="golist">
     <a href="#bases" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span><b>Bases e inventarios</b><span class="small">Subir maestro y existencias por bodega</span></span></a>
     <a href="#reglas" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 17h7M15 4l3 3-3 3M11 14l3 3-3 3"/></svg><span><b>Reglas de conversión</b><span class="small">Prefijos, sufijos y equivalencias aprendidas</span></span></a>
@@ -1927,6 +1938,20 @@ function zplLabel(it,c,ox=0){
   const code=String(it.c);
   const fit=(avail)=>Math.max(1,Math.min(4,Math.floor(avail/bcMods(code))));
   let z=`^LH${ox},0`;
+  if(it.noBar){ // Solo texto: lo más grande que quepa, hasta 3 líneas, centrado
+    const words=String(it.c).trim().split(/\s+/), avail=W-2*m;
+    let best=null;
+    for(let pt=40;pt>=7;pt-=1){
+      const fits=t=>textGF(t,pt,c.tW||'normal',c.dpi,1e5).w<=avail, lines=[]; let cur='';
+      for(const w of words){ const t=cur?cur+' '+w:w; if(fits(t)) cur=t; else { if(cur) lines.push(cur); cur=w; } }
+      if(cur) lines.push(cur);
+      const gs=lines.map(l=>textGF(l,pt,c.tW||'normal',c.dpi,avail)), th=gs.reduce((a,g)=>a+g.h,0)+(gs.length-1)*Math.round(dpm*0.6);
+      if(lines.length<=3&&th<=H-2*m-Math.abs(+c.dy||0)*dpm*2&&lines.every(l=>fits(l))){ best={gs,th}; break; }
+    }
+    if(!best) best={gs:[textGF(String(it.c).slice(0,40),7,'normal',c.dpi,W-2*m)],th:0};
+    let y=Math.max(0,Math.round((H-best.th)/2+(+c.dy||0)*dpm));
+    for(const g of best.gs){ z+=`^FO${Math.max(0,Math.round((W-g.w)/2))},${y}${g.gf}^FS`; y+=g.h+Math.round(dpm*0.6); }
+    return z; }
   if(it.isLoc){ const fs=Math.round(H*0.3), bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
     return z+`^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
   if(c.opt==='lm'){ // Como LabelMatrix: código arriba y barra Code 128 debajo, centrados; letra, tamaños y posición ajustables
@@ -1946,6 +1971,10 @@ function tsplLabel(it,c,ox=0){
   const code=String(it.c), big=c.dpi>=300?2:1;
   const fit=(avail)=>Math.max(1,Math.min(4,Math.floor(avail/bcMods(code))));
   let t='';
+  if(it.noBar){ const txt=tq(it.c), per=Math.max(4,Math.floor((W-2*m)/(12*big))), lines=[]; let cur='';
+    for(const w of txt.split(/\s+/)){ const x=cur?cur+' '+w:w; if(x.length<=per) cur=x; else { if(cur) lines.push(cur); cur=w.slice(0,per); } } if(cur) lines.push(cur);
+    const lh=Math.round(26*big), y0=Math.max(m,Math.round((H-lines.slice(0,3).length*lh)/2));
+    lines.slice(0,3).forEach((l,i)=>{ t+=`TEXT ${ox+Math.round(W/2)},${y0+i*lh},"3",0,${big},${big},2,"${l}"\r\n`; }); return t; }
   if(it.isLoc){ const bh=Math.round(H*0.42), mod=fit(W-2*m), x=ox+Math.max(0,Math.round((W-bcMods(code)*mod)/2));
     t+=`TEXT ${ox+Math.round(W/2)},${m},"5",0,${big},${big},2,"${tq(code)}"\r\nBARCODE ${x},${Math.round(H*0.45)},"128",${bh},0,0,${mod},${mod},"${tq(code)}"\r\n`; }
   else if(c.opt==='lm'){ const fs=Math.round(4.2*dpm), bh=Math.min(Math.round(10.9*dpm),H-fs-Math.round(4*dpm)), mod=Math.min(fit(W-2*m),Math.max(1,Math.round(0.25*dpm))), x=ox+Math.max(0,Math.round((W-bcMods(code)*mod)/2)), top=Math.max(m,Math.round((H-(fs+bh))/2));
@@ -2031,26 +2060,39 @@ function pqUI(){ const n=S.pq.length;
   b.classList.toggle('hide',!n||!NATIVE); if(!n) return;
   $('pqTxt').textContent=`${n} ${n===1?'etiqueta':'etiquetas'} en la lista`; $('pqGo').textContent='Imprimir'; }
 async function pqPrint(slots){ if(!slots.length) return true;
-  const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1})));
+  const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1,noBar:!!x.noBar})));
   if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now()}); } }
   return ok; }
 // Lista de impresión: se van añadiendo etiquetas y salen todas al tocar Imprimir.
 // Si la última fila queda incompleta (rollo de 2), se repite la última etiqueta para no dejar una en blanco.
 async function queueAdd(items,auto){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
-  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null});
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar});
   const across=Math.max(1,+prCfg().across||1);
   if(auto){ const full=Math.floor(S.pq.length/across)*across; if(full){ const send=S.pq.slice(0,full); S.pq=S.pq.slice(full); pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } return; } }
   pqSave(); status(`${S.pq.length} ${S.pq.length===1?'etiqueta':'etiquetas'} en la lista. Añade más o toca Imprimir.`,'ok');
 }
 async function printNow(items=[]){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
-  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null});
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar});
   const orig=S.pq.slice(), send=orig.slice(); if(!send.length) return; const across=Math.max(1,+prCfg().across||1);
   while(send.length%across){ const l=send[send.length-1]; send.push({...l,id:null}); }
   S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=orig; pqSave(); }
 }
 async function queueFlush(){ return printNow(); }
+// Impresión personalizada: cualquier código o texto, con barra o sin ella
+function cusItem(){ const t=$('cusTxt').value.trim(); if(!t){ status('Escribe el código o texto a imprimir.','bad'); $('cusTxt').focus(); return null; }
+  const bar=$('cusBar').checked;
+  if(bar&&/[^\x20-\x7E]/.test(t)){ status('La barra no admite tildes ni ñ: quítalas o imprime sin barra.','bad'); return null; }
+  if(bar&&t.length>30){ status('Para barra usa máximo 30 caracteres.','bad'); return null; }
+  return {c:t,d:'',n:Math.max(1,Math.min(500,parseInt($('cusN').value,10)||1)),noBar:!bar}; }
+function cusInfo(){ const t=$('cusTxt').value.trim(); let h='';
+  if(t&&S.ix&&$('cusBar').checked){ const r=E.validate(S.ix,t,S.rules,S.learn); const m=r&&r.matches&&r.matches[0];
+    h=m?(r.status==='ok'?`✓ Está en la base: ${esc(m.row.d||'')} · exist. ${esc(m.row.q??'')}`:`En la base aparece como <code>${esc(m.row.c)}</code> (${esc(m.row.d||'')}). Se imprimirá tal como lo escribiste.`):'No está en la base: se imprime tal cual.'; }
+  $('cusInfo').innerHTML=h; }
+$('cusTxt').oninput=cusInfo; $('cusBar').onchange=cusInfo;
+$('cusAdd').onclick=async()=>{ const it=cusItem(); if(!it) return; if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad'); const n=it.n; for(let i=0;i<n;i++) S.pq.push({c:it.c,d:'',loc:'',id:null,noBar:it.noBar}); pqSave(); status(`${n} ${n===1?'etiqueta añadida':'etiquetas añadidas'} a la lista (${S.pq.length} en total).`,'ok'); };
+$('cusPrint').onclick=()=>{ const it=cusItem(); if(it) printNow([it]); };
 function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
 function prConnUI(){ const bt=$('prConn').value==='bt'; $('prIpBox').classList.toggle('hide',bt); $('prPortBox').classList.toggle('hide',bt); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); }
@@ -2172,6 +2214,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.3','Impresión personalizada (Más): imprime cualquier código o texto, con barra o sin ella, y la cantidad que quieras'],
   ['5.2','También con la cámara en vivo: si leyó letras confundidas (D por 0, 5 por S) y el número de parte está en otro código con existencia, te muestra los dos'],
   ['5.1','Si el número de parte está en más de un código con existencia (ej. P16E034001-SLIF-00030 → 20BE034001SLIF y 034001SLIF0030), ya no elige uno solo: te muestra los dos para escoger por la descripción'],
   ['5.0','Foto de códigos escritos a mano: ahora usa las mismas correcciones que la cámara (prefijo 20A/21E…, letra a mano, ceros). Se quita cualquier prefijo del proveedor como 21E'],
