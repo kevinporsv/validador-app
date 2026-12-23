@@ -144,6 +144,17 @@
     return [...out].sort((a, b) => a[1] - b[1]).slice(0, limit).map(([i, d]) => ({ row: ix.rows[i], dist: d }));
   }
 
+  // Otros códigos con existencia que llevan el mismo número de parte que la etiqueta (P16E034001-SLIF-00030 → 20BE034001SLIF y 034001SLIF0030)
+  function rivals(ix, input, row, map) {
+    const K = x => map ? map(key(x)) : key(x);
+    const ik = K(input), mk = K(row.c);
+    let core = '';
+    for (let i = 0; i < mk.length; i++) for (let j = mk.length; j - i > core.length; j--) { if (ik.includes(mk.slice(i, j))) { core = mk.slice(i, j); break; } }
+    const core2 = (core.replace(/^[A-Z]+/, '').replace(/^0+/, '').length >= 7 ? core.replace(/^[A-Z]+/, '') : core).replace(/^0+/, '');
+    const list = [];
+    if (core2.length >= 7 && /\d{4}/.test(core2)) for (const r of ix.rows) { if (r === row || !(+r.q > 0)) continue; const rk = K(r.c); if (rk.includes(core2) && Math.abs(rk.length - ik.length) <= 8) list.push(r); if (list.length > 4) break; }
+    return { core: core2, list };
+  }
   function validate(ix, raw, rules = DEFAULT_RULES, learned) {
     const input = String(raw || '').trim();
     if (!input) return null;
@@ -175,15 +186,8 @@
     // Mismo número de parte en otro código de la base (P16E034001-SLIF-00030 → 20BE034001SLIF y 034001SLIF0030):
     // si el otro tiene existencia, no se elige solo; se muestran los dos para escoger por la descripción
     if (status === 'conv') {
-      const ik = key(input), mk = key(matches[0].row.c);
-      let core = '';
-      for (let i = 0; i < mk.length; i++) for (let j = mk.length; j - i > core.length; j--) { if (ik.includes(mk.slice(i, j))) { core = mk.slice(i, j); break; } }
-      const core2 = (core.replace(/^[A-Z]+/, '').replace(/^0+/, '').length >= 7 ? core.replace(/^[A-Z]+/, '') : core).replace(/^0+/, '');
-      if (core2.length >= 7 && /\d{4}/.test(core2)) {
-        const rivals = [];
-        for (const r of ix.rows) { if (r === matches[0].row || !(+r.q > 0)) continue; const rk = key(r.c); if (rk.includes(core2) && Math.abs(rk.length - ik.length) <= 8) rivals.push(r); if (rivals.length > 4) break; }
-        if (rivals.length) { for (const r of rivals) matches.push({ row: r, steps: [`mismo número de parte (${core2}) en otro código`] }); status = 'multi'; notes.push('Este número de parte está en más de un código con existencia: elige por la descripción'); }
-      }
+      const rv = rivals(ix, input, matches[0].row);
+      if (rv.list.length) { for (const r of rv.list) matches.push({ row: r, steps: [`mismo número de parte (${rv.core}) en otro código`] }); status = 'multi'; notes.push('Este número de parte está en más de un código con existencia: elige por la descripción'); }
     }
     if (!exact && sameChars) notes.push('mismo código con otros guiones, puntos o espacios');
     if (!exact && !sameChars && key(matches[0].row.c) === key(input)) notes.push('diferencia de ceros al inicio');
@@ -225,6 +229,6 @@
     if (/^\d+$/.test(n)) return 'Numérico';
     return n ? 'Alfanumérico' : '';
   }
-  const api = { codeType, PRESETS, suggestRule, norm, key, foldTxt, DEFAULT_RULES, variants, validate, buildIndex, searchDesc, similar, lev, DESC_ES };
+  const api = { rivals, codeType, PRESETS, suggestRule, norm, key, foldTxt, DEFAULT_RULES, variants, validate, buildIndex, searchDesc, similar, lev, DESC_ES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);

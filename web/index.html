@@ -1395,6 +1395,10 @@ function handMatch(c){
       const kz=zs(k); if(k!==kz&&kz.length>=6) for(const r of (S.ix.byZero.get(kz)||[]).slice(0,4)) hits.set(r.c,{row:r,ch:'cantidad de ceros'}); }
     if(hits.size){ const h=[...hits.values()].sort((x,y)=>(+(y.row.q>0))-(+(x.row.q>0))); return {row:h[0].row,all:h.map(x=>x.row),steps:[...st,`escrito a mano: ${h[0].ch}`]}; } }
   return null; }
+// Resultado de una lectura con letras confundidas; si el número de parte está en otro código con existencia, se elige a mano
+function confResult(c,m){ const r={input:c,status:'conv',matches:[{row:m.row,steps:m.steps}],notes:[],similar:[],others:[]};
+  const rv=E.rivals(S.ix,fixPre(c),m.row,conf); if(rv.list.length){ for(const x of rv.list) r.matches.push({row:x,steps:[`mismo número de parte (${rv.core}) en otro código`]}); r.status='multi'; r.notes.push('Este número de parte está en más de un código con existencia: elige por la descripción'); }
+  return r; }
 function confMatch(c){
   if(!S.ix) return null;
   if(!S.ix.byConf){ const m=new Map(); for(const r of S.ix.rows){ const k=conf(E.key(r.c)); if(m.has(k)) m.set(k,null); else m.set(k,r); } S.ix.byConf=m; }
@@ -1416,7 +1420,7 @@ window.nativeTextAuto=lines=>{
   let best=null;
   for(const c of cands){ const r=valid(c); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
   // La cámara confunde letras y números parecidos (O/0, I/1, S/5, B/8…): se prueba sin esa diferencia
-  if(!best) for(const c of cands){ const m=confMatch(c); if(m){ best={input:c,status:'conv',matches:[{row:m.row,steps:m.steps}],notes:[],similar:[],others:[]}; break; } }
+  if(!best) for(const c of cands){ const m=confMatch(c); if(m){ best=confResult(c,m); break; } }
   if(!best){
     // Parecido real (otra versión, un carácter distinto): se avisa, pero no se registra
     let sim=null;
@@ -1439,6 +1443,7 @@ window.nativeTextAuto=lines=>{
   try{ Android.beep(); }catch{}
   $('q').value=best.input;
   if($('verify').checked) return verifyPrinted(best.input);
+  if(best.status==='multi'){ const h=descHints(lines); if(h.length) best.matches.sort((a,b)=>hintScore(b.row,h)-hintScore(a.row,h)); }
   best.sym='Texto'; handle(best,{focus:false}); nativeResult(best);
 };
 if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('quickRow').classList.remove('hide'); if(typeof Android.photoRead!=='function'){ $('btnFotoCam').classList.add('hide'); $('btnFotoGal').classList.add('hide'); } else { $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; syncReScan(); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
@@ -2163,6 +2168,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.2','También con la cámara en vivo: si leyó letras confundidas (D por 0, 5 por S) y el número de parte está en otro código con existencia, te muestra los dos'],
   ['5.1','Si el número de parte está en más de un código con existencia (ej. P16E034001-SLIF-00030 → 20BE034001SLIF y 034001SLIF0030), ya no elige uno solo: te muestra los dos para escoger por la descripción'],
   ['5.0','Foto de códigos escritos a mano: ahora usa las mismas correcciones que la cámara (prefijo 20A/21E…, letra a mano, ceros). Se quita cualquier prefijo del proveedor como 21E'],
   ['4.9','Escritos a mano: más números que se confunden (3/9, 8/9, 6/8…) y la “b” que en realidad es un 6'],
