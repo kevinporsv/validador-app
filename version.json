@@ -1,6 +1,6 @@
 {
-  "versionCode": 52,
-  "versionName": "6.4",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v6.4/validador.apk",
-  "notas": "6.4: ubicaciones a mano no se mezclan"
+  "versionCode": 53,
+  "versionName": "6.5",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v6.5/validador.apk",
+  "notas": "6.5: texto girado solo dentro del marco"
 }
