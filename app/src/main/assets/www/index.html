@@ -75,6 +75,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
 <nav class="bnav" aria-label="Secciones">
   <a href="#validar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8v8M10 8v8M13 8v8M17 8v8M3 5h18v14H3z"/></svg>Validar</a>
   <a href="#registro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Registro</a>
+  <a href="#buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar</a>
   <a href="#reportes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-4M12 17v-7M15 17v-2"/></svg>Reportes</a>
   <a href="#mas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Más</a>
 </nav>
@@ -151,7 +152,8 @@ main section{padding:20px 0 48px}
           <button type="button" id="btnPhotoPiece" style="flex:1 1 180px">Pieza sin código (foto)</button>
         </div>
         <div id="photoRead" class="hide small" style="background:var(--soft,#f3f4f6);border-radius:10px;padding:10px;display:grid;gap:6px"></div>
-        <div><label for="descq">¿Sin código? Busca por descripción</label><input id="descq" autocomplete="off" placeholder="Ej. pesa manubrio, sello barras"></div>
+        <a href="#buscar" class="go" style="box-shadow:none;border:1px solid var(--line)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span><b>Buscar en la base</b><span class="small">Parte del código o descripción</span></span></a>
+        <input id="descq" class="hide" aria-hidden="true" tabindex="-1">
       </form>
       <div id="result"></div>
     </div>
@@ -331,6 +333,18 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <h3 style="font-size:18px">Prueba rápida</h3>
     <div class="scroll"><table><thead><tr><th>Ejemplo</th><th>Etiqueta</th><th>Sistema</th><th>Tipo</th></tr></thead><tbody id="rEx"></tbody></table></div>
   </div>
+</section>
+<section id="v-buscar" class="hide">
+  <h2 style="font-size:26px;margin-bottom:12px">Buscar en la base</h2>
+  <div class="card" style="display:grid;gap:10px;position:sticky;top:0;z-index:3">
+    <input id="bq" type="search" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Parte del código o descripción: 52R00, M79F, tijera…" style="font-size:18px" aria-label="Buscar en la base">
+    <div class="row" style="align-items:center">
+      <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="bqStock"> Con existencia</label>
+      <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px"><input type="checkbox" id="bqPend"> Sin registrar</label>
+    </div>
+    <p class="small" id="bqInfo" style="margin:0">Escribe al menos 2 letras o números. No importan guiones, espacios ni O/0, I/1, S/5.</p>
+  </div>
+  <div id="bqList" class="rlist" style="margin-top:10px"></div>
 </section>
 <section id="v-reportes" class="hide">
   <h2 style="font-size:26px;margin-bottom:12px">Reportes</h2>
@@ -521,7 +535,7 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 @keyframes spmove{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
 .sp-msg{font-size:14px;color:#DBE5F3;min-height:2.6em}
 @media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:100%;opacity:.6}}
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
 .bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;padding:6px 0;min-height:44px;border:0}
 .bnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
 .bnav a[aria-current]{color:var(--blue2);font-weight:700}
@@ -570,6 +584,7 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 .rc{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}.rc1{grid-column:1/-1}.rcd,.rcm{grid-column:1}.rca{grid-column:2;grid-row:2/4;display:flex;gap:6px;align-self:center}.rca button{width:44px;min-height:44px;padding:0;display:grid;place-items:center}.rca span{display:none}.rca svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .rpager{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0;text-align:center;line-height:1.2}.rpager button{min-height:44px;padding:0 12px}.rpager button[disabled]{opacity:.35}.rpager>span{flex:1;min-width:0}
 .rfilt{display:grid;gap:8px;margin-bottom:10px}.rsel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.rsel label{font-size:12px}.rsel select{padding-inline:8px;font-size:14px}.rexp{margin-bottom:6px;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.rexp>summary{font-weight:600;min-height:32px;display:flex;align-items:center}
+mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
 .lprint{width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px}.lprint svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:54px;font-size:16px;font-weight:700;border-radius:14px}
 @media(min-width:900px){.bnav{left:50%;right:auto;transform:translateX(-50%);width:480px;bottom:12px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}}
@@ -719,8 +734,8 @@ $('btnRules').onclick=async()=>{
 $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) return; setRules(E.PRESETS[v]); $('rMsg').textContent='Preset cargado. Revisa y toca “Guardar reglas del inventario” para aplicarlo.'; };
 
 /* ---------- navegación ---------- */
-const VIEWS=['validar','registro','reportes','bases','reglas','mas'];
-function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
+const VIEWS=['validar','registro','buscar','reportes','bases','reglas','mas'];
+function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); if(v==='buscar'){ bqRun(); setTimeout(()=>$('bq').focus(),50); } window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
 addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ syncReScan(); }catch{} });
 
 /* ---------- inventarios ---------- */
@@ -2302,6 +2317,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['6.8','Nueva pestaña Buscar: encuentra códigos escribiendo cualquier parte (inicio, medio o final), sin importar guiones ni O/0, I/1; también por descripción; con filtros y botones para validar, elegir o imprimir'],
   ['6.7','Ya no pega el código con la primera palabra de la descripción de abajo (45200M79F21 + ARM)'],
   ['6.6','Ubicaciones escritas a mano con la I como número (B03I0806 leída B0310806) o con O por 0: ahora se toman como ubicación'],
   ['6.5','Modo Texto: solo lee lo que está dentro del marco, también al probar el texto de lado'],
@@ -2455,6 +2471,47 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   $('masMenu').innerHTML=MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
+
+// ===== Buscar en la base: parte del código (en cualquier posición), descripción en español o inglés =====
+function bqIndex(){ if(S.bqIx&&S.bqIx.ix===S.ix) return S.bqIx; const rows=S.ix?S.ix.rows:[];
+  S.bqIx={ix:S.ix, k:rows.map(r=>String(r.c).toUpperCase().replace(/[^0-9A-Z]/g,'')), kc:rows.map(r=>conf(String(r.c).toUpperCase().replace(/[^0-9A-Z]/g,''))), d:rows.map(r=>E.foldTxt(r.d||''))}; return S.bqIx; }
+function bqRun(){ const raw=$('bq').value.trim(), out=$('bqList'), info=$('bqInfo');
+  if(!S.ix){ out.innerHTML=''; info.textContent='Primero carga una base en Bases.'; return; }
+  const q=raw.toUpperCase().replace(/[^0-9A-Z]/g,'');
+  if(raw.length<2){ out.innerHTML=''; info.textContent='Escribe al menos 2 letras o números. No importan guiones, espacios ni O/0, I/1, S/5.'; return; }
+  const X=bqIndex(), rows=S.ix.rows, qc=conf(q), words=E.foldTxt(raw).split(/\s+/).filter(w=>w.length>=2), stock=$('bqStock').checked, pend=$('bqPend').checked;
+  const regK=new Set([...S.reg.values()].map(e=>E.key(e.c)));
+  const hits=[];
+  for(let i=0;i<rows.length;i++){ const r=rows[i]; if(stock&&!(+r.q>0)) continue; if(pend&&regK.has(E.key(r.c))) continue;
+    let sc=0, at=-1, len=q.length; const k=X.k[i];
+    if(q.length>=2){ if(k===q) sc=1000; else if(k.startsWith(q)) sc=800-k.length; else if((at=k.indexOf(q))>=0) sc=600-at; else if(qc.length>=3&&(at=X.kc[i].indexOf(qc))>=0) sc=400-at; }
+    if(!sc&&words.length){ const d=X.d[i]; const m=words.filter(w=>d.includes(w)).length; if(m===words.length) sc=300+m; else { const syn=E.searchDescHit?E.searchDescHit(r,raw):0; if(syn) sc=200; } }
+    if(sc){ if(at<0&&sc>=800) at=0; hits.push({r,sc:sc+(+r.q>0?50:0),at,len}); } }
+  // Sin nada: los más parecidos (un número distinto)
+  let fuzzy=false;
+  if(!hits.length&&words.length){ for(const r of E.searchDesc(S.ix,raw,60)) hits.push({r,sc:150,at:-1,len:0}); }
+  if(!hits.length&&q.length>=5&&/\d/.test(q)){ for(const s of E.similar(S.ix,raw,S.rules,30)||[]) hits.push({r:s.row,sc:100,at:-1,len:0}); fuzzy=true; }
+  hits.sort((a,b)=>b.sc-a.sc); const show=hits.slice(0,80);
+  info.textContent=hits.length?`${hits.length>80?'Más de 80':hits.length} ${hits.length===1?'resultado':'resultados'}${fuzzy?' parecidos (no hay uno que lo contenga)':''}. Toca uno para usarlo.`:'Sin resultados. Prueba con menos caracteres o con la descripción.';
+  const hl=(c,at,len)=>{ if(at<0||!len) return esc(c); // resalta lo buscado dentro del código con guiones
+    let n=0,s='',on=false; for(const ch of String(c)){ const isA=/[0-9A-Z]/i.test(ch); const inR=isA&&n>=at&&n<at+len; if(inR&&!on){ s+='<mark>'; on=true; } if(!inR&&on&&isA){ s+='</mark>'; on=false; } s+=esc(ch); if(isA) n++; } return s+(on?'</mark>':''); };
+  out.innerHTML=show.map((h,i)=>{ const r=h.r, done=regK.has(E.key(r.c));
+    return `<div class="rc" role="listitem" data-bi="${i}" style="cursor:pointer"><div class="rc1"><code>${hl(r.c,h.at,h.len)}</code>${done?'<span class="tag ok">Registrado</span>':''}<span class="rct">Exist. ${esc(r.q??'—')}</span></div><div class="rcd" style="grid-column:1/-1">${esc(r.d||'—')}</div>
+      <div class="row bqAct hide" style="grid-column:1/-1;margin-top:6px"></div></div>`; }).join('');
+  S.bqShow=show; }
+let bqT; $('bq').oninput=()=>{ clearTimeout(bqT); bqT=setTimeout(bqRun,180); }; $('bqStock').onchange=bqRun; $('bqPend').onchange=bqRun;
+$('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!card) return; const h=S.bqShow[+card.dataset.bi]; if(!h) return; const r=h.r;
+  const act=e.target.closest('[data-ba]');
+  if(act){ const a=act.dataset.ba;
+    if(a==='val'){ location.hash='#validar'; $('q').value=r.c; runValidate(r.c,{focus:false,scroll:true}); }
+    if(a==='lab'){ const lab=S.last.input; if(await ask(`¿La pieza con la etiqueta ${lab} es ${r.c} (${r.d})? Se registra como elegido a mano y la app recordará esta equivalencia.`)){ location.hash='#validar'; register(r,'manual',lab,{r:{steps:['elegido en Buscar']}}); } }
+    if(a==='pr') printNow([{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null}]);
+    if(a==='copy'){ try{ await navigator.clipboard.writeText(r.c); status('Código copiado.','ok'); }catch{ status(r.c,'ok'); } }
+    return; }
+  card.parentElement.querySelectorAll('.bqAct').forEach(x=>{ if(x!==card.querySelector('.bqAct')) x.classList.add('hide'); });
+  const box=card.querySelector('.bqAct'); const lab=S.last&&S.last.status==='none'&&S.last.input?S.last.input:'';
+  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="flex:1 1 100%">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val" style="flex:1">Validar este código</button>${prReady()?'<button type="button" class="dark" data-ba="pr" style="flex:1">Imprimir</button>':''}<button type="button" data-ba="copy" style="flex:1">Copiar</button>`;
+  box.classList.toggle('hide'); };
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
