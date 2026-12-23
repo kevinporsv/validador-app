@@ -119,6 +119,8 @@ class MainActivity : AppCompatActivity() {
     private val pedirTexto = AtomicBoolean(false)
     @Volatile private var textoAuto = false
     private var giroOcr = 0
+    @Volatile private var modoLectura = 0 // 0 barras/QR, 1 texto, 2 los dos
+    private val NOMBRE_MODO = arrayOf("Modo: Barras", "Modo: Texto", "Barras+Texto")
     @Volatile private var ultimoOcr = 0L
     @Volatile private var ultimoValor = ""
     @Volatile private var ultimoTiempo = 0L
@@ -261,19 +263,23 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnMas).setOnClickListener { js("window.nativeQty && window.nativeQty(1)") }
         val btnTexto = findViewById<Button>(R.id.btnTexto)
         // Toque: enciende o apaga la lectura automática de códigos escritos. Mantener presionado: lee una sola vez.
+        // Modo de lectura: Barras/QR · Texto (escrito o impreso) · Los dos. Cada toque pasa al siguiente.
         btnTexto.setOnClickListener {
-            textoAuto = !textoAuto
-            btnTexto.text = if (textoAuto) "Texto auto ✓" else "Texto auto"
-            getSharedPreferences("escaner", MODE_PRIVATE).edit().putBoolean("textoAuto", textoAuto).apply()
-            ponerEstado(if (textoAuto) "Lectura de códigos escritos encendida" else "Solo barras", "info")
+            modoLectura = (modoLectura + 1) % 3
+            textoAuto = modoLectura != 0
+            btnTexto.text = NOMBRE_MODO[modoLectura]
+            getSharedPreferences("escaner", MODE_PRIVATE).edit().putInt("modoLectura", modoLectura).apply()
+            ponerEstado(when (modoLectura) { 1 -> "Modo TEXTO: apunta al código escrito o impreso (también de lado)"; 2 -> "Barras y texto a la vez"; else -> "Modo BARRAS / QR" }, "info")
         }
         btnTexto.setOnLongClickListener {
             pedirTexto.set(true)
             ponerEstado("Leyendo texto… mantén quieto el teléfono", "info")
             true
         }
-        textoAuto = getSharedPreferences("escaner", MODE_PRIVATE).getBoolean("textoAuto", false)
-        btnTexto.text = if (textoAuto) "Texto auto ✓" else "Texto auto"
+        val pref = getSharedPreferences("escaner", MODE_PRIVATE)
+        modoLectura = if (pref.contains("modoLectura")) pref.getInt("modoLectura", 0) else if (pref.getBoolean("textoAuto", false)) 2 else 0
+        textoAuto = modoLectura != 0
+        btnTexto.text = NOMBRE_MODO[modoLectura]
 
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         val cargador = WebViewAssetLoader.Builder()
@@ -524,7 +530,8 @@ class MainActivity : AppCompatActivity() {
         val ahoraA = System.currentTimeMillis()
         val manual = pedirTexto.getAndSet(false)
         // Texto automático: solo cuando no se ha visto una barra en el último segundo y medio, una vez por segundo
-        val auto = !manual && textoAuto && ahoraA - ultimaDeteccion > 1500 && ahoraA - ultimoOcr > 700
+        val soloTexto = modoLectura == 1
+        val auto = !manual && textoAuto && (soloTexto && ahoraA - ultimoOcr > 450 || !soloTexto && ahoraA - ultimaDeteccion > 1500 && ahoraA - ultimoOcr > 700)
         if (manual || auto) {
             ultimoOcr = ahoraA
             // Lo escrito de lado también se lee: cada lectura automática prueba otra orientación (derecho, girado a un lado y al otro)
@@ -544,6 +551,8 @@ class MainActivity : AppCompatActivity() {
                 .addOnCompleteListener { proxy.close() }
             return
         }
+        // Modo texto: no se buscan barras (no se cambia lo leído por una barra cercana)
+        if (soloTexto) { proxy.close(); return }
 
         lectorBarras.process(imagen)
             .addOnSuccessListener { lista ->
@@ -670,8 +679,8 @@ class MainActivity : AppCompatActivity() {
                 "• Toca la pantalla para enfocar y pellizca para acercar. ⤢ pone la cámara en pantalla completa.\n" +
                 "• Toca la ubicación (arriba a la derecha) para escribirla sin salir de la cámara.\n" +
                 "• Con poca luz usa Linterna.\n" +
-                "• Texto auto: además de barras, lee los códigos escritos dentro del marco. Solo acepta los que existen en la base. Mantén presionado para leer una sola vez.\n" +
-                "• La letra a mano casi nunca la lee: la ubicación escríbela tocando el chip azul.\n" +
+                "• Botón de modo (toca para cambiar): Barras = solo barras y QR · Texto = solo códigos escritos o impresos, también de lado · Barras+Texto = los dos. Mantén presionado para leer el texto una sola vez.\n" +
+                "• En modo Texto acerca el código para que llene el marco y usa buena luz; la letra a mano clara se lee mejor.\n" +
                 "• Una etiqueta se lee una sola vez mientras siga frente a la cámara. Para volver a leerla, sácala de la vista un segundo."
             )
             .setPositiveButton("Entendido", null)
