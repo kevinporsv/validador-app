@@ -361,7 +361,9 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 </section>
 
 <section id="v-mas" class="hide">
-  <h2 style="font-size:26px;margin-bottom:12px">Más</h2>
+  <h2 style="font-size:26px;margin-bottom:12px" id="masTitle">Más</h2>
+  <a href="#mas" class="back hide" id="masBack">‹ Más</a>
+  <div id="masMenu" style="display:grid;gap:18px;max-width:900px;margin-bottom:16px"></div>
   <div style="display:grid;gap:16px;max-width:900px">
   <div class="card nat" id="dsCard">
     <h3 style="font-size:20px;margin:0">Diseño de etiqueta</h3>
@@ -549,6 +551,7 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 .inv{background:var(--bg);border:0;box-shadow:var(--shadow);border-radius:14px}
 .back{display:inline-block;margin-bottom:8px;text-decoration:none;font-weight:600;color:var(--blue2)}
 .golist{display:grid;gap:8px}
+[data-off]{display:none!important}.mgrp{display:grid;gap:8px}.mgrp>h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 4px}
 .go{display:flex;align-items:center;gap:14px;background:var(--bg);box-shadow:var(--shadow);border-radius:14px;padding:14px 16px;text-decoration:none;color:var(--ink);min-height:44px}
 .go>svg{width:24px;height:24px;fill:none;stroke:var(--blue2);stroke-width:2;flex:none}.go>span{display:grid;gap:2px}
 .pill{font-size:12px;font-weight:600;color:var(--mute);background:var(--zone);border-radius:999px;padding:4px 10px}
@@ -713,7 +716,7 @@ $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) ret
 
 /* ---------- navegación ---------- */
 const VIEWS=['validar','registro','reportes','bases','reglas','mas'];
-function route(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); } if(v==='validar')focusQ(); }
+function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
 addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ syncReScan(); }catch{} });
 
 /* ---------- inventarios ---------- */
@@ -2287,6 +2290,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['6.3','Más ordenado: cada sección es una opción del menú (como Bases y Reglas) y se abre en su propia pantalla'],
   ['6.2','Cámara con modos: toca el botón de modo para elegir Barras, Texto (escrito o impreso, también de lado) o Barras+Texto'],
   ['6.1','Texto auto lee también lo escrito de lado (prueba la imagen girada) y une un prefijo escrito a mano como 70U con el número impreso'],
   ['6.0','La cámara corrige O/0 e I/1 en medio de los números al leer códigos escritos a mano (2OD351OOO → 20D351000)'],
@@ -2343,7 +2347,7 @@ function setupMas(){
   document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
   $('natNote').textContent=NATIVE?'':'Impresora directa, Firebase y actualizaciones están en la app Android.';
   if(NATIVE){ prLoad(); $('prAuto').checked=lsGet('prAuto',false); teamRender(); newsRender(); setTimeout(newsShow,1500); fbRender(); updRender(); $('autoUpd').checked=lsGet('autoUpd',true); S.updAtStart=true; lsSet('updPostponed',false); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),3000); setTimeout(()=>{ S.updAtStart=false; },120000); }
-  luRefresh(); renderPinState();
+  luRefresh(); renderPinState(); if(location.hash.startsWith('#mas')) masRoute();
 }
 
 /* ---------- reportes ---------- */
@@ -2404,6 +2408,37 @@ $('repList').onclick=async e=>{ const b=e.target.closest('[data-rep]'); if(!b||!
 $('repSend').onclick=()=>{ if(!S.cur) return; const day=S.per==='ayer'?dayKey(Date.now()-864e5):dayKey(Date.now()); const t=cierreText(day);
   if(NATIVE){ try{ Android.shareText(t); return; }catch{} } navigator.clipboard?.writeText(t).then(()=>status('Cierre copiado: pégalo en WhatsApp.','ok'),()=>status('No se pudo copiar.','bad')); };
 
+// ===== Más como menú: cada sección abre su propia pantalla (como Bases y Reglas) =====
+const MAS_SEC=[
+  ['Imprimir',[
+    ['printer','Impresora directa','IP, formato, centrado y estado de la impresora','<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>'],
+    ['design','Diseño de etiqueta','Arma tu etiqueta y todas se imprimen así','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M7 16h4"/>'],
+    ['custom','Impresión personalizada','Cualquier código, texto o imagen','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
+    ['locs','Etiquetas de ubicación','Barras para pegar en los estantes','<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>']]],
+  ['Datos',[
+    ['@bases','Bases e inventarios','Cargar bases, bodegas y cambiar de inventario','<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
+    ['@reglas','Reglas de conversión','Prefijos, sufijos y equivalencias','<path d="M4 7h11M4 17h7M15 4l3 3-3 3M11 14l3 3-3 3"/>'],
+    ['floor','Trabajo en piso','Pendientes por ubicación y avance del equipo','<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>']]],
+  ['Equipo y seguridad',[
+    ['team','Equipo: protege los datos','Código de equipo para compartir inventarios','<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/>'],
+    ['sync','Sincronizar entre teléfonos','Firebase: los registros en todos los equipos','<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'],
+    ['pin','PIN del encargado','Protege confirmar, quitar y borrar','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>']]],
+  ['App',[
+    ['updates','Actualizaciones','Versión y actualización automática','<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'],
+    ['news','Novedades','Lo nuevo de cada versión','<path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/>']]]
+];
+const MAS_H3={'Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Equipo: protege los datos':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
+function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
+  if(gl) gl.setAttribute('data-off','');
+  for(const [k,c] of Object.entries(cards)) c.toggleAttribute('data-off',k!==sub);
+  const open=sub&&cards[sub]; $('masMenu').toggleAttribute('data-off',!!open); $('masBack').classList.toggle('hide',!open); if(note) note.toggleAttribute('data-off',!!open);
+  const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
+  if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
+  // Menú: solo lo que este teléfono puede usar
+  $('masMenu').innerHTML=MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+    return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
+
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
@@ -2419,6 +2454,7 @@ status('Conectando…');
   syncUI();
   listInvs(); setupMas();
 })();
+
 // ===== Diseño de etiqueta: el usuario arma la etiqueta y todas se imprimen así (lo que ve es lo que sale) =====
 const DS_FIELDS={c:'Código',d:'Descripción',loc:'Ubicación',q:'Existencia',date:'Fecha',by:'Quién',fix:'Texto fijo'};
 const DS_TPL={
