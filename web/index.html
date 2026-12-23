@@ -1235,7 +1235,8 @@ function runValidate(text,o={}){
   const f=o.focus??true;
   if($('verify').checked){ if(LOC_RE.test(t)&&!LOTE_RE.test(t)&&!S.ix.byKey.has(E.key(t))){ nativeSay('Ubicación '+t.toUpperCase(),'loc'); setLoc(t,'tomada del escaneo'); $('q').value=''; return; } return verifyPrinted(t); }
   let r=E.validate(S.ix,t,S.rules,S.learn); if(o.sym) r.sym=o.sym;
-  if(r.status==='none'&&fixPre(t)!==t.toUpperCase()){ const r2=E.validate(S.ix,fixPre(t),S.rules,S.learn); if(r2.status!=='none'){ r2.input=t; r2.notes=[...(r2.notes||[]),'Prefijo leído como '+t.slice(0,3).toUpperCase()+', se tomó como '+fixPre(t).slice(0,3)]; if(o.sym) r2.sym=o.sym; r=r2; } }
+  if(r.status==='none') for(const v of preVars(t).slice(1)){ if(v===t.toUpperCase()) continue; const r2=E.validate(S.ix,v,S.rules,S.learn); if(r2.status==='none') continue;
+    r2.input=t; if(r2.status==='ok') r2.status='conv'; r2.notes=[...(r2.notes||[]),v===stripPre(t)&&v!==fixPre(t)?'Se quitó el prefijo '+fixPre(t).slice(0,fixPre(t).length-v.length):'Prefijo leído como '+t.slice(0,3).toUpperCase()+', se tomó como '+v.slice(0,3)]; if(o.sym) r2.sym=o.sym; r=r2; break; }
   // Sin parecidos por el inicio: busca uno que solo cambie letras y números que se confunden (I/1, O/0, S/5…)
   if(r.status==='none'&&!(r.similar||[]).length){ const m=confMatch(t); if(m){ r.similar=[{row:m.row}]; r.notes=[...(r.notes||[]),'Parecido: cambia letras por números que se confunden (I/1, O/0, S/5…)']; } }
   // Código escrito a mano: un número que se confunde al escribir (7 que es 1, 9 que es 4…) va primero en los parecidos
@@ -1311,7 +1312,7 @@ window.nativePhoto=data=>{
   const lotes=loteTokens(lines); let locSet='';
   for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la foto'); locSet=c; break; } }
   if(!locSet){ const f=fuzzyLoc(lines,lotes); if(f){ setLoc(f,'corregida con las ubicaciones conocidas'); locSet=f; } }
-  const toks=[...new Set([...bars.map(b=>b.v),...lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]).map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,''))])].filter(x=>x.length>=5&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())&&(x.match(/\d/g)||[]).length>=3);
+  const toks=[...new Set([...bars.map(b=>b.v),...ocrCands(lines,5,lotes)])].filter(x=>x.length>=5&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())&&(x.match(/\d/g)||[]).length>=3);
   const hints=descHints(lines);
   // Lo que se leyó, a la vista: cada posible código se puede probar con un toque
   box.innerHTML=`<b style="color:var(--ink)">Leído en la foto${data.rot?` (girada ${data.rot}°)`:''}</b>`+
@@ -1325,17 +1326,19 @@ window.nativePhoto=data=>{
   if($('verify').checked&&bars[0]) return verifyPrinted(bars[0].v);
   // 1) barras, 2) texto: el mejor resultado (correcto > convertido > varias)
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
-  for(const t of toks){ const r=E.validate(S.ix,t,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
+  for(const t of toks){ const r=valid(t); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status==='multi'&&hints.length){ best.matches.sort((a,b)=>hintScore(b.row,hints)-hintScore(a.row,hints)); best.notes=[...(best.notes||[]),'Ordenado por la descripción de la etiqueta ('+hints.slice(0,3).join(', ')+')']; }
   if(best&&best.status!=='none'){ const b=bars.find(x=>x.v===best.input); if(b) best.sym=SYM[b.fmt]||b.fmt; $('q').value=best.input; handle(best,{focus:false,scroll:true}); return; }
   // 2) Parecidos (también escrito a mano), ordenados por la descripción
   let cand=null;
   for(const t of toks){ const r=E.validate(S.ix,t,S.rules,S.learn); let sims=r.similar||[]; if(!sims.length){ const m=confMatch(t); if(m) sims=[{row:m.row}]; }
+    if(!sims.length&&(t.match(/\d/g)||[]).length>=6){ const h=handMatch(t); if(h){ sims=h.all.map(row=>({row})); r.notes=[...(r.notes||[]),'Escrito a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']; } }
     sims=sims.filter(x=>simClose(t,x.row.c)||hintScore(x.row,hints)>0);
     if(sims.length){ if(hints.length) sims.sort((a,b)=>hintScore(b.row,hints)-hintScore(a.row,hints)); r.similar=sims; if(!cand||sims.length<cand.similar.length) cand=r; } }
   if(cand){ if(hints.length&&hintScore(cand.similar[0].row,hints)) cand.notes=[...(cand.notes||[]),`El primero coincide con la descripción de la etiqueta (${hints.slice(0,3).join(', ')})`];
     $('q').value=cand.input; showResult(cand); status('Parecido: confirma abajo antes de registrar.','bad'); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); return; }
-  status(lines.length||bars.length?'No encontré el código en la foto: toca uno de los leídos o escríbelo.':'No se leyó texto: acerca más la cámara y usa buena luz.','bad');
+  status(lines.length||bars.length?'No encontré el código en la foto: toca uno de los leídos (abajo) o escríbelo.':'No se leyó texto: acerca más la cámara y usa buena luz.','bad');
+  requestAnimationFrame(()=>box.scrollIntoView({behavior:'smooth',block:'center'}));
 };
 $('photoRead').onclick=e=>{ const b=e.target.closest('[data-ptok]'); if(b){ $('q').value=b.dataset.ptok; runValidate(b.dataset.ptok,{focus:false}); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } };
 $('reScan').onclick=()=>$('btnLive').click();
@@ -1353,7 +1356,7 @@ window.nativeText=lines=>{
   if(!S.ix){ nativeSay(locSet?'Ubicación '+locSet:'Primero carga una base',locSet?'loc':'bad'); return; }
   const cands=ocrCands(lines,5,lotes);
   let best=null; const rank={ok:0,conv:1,multi:2,none:3};
-  for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
+  for(const c of cands){ const r=valid(c); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status!=='none'){ $('q').value=best.input; if($('verify').checked) return verifyPrinted(best.input); handle(best,{focus:false,scroll:true}); nativeResult(best); }
   else { for(const c of cands){ if((c.match(/\d/g)||[]).length<6) continue; const h=handMatch(c); if(!h) continue;
       const r={input:c,status:'none',matches:[],others:[],similar:h.all.map(row=>({row})),notes:['Escrito a mano: '+h.steps[h.steps.length-1].replace('escrito a mano: ','')+' — confírmalo con la pieza']};
@@ -1370,14 +1373,21 @@ function simClose(read,code){ const a=bestBase(read,code), b=String(code).toUppe
   const kb=conf(E.key(b)), kr=conf(E.key(read)); return kb.length>=8&&kr.length-kb.length<=4&&kr.includes(kb); }
 const conf=k=>String(k).replace(/[OQDILSBZGT]/g,ch=>CONF[ch]);
 // Lo escrito a mano llega con el prefijo mal leído (ZOA, 2OA, P1G…) o partido en dos líneas
-const fixPre=x=>String(x).replace(/b/g,'6').replace(/[gq]/g,'9').replace(/[lI|]/g,'1').toUpperCase().replace(/^[2Z][0OQD]([AB8])/,(m,c)=>'20'+(c==='8'?'B':c)).replace(/^P[1IL][6G]/,'P16').replace(/^P[0OQD][6G]/,'P06');
+const fixPre=x=>String(x).replace(/b/g,'6').replace(/[gq]/g,'9').replace(/[l|]/g,'1').toUpperCase().replace(/^[2Z][0OQD]([AB8])/,(m,c)=>'20'+(c==='8'?'B':c)).replace(/^Z([0-9OIL])([A-Z])(?=[0-9OIL])/,(m,d,c)=>'2'+({O:'0',I:'1',L:'1'}[d]||d)+c).replace(/^2([OIL])([A-Z])(?=[0-9OIL])/,(m,d,c)=>'2'+({O:'0',I:'1',L:'1'}[d])+c).replace(/^P[1IL][6G]/,'P16').replace(/^P[0OQD][6G]/,'P06');
+const stripPre=x=>{ const u=fixPre(x).replace(/[^0-9A-Z]/g,''); const m=u.match(/^(?:2[0-9][A-Z]{1,2}|P[0-9]{2})(?=[0-9A-Z]{6,}$)/); return m?u.slice(m[0].length):u; };
+const DER=new Map(); // variante corregida -> lo que realmente estaba escrito
+const preVars=x=>{ const vs=[...new Set([x,fixPre(x),stripPre(x)])]; for(const v of vs.slice(1)) if(v!==x&&!DER.has(v)) DER.set(v,x); if(DER.size>3000) DER.clear(); return vs; };
+// Un código encontrado solo tras quitar/corregir el prefijo: la etiqueta NO está correcta, se reetiqueta
+function valid(t){ const r=E.validate(S.ix,t,S.rules,S.learn); const raw=DER.get(t);
+  if(raw&&raw!==t&&r.status!=='none'){ r.input=raw; if(r.status==='ok') r.status='conv'; r.notes=[...(r.notes||[]),`Leído como ${raw}: se tomó como ${t}`]; }
+  return r; }
 function ocrCands(lines,min,lotes){ const base=lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]);
   for(let i=0;i+1<lines.length;i++) base.push((lines[i]+lines[i+1]).replace(/\s+/g,''));
-  return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(x=>[x,fixPre(x)]).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
+  return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(preVars).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
 const HAND={'1':['7','4'],'7':['1','2'],'4':['9','1'],'9':['4','3','8'],'5':['6','3'],'6':['5','0','8'],'3':['8','9','5'],'8':['3','9','6','0'],'0':['6','8'],'2':['7']};
 function handMatch(c){
   if(!S.ix) return null; confMatch('');
-  const vs=new Map([[E.norm(c),[]]]); for(const c0 of new Set([c,fixPre(c)])) try{ if(!vs.has(E.norm(c0))) vs.set(E.norm(c0),[]); for(const [v,st] of E.variants(c0,S.rules)) if(!vs.has(E.norm(v))) vs.set(E.norm(v),st); }catch{}
+  const vs=new Map([[E.norm(c),[]]]); for(const c0 of preVars(c)) try{ if(!vs.has(E.norm(c0))) vs.set(E.norm(c0),[]); for(const [v,st] of E.variants(c0,S.rules)) if(!vs.has(E.norm(v))) vs.set(E.norm(v),st); }catch{}
   for(const [v,st] of vs) for(const k of new Set([conf(E.key(v)),conf(E.key(conf(String(v).toUpperCase()))),conf(E.key(conf(fixPre(v))))])){ if(k.replace(/\D/g,'').length<5) continue; const hits=new Map();
     for(let i=0;i<k.length;i++){ const a=HAND[k[i]]; if(!a) continue; for(const alt of a){ const r=S.ix.byConf.get(k.slice(0,i)+alt+k.slice(i+1)); if(r&&!hits.has(r.c)) hits.set(r.c,{row:r,ch:`${k[i]} por ${alt}`}); } }
     if(!hits.size){ const zs=z=>z.replace(/0+/g,'0'); if(!S.ix.byZero){ const m=new Map(); for(const r of S.ix.rows){ const q=zs(conf(E.key(r.c))); if(!m.has(q)) m.set(q,[]); m.get(q).push(r); } S.ix.byZero=m; }
@@ -1403,7 +1413,7 @@ window.nativeTextAuto=lines=>{
     if(c&&!S.ix.byKey.has(E.key(c))&&c!==cur){ try{ Android.beep(); }catch{} nativeSay('Ubicación '+c,'loc'); setLoc(c,'leída de la etiqueta'); return; } }
   const cands=ocrCands(lines,6,lotes);
   let best=null;
-  for(const c of cands){ const r=E.validate(S.ix,c,S.rules,S.learn); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
+  for(const c of cands){ const r=valid(c); if(r.status==='ok'){ best=r; break; } if(r.status==='conv'&&!best) best=r; }
   // La cámara confunde letras y números parecidos (O/0, I/1, S/5, B/8…): se prueba sin esa diferencia
   if(!best) for(const c of cands){ const m=confMatch(c); if(m){ best={input:c,status:'conv',matches:[{row:m.row,steps:m.steps}],notes:[],similar:[],others:[]}; break; } }
   if(!best){
@@ -2152,6 +2162,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['5.0','Foto de códigos escritos a mano: ahora usa las mismas correcciones que la cámara (prefijo 20A/21E…, letra a mano, ceros). Se quita cualquier prefijo del proveedor como 21E'],
   ['4.9','Escritos a mano: más números que se confunden (3/9, 8/9, 6/8…) y la “b” que en realidad es un 6'],
   ['4.8','El sonido de impresión ahora lo genera el teléfono: suena aunque antes solo vibraba (usa el volumen de notificaciones)'],
   ['4.7','Sonido al imprimir: dos notas al enviar, tres notas cuando la impresora termina y un tono grave si hay un problema'],
