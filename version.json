@@ -1,6 +1,6 @@
 {
-  "versionCode": 58,
-  "versionName": "7.0",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.0/validador.apk",
-  "notas": "7.0: añadir a la lista desde Buscar"
+  "versionCode": 59,
+  "versionName": "7.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.1/validador.apk",
+  "notas": "7.1: búsqueda código + descripción"
 }
