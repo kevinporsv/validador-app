@@ -901,7 +901,12 @@ function fuzzyLoc(lines,lotes){
         if(!best||d<best.d){ if(best) second=Math.min(second,best.d); best={k,d}; } else if(k!==best.k) second=Math.min(second,d); } } }
   return best&&best.d<=2&&second>best.d?best.k:'';
 }
-function locOf(l,lotes){ if(/BATCH|LOTE|\bLOT\b|QTY|MODEL|P\s*\/\s*N/i.test(l)) return ''; const c=l.replace(/[\s.]/g,'').toUpperCase(); return LOC_RE.test(c)&&!LOTE_RE.test(c)&&!lotes.has(c)?c:''; }
+// Ubicación escrita a mano: la letra del medio sale como número (B03I0806 leída B0310806) y los 0 como O
+function locFix(c){ const m=String(c).match(/^([A-Z8]{1,2}?)([0-9OQDIL]{2})([A-Z0-9|])([0-9OQDILSZB]{3,4})$/); if(!m) return c;
+  const dg=x=>x.replace(/[OQD]/g,'0').replace(/[IL]/g,'1').replace(/S/g,'5').replace(/Z/g,'2').replace(/B/g,'8');
+  const mid={'1':'I','|':'I','0':'O','8':'B','5':'S','2':'Z','6':'G','7':'T','4':'A'}[m[3]]||m[3];
+  const r=m[1].replace(/8/g,'B')+dg(m[2])+mid+dg(m[4]); return LOC_RE.test(r)?r:c; }
+function locOf(l,lotes){ if(/BATCH|LOTE|\bLOT\b|QTY|MODEL|P\s*\/\s*N/i.test(l)) return ''; const c0=l.replace(/[\s.\-]/g,'').toUpperCase(), c=LOC_RE.test(c0)?c0:locFix(c0); return LOC_RE.test(c)&&!LOTE_RE.test(c)&&!lotes.has(c)&&!lotes.has(c0)?c:''; }
 const focusQ=f=>{ if(f===false){ document.activeElement?.blur?.(); return; } if(f===true||matchMedia('(pointer:fine)').matches) $('q').focus(); };
 function setLoc(v,why){ v=String(v||'').trim().toUpperCase(); if(!v) return; $('loc').value=v; lsSet('loc',v); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation(v); }catch{} if(why) status(`Ubicación ${v} ${why}.`,'ok'); flushPend(); }
 
@@ -2297,6 +2302,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['6.6','Ubicaciones escritas a mano con la I como número (B03I0806 leída B0310806) o con O por 0: ahora se toman como ubicación'],
   ['6.5','Modo Texto: solo lee lo que está dentro del marco, también al probar el texto de lado'],
   ['6.4','Ubicaciones escritas a mano (A03I0704) ya no se mezclan con el código ni salen como “no está en la base”'],
   ['6.3','Más ordenado: cada sección es una opción del menú (como Bases y Reglas) y se abre en su propia pantalla'],
