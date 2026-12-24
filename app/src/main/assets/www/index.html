@@ -431,7 +431,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <div class="row" style="align-items:flex-end" id="teamForm"><label style="flex:1 1 170px">Código del inventario<input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="Ej. T00167073" style="font-size:18px;width:100%"></label>
       <label style="flex:0 1 130px">Clave<input id="teamKey" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 dígitos" style="font-size:18px;width:100%;letter-spacing:3px"></label></div>
     <div class="row"><button type="button" id="teamSave" class="pri" style="flex:1">Entrar</button><button type="button" id="teamSwitch" class="pri hide" style="flex:1">Cambiar de inventario</button><button type="button" id="teamOut" class="hide">Cerrar sesión</button></div>
-    <details><summary class="small">Más opciones de acceso</summary><div class="row" style="margin-top:8px"><button type="button" id="teamNew">Crear código nuevo</button><button type="button" id="teamShare">Compartir código</button><button type="button" id="teamMove">Pasar inventarios de antes a este acceso</button></div>
+    <details><summary class="small">Más opciones</summary><div class="row" style="margin-top:8px"><button type="button" id="teamNew" class="hide">Crear código nuevo</button><button type="button" id="teamShare">Compartir acceso por WhatsApp</button><button type="button" id="teamMove" class="hide">Pasar inventarios de antes a este acceso</button></div>
       <details style="margin-top:8px"><summary class="small">Reglas de Firestore (se pegan una vez en la consola de Firebase)</summary><pre id="teamRules" style="white-space:pre-wrap;font-size:13px"></pre><button type="button" id="teamRulesCopy">Compartir reglas</button></details></details>
     <p class="small" id="teamMsg" style="margin:0"></p>
   </div>
@@ -2345,7 +2345,7 @@ function teamGen(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789', r=crypto.getRando
 const teamSplit=t=>{ const m=String(t||'').match(/^(.*)-(\d{6})$/); return m?{c:m[1],k:m[2]}:{c:String(t||''),k:''}; };
 function teamRender(){ const t=window.TEAM||'', sp=teamSplit(t);
   $('teamState').innerHTML=t?`Dentro del inventario <b>${esc(sp.c)}</b>${sp.k?' con clave':''}. Solo quien tenga el mismo código${sp.k?' y clave':''} ve estos datos.`:'<b>Sin equipo:</b> cualquiera con la app puede ver y cambiar los inventarios. Crea un código, compártelo solo con tu equipo y escríbelo en cada teléfono.';
-  $('teamIn').value=sp.c; $('teamKey').value=sp.k; $('teamOut').classList.toggle('hide',!t); $('teamForm').classList.toggle('hide',!!t); $('teamSave').classList.toggle('hide',!!t); $('teamSwitch').classList.toggle('hide',!t); $('teamRules').textContent=TEAM_RULES; $('teamMove').classList.toggle('hide',!t); $('teamShare').classList.toggle('hide',!t); }
+  $('teamIn').value=sp.c; $('teamKey').value=sp.k; $('teamOut').classList.toggle('hide',!t); $('teamForm').classList.toggle('hide',!!t); $('teamSave').classList.toggle('hide',!!t); $('teamSwitch').classList.toggle('hide',!t); $('teamRules').textContent=TEAM_RULES;  $('teamShare').classList.toggle('hide',!t); }
 $('teamNew').onclick=async()=>{ if(!await needPin()) return; $('teamIn').value=teamGen(); $('teamMsg').textContent='Código creado. Toca “Usar este código” y luego compártelo con tu equipo.'; };
 $('teamOut').onclick=async()=>{ if(!await ask('¿Cerrar sesión? Para volver a entrar necesitas el código del inventario y la clave.')) return; lsSet('lastTeam',teamSplit(window.TEAM).c); lsSet('equipo',''); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
 $('teamSave').onclick=async()=>{ const c=$('teamIn').value.trim().toUpperCase().replace(/\s+/g,''), k=$('teamKey').value.trim();
@@ -2380,6 +2380,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.9','Pantalla de acceso más simple: se quitaron los botones de antes (pasar inventarios y crear código)'],
   ['7.8','Las reglas de Firestore (Más › Acceso al inventario) ahora incluyen los inventarios de antes, para poder pasarlos a una sesión'],
   ['7.7','¿Olvidaste el PIN de encargado? Toca “Olvidé el PIN” y confirma con la clave de 6 dígitos del inventario. En Más › PIN de encargado se ve quién puso el PIN'],
   ['7.6','Al iniciar sesión, si ese acceso no tiene inventarios la app avisa: así un error en la clave se nota al momento'],
