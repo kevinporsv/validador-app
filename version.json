@@ -1,6 +1,6 @@
 {
-  "versionCode": 77,
-  "versionName": "8.9",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.9/validador.apk",
-  "notas": "Escritorio 2.1.0: PDF de prueba que simula la impresora (desde el mismo ZPL) y aviso si la fila es más ancha que el cabezal; app 8.9: menú de abajo corregido"
+  "versionCode": 78,
+  "versionName": "9.0",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.0/validador.apk",
+  "notas": "Escritorio 2.1.1: avisos flotantes que se quitan solos y al cambiar de sección (app 9.0)"
 }
