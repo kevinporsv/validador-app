@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('escritorio', {
   guardar: (n, v) => ipcRenderer.invoke('guardar', n, v),
   exportar: (nombre, texto) => ipcRenderer.invoke('exportar', { nombre, texto }),
   version: () => ipcRenderer.invoke('version'),
+  equipo: () => ipcRenderer.invoke('equipo'),
   abrir: url => ipcRenderer.invoke('abrir', url)
 });

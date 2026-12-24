@@ -410,6 +410,12 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <p class="small" style="margin:0">Arma tu etiqueta (código, barra, descripción, ubicación, texto, logo, líneas) y todas se imprimen así.</p>
     <button type="button" class="dark" id="dsOpen">Abrir el editor de diseño</button>
   </div>
+  <div class="card" id="phCard">
+    <h3 style="font-size:20px;margin:0">Historial de impresiones de la PC</h3>
+    <p class="small" style="margin:0">Lo que se imprimió en el programa de la PC con esta sesión. Puedes mandarlo a imprimir otra vez en la PC.</p>
+    <div class="row"><input id="phQ" placeholder="Buscar código" style="flex:1"><button type="button" id="phLoad">Actualizar</button></div>
+    <div id="phList"><p class="small">Toca Actualizar.</p></div>
+  </div>
   <div class="card nat" id="cusCard">
     <h3 style="font-size:20px;margin:0">Impresión personalizada</h3>
     <p class="small" style="margin:0">Cualquier código o texto, con barra o sin ella. No se guarda en el registro.</p>
@@ -2414,6 +2420,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.3','Historial de impresiones de la PC en Más: ver qué se imprimió y mandarlo a reimprimir en la PC. Al volver a entrar a la misma sesión se mantiene el inventario elegido'],
   ['8.2','Designator, Tienda y Auth se escriben solos en mayúsculas al iniciar sesión'],
   ['8.1','Cerrar sesión más a mano: botón de persona arriba a la derecha y tarjeta de la sesión al inicio de Más'],
   ['8.0','Inicio de sesión con los datos del correo de RGIS: Designator, Tienda, Auth y CCode. Las reglas, los códigos aprendidos y los diseños se guardan por cliente (designator) y sirven en todas sus tiendas'],
@@ -2556,6 +2563,7 @@ const MAS_SEC=[
   ['Imprimir',[
     ['printer','Impresora directa','IP, formato, centrado y estado de la impresora','<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>'],
     ['design','Diseño de etiqueta','Arma tu etiqueta y todas se imprimen así','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M7 16h4"/>'],
+    ['phist','Historial de la PC','Lo que se imprimió en la PC y reimprimir','<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'],
     ['custom','Impresión personalizada','Cualquier código, texto o imagen','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
     ['locs','Etiquetas de ubicación','Barras para pegar en los estantes','<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>']]],
   ['Datos',[
@@ -2570,7 +2578,7 @@ const MAS_SEC=[
     ['updates','Actualizaciones','Versión y actualización automática','<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'],
     ['news','Novedades','Lo nuevo de cada versión','<path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/>']]]
 ];
-const MAS_H3={'Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const MAS_H3={'Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');
@@ -2689,7 +2697,7 @@ $('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.tr
     n=(await Promise.race([raw.collection(`equipos/${key}/inventarios`).get(),new Promise((_,r)=>setTimeout(()=>r(0),8000))])).size; }catch{}
   go.disabled=false; go.textContent='Entrar';
   if(n===0&&!await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía.\n\nSi alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío.\n\n¿Es un inventario nuevo y quieres crearlo?`)) { $('lgKey').value=''; $('lgKey').focus(); return m('Revisa el CCode y vuelve a intentar.'); }
-  lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
+  if(lsGet('equipo','')!==`${c}-${k}`) lsSet('curInv',''); lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('sinAcceso',false); location.reload(); };
 $('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); };
 $('teamSwitch').onclick=lgShow;
 if(!window.TEAM&&!lsGet('sinAcceso',false)) lgShow();
@@ -2706,6 +2714,26 @@ $('sesSwitch').onclick=()=>{ sesCloseSheet(); lgShow(); };
 $('sesShare').onclick=()=>{ sesCloseSheet(); $('teamShare').click(); };
 $('sesOut').onclick=()=>{ sesCloseSheet(); $('teamOut').click(); };
 sesRender();
+
+// ===== Historial de impresiones de la PC (compartido en la sesión) =====
+S.phHist=[];
+async function phLoad(){ const box=$('phList'); if(!S.db){ box.innerHTML='<p class="small">Sin conexión a la nube.</p>'; return; } box.innerHTML='<p class="small">Cargando…</p>';
+  try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/historial`).get(),12000,'tiempo'); S.phHist=sn.docs.map(d=>d.data()).sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,100); phRender(); }
+  catch(e){ box.innerHTML=`<p class="small">No se pudo leer: ${esc(e.message||e)}</p>`; } }
+function phRender(){ const q=E.key($('phQ').value||''), box=$('phList');
+  const rows=S.phHist.map((j,i)=>{ let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{} return {j,i,it}; }).filter(x=>!q||x.it.some(o=>E.key(o.c||'').includes(q)));
+  box.innerHTML=rows.length?rows.map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(j.err||'incompleto')}</span></div>
+    <span class="small">${esc(j.pc||'PC')} · ${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(j.dis)}`:''}</span>
+    <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
+    ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):'<p class="small">No hay impresiones de la PC con esta sesión.</p>'; }
+$('phLoad').onclick=phLoad; $('phQ').oninput=phRender;
+$('phList').onclick=async e=>{ const b=e.target.closest('[data-ph]'); if(!b) return; const j=S.phHist[+b.dataset.ph]; if(!j) return; let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{}
+  const total=it.reduce((a,o)=>a+(+o.n||1),0); if(!await ask(`¿Mandar a la PC las ${total} etiquetas impresas el ${new Date(j.t).toLocaleString('es-SV')}? Salen con el mismo diseño.`)) return;
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set({id,t:Date.now(),by:$('who').value||lsGet('who','')||'',estado:'pendiente',items:it.map(o=>({c:String(o.c||''),d:o.d||'',loc:o.loc||'',q:o.q??'',n:Math.max(1,+o.n||1)})),pcEls:j.els||null,de:'historial'}); status(`${total} etiquetas mandadas a la PC.`,'ok'); pcWatch(id,total); }
+  catch(err){ status('No se pudo mandar: '+(err.message||err),'bad'); } };
+window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/phist'&&!S.phHist.length) phLoad(); });
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();

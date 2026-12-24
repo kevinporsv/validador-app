@@ -25,6 +25,12 @@
 <!-- ================= IMPRIMIR ================= -->
 <main id="t-imprimir" class="tab">
   <section class="col">
+    <div class="card basebar" id="baseBar">
+      <label>Base (inventario) <select id="bSel"></select></label>
+      <label id="bBodL">Bodega <select id="bBod"></select></label>
+      <button type="button" id="bFileBtn" title="Usar un Excel de esta PC como base">Excel como base…</button><input type="file" id="bFile" accept=".xlsx,.xls,.csv" class="hide">
+      <span class="muted small" id="bInfo"></span>
+    </div>
     <div class="srcs" role="tablist" aria-label="De dónde salen las etiquetas">
       <button type="button" data-src="excel" class="on"><b>Excel o PDF</b><span>Archivo del sistema, Detallado de Área</span></button>
       <button type="button" data-src="manual"><b>Escribir códigos</b><span>Uno por línea</span></button>
@@ -50,14 +56,14 @@
     <div class="card src hide" id="s-manual">
       <label for="manTxt">Códigos, uno por línea · para varias del mismo: <span class="mono">64711H37200, 3</span></label>
       <textarea id="manTxt" rows="5" spellcheck="false" placeholder="64711H37200&#10;0916020043, 2&#10;20D351000-G054"></textarea>
-      <div class="row" style="align-items:flex-end"><label>Base para descripciones <select id="bSel" style="min-width:260px"></select></label><select id="bBod" class="hide"></select><button type="button" id="bFileBtn">Usar un Excel como base…</button><input type="file" id="bFile" accept=".xlsx,.xls,.csv" class="hide"><span class="muted small" id="bInfo"></span></div>
     </div>
 
     <div class="card src hide" id="s-app">
       <div class="row">
-        <label>Inventario <select id="aInv"><option value="">Conecta en “Conexión con la app”</option></select></label>
+        <label class="hide">Inventario <select id="aInv"><option value="">Conecta en “Conexión con la app”</option></select></label>
         <label>Día <select id="aDay"><option value="">Todos</option></select></label>
         <label>Quién <select id="aWho"><option value="">Todos</option></select></label>
+        <label>Bodega <select id="aBod"><option value="">Todas</option></select></label>
         <label class="chk"><input type="checkbox" id="aNoImp" checked> Solo las que no se han impreso</label>
         <button type="button" id="aLoad">Actualizar</button>
       </div>

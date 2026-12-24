@@ -121,4 +121,5 @@ ipcMain.handle('exportar', async (e, { nombre, texto }) => {
   if (r.canceled) return false; fs.writeFileSync(r.filePath, texto); return true;
 });
 ipcMain.handle('version', () => app.getVersion());
+ipcMain.handle('equipo', () => os.hostname());
 ipcMain.handle('abrir', (e, url) => shell.openExternal(url));

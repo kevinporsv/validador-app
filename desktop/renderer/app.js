@@ -347,7 +347,7 @@ async function send(data) {
 }
 
 // ---- historial ----
-async function histAdd(job) { S.hist = S.hist || []; S.hist.unshift(job); if (S.hist.length > 300) S.hist.length = 300; if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist)); if (!$('t-historial').classList.contains('hide')) renderHist(); }
+async function histAdd(job) { job.pc = job.pc || S.pcName || 'PC'; S.hist = S.hist || []; S.hist.unshift(job); histUp(job); if (S.hist.length > 300) S.hist.length = 300; if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist)); if (!$('t-historial').classList.contains('hide')) renderHist(); }
 function packItems(list) { const m = new Map(); for (const it of list) { const k = [it.c, it.d, it.loc, it.q, it.qd || '', it.serie || ''].join('\u0001'); const v = m.get(k); if (v) v.n++; else m.set(k, { c: it.c, d: it.d || '', loc: it.loc || '', q: it.q ?? '', sku: it.sku || '', by: it.by || '', qd: it.qd || '', img: it.img || '', serie: it.serie || '', n: 1 }); } return [...m.values()]; }
 
 async function printList(list, { onDone, label } = {}) {
@@ -570,13 +570,16 @@ async function fbConnect() {
     S.app.invs = snap.docs.map(d => ({ id: d.id, ...dec(d.data()) })).sort((a, b) => (b.creado || 0) - (a.creado || 0));
     $('aInv').innerHTML = S.app.invs.length ? S.app.invs.map(i => `<option value="${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') : '<option value="">No hay inventarios (revisa el código de equipo)</option>';
     st.textContent = `✓ Conectado · ${S.app.invs.length} inventarios`; st.style.color = 'var(--ok)';
-    shList(); baseUI(); if (S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.baseFor !== S.cfg.baseSel.slice(4)) baseSelect(S.cfg.baseSel); if (S.app.invs.length) { S.app.inv = S.app.invs[0].id; await appLoad(); }
+    shList(); histSync();
+    const keep = S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.invs.some(i => i.id === S.cfg.baseSel.slice(4));
+    if (!keep && S.app.invs.length) { S.cfg.baseSel = 'inv:' + S.app.invs[0].id; S.cfg.baseBod = ''; save(); }
+    baseUI(); if (S.app.invs.length) { S.app.inv = S.cfg.baseSel.slice(4); $('aInv').value = S.app.inv; if (S.app.baseFor !== S.app.inv) await baseSelect(S.cfg.baseSel); await appLoad(); }
   } catch (e) { st.textContent = 'No se pudo conectar: ' + (e.message || e); st.style.color = 'var(--bad)'; }
 }
 async function appBase(id) { if (!S.cfg.fbBase || S.cfg.baseSel === 'inv:' + id) return; await baseSelect('inv:' + id, ''); }
 async function appLoad() {
   if (!S.app.db) return msg('Primero conecta en “Conexión con la app”.', 'bad');
-  const id = $('aInv').value || S.app.inv; if (!id) return; S.app.inv = id;
+  const id = S.app.inv || $('aInv').value; if (!id) return; S.app.inv = id; S.app.regFor = id;
   msg('Trayendo registros…');
   try {
     const snap = await S.app.db.collection(invPath(`/${id}/reg`)).get();
@@ -586,13 +589,13 @@ async function appLoad() {
     const dv = $('aDay').value, wv = $('aWho').value;
     $('aDay').innerHTML = '<option value="">Todos</option>' + days.map(d => `<option ${d === dv ? 'selected' : ''}>${d}</option>`).join('');
     $('aWho').innerHTML = '<option value="">Todos</option>' + whos.map(w => `<option ${w === wv ? 'selected' : ''}>${esc(w)}</option>`).join('');
-    appFilter(); appBase(id);
+    await appBods(id); if (S.cfg.aBod != null) $('aBod').value = [...$('aBod').options].some(o => o.value === S.cfg.aBod) ? S.cfg.aBod : ''; appFilter();
   } catch (e) { msg('No se pudieron traer los registros: ' + e.message, 'bad'); }
 }
 function appFilter() {
   const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const dv = $('aDay').value, wv = $('aWho').value, ni = $('aNoImp').checked;
-  const list = S.app.reg.filter(r => (!dv || day(r.t || 0) === dv) && (!wv || (r.by || 'Sin nombre') === wv) && (!ni || !r.imp)).sort((a, b) => (b.t || 0) - (a.t || 0))
+  const dv = $('aDay').value, wv = $('aWho').value, ni = $('aNoImp').checked, bv = $('aBod').value, inB = r => { if (!bv) return true; const s = S.app.bodOf && S.app.bodOf.get(K(r.c)); return !!(s && s.has(bv)); };
+  const list = S.app.reg.filter(r => (!dv || day(r.t || 0) === dv) && (!wv || (r.by || 'Sin nombre') === wv) && (!ni || !r.imp) && inB(r)).sort((a, b) => (b.t || 0) - (a.t || 0))
     .map(r => ({ c: r.c, d: r.d, loc: r.loc, q: r.q ?? '', by: r.by, n: Math.max(1, +r.n || 1), _reg: r._id }));
   setItems(list); msg(`${list.length} registros${ni ? ' sin imprimir' : ''}.`, 'ok');
 }
@@ -653,7 +656,7 @@ async function pcRecvRun() {
   S.jobBusy = true; S.jobSeen.add(j._id); const ref = S.app.db.doc(shPath(`/trabajos/${j._id}`));
   try {
     await ref.set({ ...j, _id: undefined, estado: 'imprimiendo', pc: S.pcName || 'PC' }, { merge: true }).catch(() => { });
-    let els = null; try { if (j.els) els = fromPhone(typeof j.els === 'string' ? JSON.parse(j.els) : j.els); } catch (e) { }
+    let els = null; try { if (j.pcEls) els = typeof j.pcEls === 'string' ? JSON.parse(j.pcEls) : j.pcEls; else if (j.els) els = fromPhone(typeof j.els === 'string' ? JSON.parse(j.els) : j.els); } catch (e) { }
     const items = (j.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: j.by || '', n: 1, ...(els ? { _els: els } : {}) })));
     const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
     if (!list.length) throw new Error('sin etiquetas');
@@ -686,8 +689,8 @@ function baseUI() { const sel = $('bSel'), cur = S.cfg.baseSel || '';
   else o += '<option value="__con">Conectar para ver los inventarios…</option>';
   sel.innerHTML = o; sel.value = [...sel.options].some(x => x.value === cur) ? cur : '';
   const meta = cur.startsWith('inv:') && S.app.invs ? S.app.invs.find(i => i.id === cur.slice(4)) : null, bods = bodegasOf(meta);
-  $('bBod').innerHTML = '<option value="">Sin existencias de bodega</option>' + bods.map(b => `<option value="${esc(b.pre || '_')}">Existencias: ${esc(b.b)}</option>`).join('');
-  $('bBod').value = S.cfg.baseBod || ''; $('bBod').classList.toggle('hide', !bods.length);
+  $('bBod').innerHTML = '<option value="">Todas</option>' + bods.map(b => `<option value="${esc(b.pre || '_')}">${esc(b.b)}</option>`).join('');
+  $('bBod').value = S.cfg.baseBod || ''; $('bBodL').classList.toggle('hide', !bods.length);
   $('bInfo').textContent = S.base.size ? `${[...S.base.values()].filter(v => v._src !== 'xls').length.toLocaleString('es')} códigos en la base` : ''; }
 async function baseSelect(v, bod) {
   if (v === '__con') { if (!(await fbReady())) { msg('No se pudo conectar. Revisa el código de equipo en “Conexión con la app”.', 'bad'); } baseUI(); return; }
@@ -700,10 +703,11 @@ async function baseSelect(v, bod) {
       for (let n = 0; n < (meta.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/chunks/c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, d, q] of dec(sn.data()).r) m.set(K(c), { c, d, q }); }
       const b = bodegasOf(meta).find(x => (x.pre || '_') === S.cfg.baseBod);
       if (b) { msg(`Cargando existencias de ${b.b}…`); for (let n = 0; n < (b.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/stock/${b.pre || ''}c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, d, q] of dec(sn.data()).r) { const k = K(c), o = m.get(k); m.set(k, { c: o ? o.c : c, d: (o && o.d) || d, q }); } } }
-      S.app.baseFor = id; }
+      S.app.baseFor = id; S.app.inv = id; $('aInv').value = id;
+      const bn = (bodegasOf(meta).find(x => (x.pre || '_') === S.cfg.baseBod) || {}).b || ''; S.cfg.aBod = bn; }
     S.base = new Map([...m, ...keep]); msg(v ? `✓ Base lista: ${m.size.toLocaleString('es')} códigos.` : 'Sin base: las descripciones no se completan.', v ? 'ok' : '');
   } catch (e) { msg('No se pudo cargar la base: ' + (e.message || e), 'bad'); }
-  baseUI(); if (S.src === 'manual') buildManual(); else if (S.src === 'app' && S.app.reg.length) appFilter(); else refreshTotals();
+  baseUI(); if (S.src === 'manual') buildManual(); else if (S.src === 'app' && v.startsWith('inv:') && S.app.regFor !== v.slice(4)) appLoad(); else if (S.src === 'app' && S.app.reg.length) { $('aBod').value = S.cfg.aBod || ''; appFilter(); } else refreshTotals();
 }
 $('bSel').onchange = () => baseSelect($('bSel').value, ''); $('bBod').onchange = () => baseSelect(S.cfg.baseSel || '', $('bBod').value);
 $('bFileBtn').onclick = () => $('bFile').click();
@@ -743,6 +747,25 @@ $('sesSwitch2').onclick = () => lgShow();
 $('sesSwitch').onclick = () => { $('sesBox').open = false; lgShow(); };
 $('sesOut').onclick = () => { $('sesBox').open = false; $('fbOut').click(); };
 document.addEventListener('click', e => { if ($('sesBox').open && !$('sesBox').contains(e.target)) $('sesBox').open = false; });
+
+
+// ---------------- historial compartido (la PC lo guarda en la sesión; el teléfono y otras PC lo ven) ----------------
+const histPath = (p = '') => invPath('/_pc/historial' + p);
+function histDoc(j) { const items = JSON.stringify(j.items || []), els = j.els ? JSON.stringify(j.els) : null; const big = items.length + (els ? els.length : 0) > 800000;
+  return { id: j.id, t: j.t, src: j.src || '', dis: j.dis || '', total: j.total || 0, sent: j.sent || 0, ok: !!j.ok, err: j.err || '', size: j.size || '', pc: j.pc || 'PC', items: big ? '[]' : items, els: big ? null : els, ask: j.ask ? JSON.stringify(j.ask) : null, corto: big }; }
+async function histUp(j) { try { if (S.app.db) await S.app.db.doc(histPath(`/${j.id}`)).set(histDoc(j)); } catch (e) { } }
+function histMerge(remote) { const have = new Map((S.hist || []).map(j => [j.id, j]));
+  for (const r of remote) { if (have.has(r.id)) continue; let items = [], els = null, ask = null; try { items = JSON.parse(r.items || '[]'); els = r.els ? JSON.parse(r.els) : null; ask = r.ask ? JSON.parse(r.ask) : null; } catch (e) { } have.set(r.id, { ...r, items, els, ask, _remoto: true }); }
+  S.hist = [...have.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 300); if (!$('t-historial').classList.contains('hide')) renderHist(); }
+async function histSync() { if (!S.app.db) return; try { const sn = await S.app.db.collection(histPath()).get(); histMerge(sn.docs.map(d => d.data()));
+    const mine = new Set(sn.docs.map(d => d.id)); for (const j of (S.hist || []).filter(j => !j._remoto && !mine.has(j.id)).slice(0, 50)) histUp(j); } catch (e) { } }
+// ---------------- bodega de cada código (para filtrar los registros por bodega) ----------------
+async function appBods(id) { const meta = (S.app.invs || []).find(i => i.id === id), bods = bodegasOf(meta), sel = $('aBod'), cur = sel.value;
+  sel.innerHTML = '<option value="">Todas</option>' + bods.map(b => `<option value="${esc(b.b)}">${esc(b.b)}</option>`).join(''); sel.value = bods.some(b => b.b === cur) ? cur : ''; sel.closest('label').classList.add('hide');
+  if (bods.length < 2) { S.app.bodOf = null; return; } if (S.app.bodFor === id) return;
+  const m = new Map(); try { for (const b of bods) for (let n = 0; n < (b.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/stock/${b.pre || ''}c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, , q] of dec(sn.data()).r) { if (!(+q > 0) && q !== undefined && q !== '') continue; const k = K(c); if (!m.has(k)) m.set(k, new Set()); m.get(k).add(b.b); } }
+    S.app.bodOf = m; S.app.bodFor = id; } catch (e) { msg('No se pudieron leer las bodegas: ' + e.message, 'bad'); } }
+$('aBod').onchange = () => { S.cfg.aBod = $('aBod').value; save(); appFilter(); };
 
 // ---------------- pestañas y fuentes ----------------
 function showTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
@@ -976,7 +999,7 @@ document.querySelectorAll('input[name=modo]').forEach(r => r.onchange = () => { 
 // ---------------- historial ----------------
 function renderHist() {
   const q = $('hq').value.trim().toUpperCase(), rows = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
-  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(j.src)}</td><td>${esc(j.dis || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
+  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(j.src)}${j.pc ? `<div class="muted small">${esc(j.pc)}</div>` : ''}</td><td>${esc(j.dis || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
     <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">Aún no hay impresiones.</td></tr>';
 }
@@ -999,7 +1022,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
-  cfgToUI(); serieUI(); stocksUI(); fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
+  cfgToUI(); serieUI(); stocksUI(); fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();
