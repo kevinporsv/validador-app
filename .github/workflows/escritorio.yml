@@ -51,6 +51,16 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npx electron-builder --win portable --x64 --publish never
 
+      - name: Revisar que el paquete tenga todo
+        if: steps.v.outputs.existe != '1'
+        shell: bash
+        run: |
+          npx --yes @electron/asar list dist/win-unpacked/resources/app.asar > lista.txt
+          for f in /renderer/index.html /renderer/app.js /node_modules/bwip-js/dist/bwip-js-min.js /node_modules/xlsx/dist/xlsx.full.min.js /node_modules/firebase/firebase-app-compat.js /node_modules/firebase/firebase-firestore-compat.js /node_modules/firebase/firebase-auth-compat.js; do
+            grep -qx "$f" lista.txt || { echo "FALTA $f"; exit 1; }
+          done
+          wc -l lista.txt
+
       - name: Publicar
         if: steps.v.outputs.existe != '1'
         shell: bash
