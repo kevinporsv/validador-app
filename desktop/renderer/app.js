@@ -689,9 +689,10 @@ function baseUI() { const sel = $('bSel'), cur = S.cfg.baseSel || '';
   else o += '<option value="__con">Conectar para ver los inventarios…</option>';
   sel.innerHTML = o; sel.value = [...sel.options].some(x => x.value === cur) ? cur : '';
   const meta = cur.startsWith('inv:') && S.app.invs ? S.app.invs.find(i => i.id === cur.slice(4)) : null, bods = bodegasOf(meta);
-  $('bBod').innerHTML = '<option value="">Todas</option>' + bods.map(b => `<option value="${esc(b.pre || '_')}">${esc(b.b)}</option>`).join('');
-  $('bBod').value = S.cfg.baseBod || ''; $('bBodL').classList.toggle('hide', !bods.length);
-  $('bInfo').textContent = S.base.size ? `${[...S.base.values()].filter(v => v._src !== 'xls').length.toLocaleString('es')} códigos en la base` : ''; }
+  $('bBod').innerHTML = '<option value="">Todas (suma)</option>' + bods.map(b => `<option value="${esc(b.pre || '_')}">${esc(b.b)}</option>`).join('');
+  $('bBod').value = S.cfg.baseBod || ''; $('bBodL').classList.toggle('hide', bods.length < 2);
+  $('bInfo').dataset.ex = bods.length === 1 ? `Existencias: ${bods[0].b}` : bods.length > 1 ? `Existencias: ${S.cfg.baseBod ? (bods.find(b => (b.pre || '_') === S.cfg.baseBod) || {}).b || '' : 'suma de ' + bods.length + ' bodegas'}` : 'Sin base de existencias';
+  $('bInfo').textContent = S.base.size ? `${[...S.base.values()].filter(v => v._src !== 'xls').length.toLocaleString('es')} códigos en la base${cur.startsWith('inv:') && $('bInfo').dataset.ex ? ' · ' + $('bInfo').dataset.ex : ''}` : ''; }
 async function baseSelect(v, bod) {
   if (v === '__con') { if (!(await fbReady())) { msg('No se pudo conectar. Revisa el código de equipo en “Conexión con la app”.', 'bad'); } baseUI(); return; }
   S.cfg.baseSel = v; S.cfg.baseBod = bod ?? S.cfg.baseBod ?? ''; save();
@@ -701,8 +702,9 @@ async function baseSelect(v, bod) {
     if (v.startsWith('inv:')) { if (!(await fbReady())) throw new Error('sin conexión'); const id = v.slice(4), meta = S.app.invs.find(i => i.id === id); if (!meta) throw new Error('ese inventario ya no existe');
       msg(`Cargando la base “${meta.nombre || id}”…`);
       for (let n = 0; n < (meta.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/chunks/c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, d, q] of dec(sn.data()).r) m.set(K(c), { c, d, q }); }
-      const b = bodegasOf(meta).find(x => (x.pre || '_') === S.cfg.baseBod);
-      if (b) { msg(`Cargando existencias de ${b.b}…`); for (let n = 0; n < (b.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/stock/${b.pre || ''}c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, d, q] of dec(sn.data()).r) { const k = K(c), o = m.get(k); m.set(k, { c: o ? o.c : c, d: (o && o.d) || d, q }); } } }
+      // Existencias: igual que en la app. Con una sola base de existencias se usa esa; con varias bodegas, “Todas” suma las existencias.
+      const allB = bodegasOf(meta), useB = S.cfg.baseBod ? allB.filter(x => (x.pre || '_') === S.cfg.baseBod) : allB; const seenQ = new Set();
+      for (const b of useB) { msg(`Cargando existencias${useB.length > 1 ? ' de ' + b.b : ''}…`); for (let n = 0; n < (b.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/stock/${b.pre || ''}c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, d, q] of dec(sn.data()).r) { const k = K(c), o = m.get(k), prev = seenQ.has(k) ? (+(o && o.q) || 0) : 0; seenQ.add(k); m.set(k, { c: o ? o.c : c, d: (o && o.d) || d, q: prev + (+q || 0) }); } } }
       S.app.baseFor = id; S.app.inv = id; $('aInv').value = id;
       const bn = (bodegasOf(meta).find(x => (x.pre || '_') === S.cfg.baseBod) || {}).b || ''; S.cfg.aBod = bn; }
     S.base = new Map([...m, ...keep]); msg(v ? `✓ Base lista: ${m.size.toLocaleString('es')} códigos.` : 'Sin base: las descripciones no se completan.', v ? 'ok' : '');

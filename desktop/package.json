@@ -1,7 +1,7 @@
 {
   "name": "etiquetas-escritorio",
   "productName": "Validador Etiquetas",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "Diseño e impresión de etiquetas (ZPL) para impresoras ZPL (como la Honeywell), desde Excel, códigos escritos o los registros del Validador",
   "main": "main.js",
   "author": "Torogoz Studio",
@@ -63,6 +63,18 @@
       "installerIcon": "res/icon.ico",
       "uninstallerIcon": "res/icon.ico",
       "uninstallDisplayName": "Validador Etiquetas"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kevinporsv",
+        "repo": "validador-app",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kevinporsv/validador-app.git"
   }
 }
