@@ -627,7 +627,7 @@ mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
 </style>
 
 <style>
-#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
+#dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:30}#dlgMsg{white-space:pre-line}
 #dlg .box{background:var(--bg);border-radius:12px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px}
 </style>
 <div id="updBar" class="hide" role="status" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:8;background:#101418;color:#fff;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 20px #0006">
@@ -2366,6 +2366,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.6','Al iniciar sesión, si ese acceso no tiene inventarios la app avisa: así un error en la clave se nota al momento'],
   ['7.5','Inicio de sesión con el código del inventario y su clave de 6 dígitos: los datos se guardan en esa sesión. La app ahora se llama Validador Etiquetas, igual que el programa de la PC, con el mismo logo'],
   ['7.4','Acceso con el código del inventario (ej. T00167073) y su clave de 6 dígitos, en Más › Acceso al inventario. La PC usa los mismos datos'],
   ['7.3','Imprimir en la PC: en Impresora directa elige “La PC con la impresora” y las etiquetas salen en el programa Validador Etiquetas de la PC. Diseños compartidos entre la PC y los teléfonos'],
@@ -2621,11 +2622,17 @@ $('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if(
 // ===== Inicio de sesión: código del inventario + clave de 6 dígitos (queda guardado en el teléfono) =====
 function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgWho').value=lsGet('who','')||''; $('login').classList.remove('hide'); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
 $('lgEye').onclick=()=>{ const i=$('lgKey'); i.type=i.type==='password'?'text':'password'; };
-$('lgForm').onsubmit=e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim();
+$('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim();
   const m=t=>{ $('lgMsg').textContent=t; navigator.vibrate&&navigator.vibrate(60); };
   if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el código del inventario (ej. T00167073).');
   if(!/^\d{6}$/.test(k)) return m('La clave son 6 números.');
   if(!w) return m('Escribe tu nombre: así se sabe quién registró cada etiqueta.');
+  // ¿Ese acceso ya tiene inventarios? Si no, puede ser un error al escribir la clave.
+  const go=$('lgForm').querySelector('.lg-go'); go.disabled=true; go.textContent='Revisando…'; let n=-1;
+  try{ const raw=await Promise.race([window.claude.use('dbLegacy'),new Promise((_,r)=>setTimeout(()=>r(0),8000))]); const t=`${c}-${k}`, key=t.length>=12?t:`INVENTARIO-${t}`;
+    n=(await Promise.race([raw.collection(`equipos/${key}/inventarios`).get(),new Promise((_,r)=>setTimeout(()=>r(0),8000))])).size; }catch{}
+  go.disabled=false; go.textContent='Entrar';
+  if(n===0&&!await ask(`El acceso ${c} con esa clave no tiene inventarios todavía.\n\nSi alguien ya subió la base, revisa la clave: un número distinto abre un espacio vacío.\n\n¿Es un inventario nuevo y quieres crearlo?`)) { $('lgKey').value=''; $('lgKey').focus(); return m('Revisa la clave y vuelve a intentar.'); }
   lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
 $('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); };
 $('teamSwitch').onclick=lgShow;

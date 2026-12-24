@@ -718,8 +718,12 @@ function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/
 $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim();
   if (!/^[A-Z0-9-]{6,40}$/.test(c)) return $('lgMsg').textContent = 'Escribe el código del inventario (ej. T00167073).';
   if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'La clave son 6 números.';
-  S.cfg.team = `${c}-${k}`; S.cfg.lastTeam = c; S.cfg.sinAcceso = false; save(); cfgToUI(); $('login').classList.add('hide');
-  if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = ''; await fbConnect(); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
+  const old = S.cfg.team, btn = $('lgForm').querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Revisando…';
+  S.cfg.team = `${c}-${k}`; if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = '';
+  await fbConnect(); btn.disabled = false; btn.textContent = 'Entrar';
+  if (S.app.db && !S.app.invs.length && !(await ask(`El acceso ${c} con esa clave no tiene inventarios todavía. Si alguien ya subió la base, revisa la clave: un número distinto abre un espacio vacío. ¿Es un inventario nuevo y quieres usarlo así?`))) {
+    S.cfg.team = old; S.app.db = null; S.app.invs = []; $('lgKey').value = ''; $('lgKey').focus(); $('lgMsg').textContent = 'Revisa la clave y vuelve a intentar.'; return; }
+  S.cfg.lastTeam = c; S.cfg.sinAcceso = false; save(); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
 $('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
 $('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
