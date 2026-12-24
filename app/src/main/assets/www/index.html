@@ -2334,6 +2334,11 @@ service cloud.firestore {
     match /equipos/{equipo}/inventarios/{resto=**} {
       allow read, write: if request.auth != null && equipo.size() >= 12;
     }
+    // Inventarios de antes (sin sesión): se dejan para poder pasarlos a una sesión.
+    // Cuando ya estén pasados, se puede borrar este bloque.
+    match /inventarios/{resto=**} {
+      allow read, write: if request.auth != null;
+    }
   }
 }`;
 function teamGen(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789', r=crypto.getRandomValues(new Uint8Array(8)); const t=[...r].map(x=>A[x%A.length]).join(''); return `RGIS-${t.slice(0,4)}-${t.slice(4)}`; }
@@ -2375,6 +2380,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.8','Las reglas de Firestore (Más › Acceso al inventario) ahora incluyen los inventarios de antes, para poder pasarlos a una sesión'],
   ['7.7','¿Olvidaste el PIN de encargado? Toca “Olvidé el PIN” y confirma con la clave de 6 dígitos del inventario. En Más › PIN de encargado se ve quién puso el PIN'],
   ['7.6','Al iniciar sesión, si ese acceso no tiene inventarios la app avisa: así un error en la clave se nota al momento'],
   ['7.5','Inicio de sesión con el código del inventario y su clave de 6 dígitos: los datos se guardan en esa sesión. La app ahora se llama Validador Etiquetas, igual que el programa de la PC, con el mismo logo'],
