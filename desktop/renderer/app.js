@@ -712,6 +712,17 @@ $('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.valu
     if (!map.size) throw new Error('no encontré códigos'); S.baseLocal = { name: f.name, map }; await baseSelect('xls', ''); }
   catch (e) { msg('No se pudo leer la base: ' + (e.message || e), 'bad'); } };
 
+
+// ---------------- inicio de sesión (mismo código del inventario y clave que en los teléfonos) ----------------
+function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
+$('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim();
+  if (!/^[A-Z0-9-]{6,40}$/.test(c)) return $('lgMsg').textContent = 'Escribe el código del inventario (ej. T00167073).';
+  if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'La clave son 6 números.';
+  S.cfg.team = `${c}-${k}`; S.cfg.lastTeam = c; S.cfg.sinAcceso = false; save(); cfgToUI(); $('login').classList.add('hide');
+  if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = ''; await fbConnect(); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
+$('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
+$('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
+
 // ---------------- pestañas y fuentes ----------------
 function showTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
   if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
@@ -967,7 +978,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
-  cfgToUI(); serieUI(); stocksUI(); fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
+  cfgToUI(); serieUI(); stocksUI(); fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();

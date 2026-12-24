@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><div><b>Validador Etiquetas</b><span id="ver"></span></div></div>
+  <div class="brand"><svg class="logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg><div><b>Validador Etiquetas</b><span id="ver"></span></div></div>
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="imprimir" class="on">Imprimir</button>
     <button type="button" role="tab" data-tab="diseno">Diseño</button>
@@ -235,7 +235,7 @@
     <div class="card">
       <h2>Registros del Validador (Firebase)</h2>
       <p class="muted">Trae lo registrado en los teléfonos para imprimirlo aquí. Usa el mismo <b>código del inventario y clave</b> que pusiste en la app (Más › Acceso al inventario).</p>
-      <div class="row"><label>Código del inventario <input id="fbTeam" placeholder="Ej. T00167073" style="width:180px"></label><label>Clave <input id="fbKey" type="password" inputmode="numeric" maxlength="6" placeholder="6 dígitos" style="width:110px;letter-spacing:3px"></label><button type="button" class="pri" id="fbGo">Conectar</button><span id="fbSt" class="muted"></span></div>
+      <div class="row"><label>Código del inventario <input id="fbTeam" placeholder="Ej. T00167073" style="width:180px"></label><label>Clave <input id="fbKey" type="password" inputmode="numeric" maxlength="6" placeholder="6 dígitos" style="width:110px;letter-spacing:3px"></label><button type="button" class="pri" id="fbGo">Conectar</button><button type="button" id="fbOut">Cerrar sesión</button><span id="fbSt" class="muted"></span></div>
       <label class="chk"><input type="checkbox" id="fbMark" checked> Al imprimir, marcar como impresas en la app</label>
       <label class="chk"><input type="checkbox" id="fbBase" checked> Usar la base del inventario para completar descripciones de los códigos escritos</label>
       <details><summary>Otra configuración de Firebase</summary><textarea id="fbCfg" rows="6" spellcheck="false" placeholder="Pega aquí el firebaseConfig si usan otro proyecto"></textarea></details>
@@ -255,6 +255,17 @@
     </div>
   </section>
 </main>
+
+<div id="login" class="hide"><form id="lgForm" autocomplete="on">
+  <svg class="lg-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
+  <h2>Validador Etiquetas</h2><p class="muted" style="text-align:center;margin:0 0 8px">Inicia sesión con los datos del inventario</p>
+  <label>Código del inventario<input id="lgCode" name="username" autocomplete="username" placeholder="Ej. T00167073"></label>
+  <label>Clave<input id="lgKey" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 dígitos" style="letter-spacing:4px"></label>
+  <p id="lgMsg" style="color:var(--bad);min-height:1.2em;margin:0;font-weight:600"></p>
+  <button type="submit" class="pri" style="min-height:46px;font-size:16px">Entrar</button>
+  <p class="muted small" style="text-align:center;margin:4px 0 0">La sesión queda guardada en esta PC hasta que toques <b>Cerrar sesión</b> (Conexión con la app). Usa los mismos datos que en los teléfonos.</p>
+  <details class="help" style="text-align:center"><summary class="small">Otras opciones</summary><button type="button" id="lgSkip" style="margin-top:6px">Usar sin iniciar sesión</button></details>
+</form></div>
 
 <dialog id="zplDlg"><form method="dialog"><h2>ZPL de la primera fila</h2><textarea id="zplTxt" rows="14" readonly></textarea><div class="row"><button type="button" id="zplCopy">Copiar</button><button class="pri">Cerrar</button></div></form></dialog>
 <dialog id="askDlg"><form method="dialog"><p id="askTxt"></p><input id="askIn" class="hide"><div class="row"><button value="no">Cancelar</button><button value="si" class="pri">Aceptar</button></div></form></dialog>

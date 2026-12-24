@@ -4,6 +4,7 @@
     android:viewportWidth="108" android:viewportHeight="108">
     <!-- barras -->
     <path android:fillColor="#FFFFFF" android:pathData="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/>
-    <!-- visto -->
+    <!-- visto (con borde del color de fondo para que se separe de las barras) -->
+    <path android:fillColor="#1240E0" android:strokeColor="#1240E0" android:strokeWidth="5" android:strokeLineJoin="round" android:pathData="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/>
     <path android:fillColor="#7CF0A8" android:pathData="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/>
 </vector>

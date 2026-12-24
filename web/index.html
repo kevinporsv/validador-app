@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Validador de etiquetas</title>
+<title>Validador Etiquetas</title>
 <meta name="claude:search" content="Herramienta para validar códigos de etiquetas contra bases de inventario cargadas desde Excel, reutilizable para cualquier inventario. Convierte códigos al formato del sistema con reglas editables por inventario y equivalencias que aprende del equipo, genera códigos de barras Code 128, registra lo validado con ubicación y muestra el avance. También busca por descripción e identifica piezas por foto.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
@@ -52,17 +52,34 @@ nav a{padding:12px 14px;color:var(--ink);text-decoration:none;font-weight:500;bo
 nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
 #status{font-size:13px;padding:6px 16px;text-align:center}
 </style>
+<div id="login" class="hide" role="dialog" aria-modal="true" aria-labelledby="lgT">
+  <form id="lgForm" autocomplete="on" novalidate>
+    <svg class="lg-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
+    <h2 id="lgT">Validador Etiquetas</h2>
+    <p class="lg-sub">Inicia sesión con los datos del inventario</p>
+    <label for="lgCode">Código del inventario</label>
+    <input id="lgCode" name="username" autocomplete="username" autocapitalize="characters" placeholder="Ej. T00167073" required>
+    <label for="lgKey">Clave</label>
+    <div class="lg-pw"><input id="lgKey" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 dígitos" required><button type="button" id="lgEye" aria-label="Mostrar la clave">👁</button></div>
+    <label for="lgWho">Tu nombre</label>
+    <input id="lgWho" autocomplete="name" placeholder="Ej. Kevin">
+    <p id="lgMsg" class="lg-msg" role="alert"></p>
+    <button type="submit" class="pri lg-go">Entrar</button>
+    <p class="lg-note">La sesión queda guardada en este teléfono hasta que toques <b>Cerrar sesión</b> (Más › Acceso al inventario).</p>
+    <details class="lg-more"><summary>Otras opciones</summary><button type="button" id="lgSkip">Usar sin iniciar sesión (datos sin proteger)</button></details>
+  </form>
+</div>
 <div id="splash" role="status" aria-live="polite">
   <div class="sp-in">
-    <svg class="sp-logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="4" width="56" height="56" rx="16" fill="#12345C"/><path d="M18 20v24M24 20v24M30 20v24M38 20v24M44 20v24" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><path d="M14 32h36" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/></svg>
-    <b class="sp-title">Validador de etiquetas</b>
+    <svg class="sp-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
+    <b class="sp-title">Validador Etiquetas</b>
     <span class="sp-sub">Torogoz Studio</span>
     <div class="sp-bar"><i></i></div>
     <span class="sp-msg" id="spMsg">Preparando…</span>
   </div>
 </div>
 <header><div class="wrap hd">
-  <h1 class="sr">Validador de etiquetas</h1>
+  <h1 class="sr">Validador Etiquetas</h1>
   <div class="hd-top">
     <div class="hd-inv"><span class="eyebrow">Inventario</span><select id="invSel" aria-label="Inventario activo"><option value="">Sin inventario cargado</option></select></div>
     <span id="syncB" class="hide sync" role="status"></span>
@@ -412,9 +429,9 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="card nat hide" id="teamCard">
     <h3 style="font-size:20px">Acceso al inventario</h3>
     <p class="small" style="margin:0" id="teamState"></p>
-    <div class="row" style="align-items:flex-end"><label style="flex:1 1 170px">Código del inventario<input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="Ej. T00167073" style="font-size:18px;width:100%"></label>
+    <div class="row" style="align-items:flex-end" id="teamForm"><label style="flex:1 1 170px">Código del inventario<input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="Ej. T00167073" style="font-size:18px;width:100%"></label>
       <label style="flex:0 1 130px">Clave<input id="teamKey" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 dígitos" style="font-size:18px;width:100%;letter-spacing:3px"></label></div>
-    <div class="row"><button type="button" id="teamSave" class="pri" style="flex:1">Entrar</button><button type="button" id="teamOut" class="hide">Salir</button></div>
+    <div class="row"><button type="button" id="teamSave" class="pri" style="flex:1">Entrar</button><button type="button" id="teamSwitch" class="pri hide" style="flex:1">Cambiar de inventario</button><button type="button" id="teamOut" class="hide">Cerrar sesión</button></div>
     <details><summary class="small">Más opciones de acceso</summary><div class="row" style="margin-top:8px"><button type="button" id="teamNew">Crear código nuevo</button><button type="button" id="teamShare">Compartir código</button><button type="button" id="teamMove">Pasar inventarios de antes a este acceso</button></div>
       <details style="margin-top:8px"><summary class="small">Reglas de Firestore (se pegan una vez en la consola de Firebase)</summary><pre id="teamRules" style="white-space:pre-wrap;font-size:13px"></pre><button type="button" id="teamRulesCopy">Compartir reglas</button></details></details>
     <p class="small" id="teamMsg" style="margin:0"></p>
@@ -530,6 +547,19 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 .hd-sub{font-size:13px;color:#9FB3CF}
 #splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;display:grid;place-items:center;padding:24px;transition:opacity .35s}
 #splash.out{opacity:0;pointer-events:none}
+#login{position:fixed;inset:0;z-index:25;background:#0B1F3A;overflow:auto;display:grid;place-items:center;padding:24px 18px}
+#login.hide{display:none}
+#login form{width:100%;max-width:380px;background:#fff;color:#0f172a;border-radius:22px;padding:24px 20px;display:grid;gap:6px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+#login .lg-logo{width:72px;height:72px;justify-self:center}
+#login h2{margin:4px 0 0;text-align:center;font-size:24px}
+#login .lg-sub{margin:0 0 10px;text-align:center;color:#64748b}
+#login label{font-weight:600;margin-top:6px}
+#login input{font-size:18px;min-height:50px;width:100%;box-sizing:border-box}
+#login .lg-pw{display:flex;gap:8px}#login .lg-pw input{flex:1;letter-spacing:4px}#login .lg-pw button{min-width:52px}
+#login .lg-msg{color:#b91c1c;min-height:1.2em;margin:4px 0 0;font-weight:600}
+#login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
+#login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
+#login .lg-more{font-size:13px;color:#64748b;text-align:center}#login .lg-more button{margin-top:8px;font-size:13px}
 .sp-in{display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,100%)}
 .sp-logo{width:88px;height:88px;margin-bottom:6px}
 .sp-title{font-size:24px;font-weight:800;letter-spacing:-.01em}
@@ -2297,9 +2327,9 @@ function teamGen(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789', r=crypto.getRando
 const teamSplit=t=>{ const m=String(t||'').match(/^(.*)-(\d{6})$/); return m?{c:m[1],k:m[2]}:{c:String(t||''),k:''}; };
 function teamRender(){ const t=window.TEAM||'', sp=teamSplit(t);
   $('teamState').innerHTML=t?`Dentro del inventario <b>${esc(sp.c)}</b>${sp.k?' con clave':''}. Solo quien tenga el mismo código${sp.k?' y clave':''} ve estos datos.`:'<b>Sin equipo:</b> cualquiera con la app puede ver y cambiar los inventarios. Crea un código, compártelo solo con tu equipo y escríbelo en cada teléfono.';
-  $('teamIn').value=sp.c; $('teamKey').value=sp.k; $('teamOut').classList.toggle('hide',!t); $('teamRules').textContent=TEAM_RULES; $('teamMove').classList.toggle('hide',!t); $('teamShare').classList.toggle('hide',!t); }
+  $('teamIn').value=sp.c; $('teamKey').value=sp.k; $('teamOut').classList.toggle('hide',!t); $('teamForm').classList.toggle('hide',!!t); $('teamSave').classList.toggle('hide',!!t); $('teamSwitch').classList.toggle('hide',!t); $('teamRules').textContent=TEAM_RULES; $('teamMove').classList.toggle('hide',!t); $('teamShare').classList.toggle('hide',!t); }
 $('teamNew').onclick=async()=>{ if(!await needPin()) return; $('teamIn').value=teamGen(); $('teamMsg').textContent='Código creado. Toca “Usar este código” y luego compártelo con tu equipo.'; };
-$('teamOut').onclick=async()=>{ if(!await ask('¿Salir de este inventario? Verás los inventarios sin acceso.')) return; lsSet('equipo',''); lsSet('curInv',''); location.reload(); };
+$('teamOut').onclick=async()=>{ if(!await ask('¿Cerrar sesión? Para volver a entrar necesitas el código del inventario y la clave.')) return; lsSet('lastTeam',teamSplit(window.TEAM).c); lsSet('equipo',''); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
 $('teamSave').onclick=async()=>{ const c=$('teamIn').value.trim().toUpperCase().replace(/\s+/g,''), k=$('teamKey').value.trim();
   if(!c) return $('teamMsg').textContent='Escribe el código del inventario.';
   if(!/^[A-Z0-9-]{6,40}$/.test(c)) return $('teamMsg').textContent='El código debe tener al menos 6 letras o números (ej. T00167073).';
@@ -2307,8 +2337,8 @@ $('teamSave').onclick=async()=>{ const c=$('teamIn').value.trim().toUpperCase().
   if(/^T\d+$/.test(c)&&!k) return $('teamMsg').textContent='Escribe también la clave de 6 dígitos del inventario.';
   const t=k?`${c}-${k}`:c;
   if(t===(window.TEAM||'')) return; if(!await ask(t?`¿Entrar al inventario ${c}? La app se reinicia y verá solo los datos de ese acceso.`:'¿Quitar el equipo? Verás los inventarios sin proteger.')) return;
-  lsSet('equipo',t); lsSet('curInv',''); location.reload(); };
-$('teamShare').onclick=()=>{ try{ const sp=teamSplit(window.TEAM); Android.shareText(`Acceso del Validador de etiquetas\nCódigo del inventario: ${sp.c}${sp.k?`\nClave: ${sp.k}`:''}\nEn la app: Más › Acceso › escribe el código${sp.k?' y la clave':''} › Entrar.\nEn la PC: Conexión con la app › los mismos datos › Conectar.`); }catch{} };
+  lsSet('equipo',t); lsSet('lastTeam',c); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
+$('teamShare').onclick=()=>{ try{ const sp=teamSplit(window.TEAM); Android.shareText(`Acceso de Validador Etiquetas\nCódigo del inventario: ${sp.c}${sp.k?`\nClave: ${sp.k}`:''}\nEn la app: Más › Acceso › escribe el código${sp.k?' y la clave':''} › Entrar.\nEn la PC: Conexión con la app › los mismos datos › Conectar.`); }catch{} };
 $('teamRulesCopy').onclick=()=>{ try{ Android.shareText(TEAM_RULES); }catch{} };
 $('teamMove').onclick=async()=>{
   if(!window.TEAM||!S.db) return; if(!await needPin()) return;
@@ -2332,6 +2362,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.5','Inicio de sesión con el código del inventario y su clave de 6 dígitos: los datos se guardan en esa sesión. La app ahora se llama Validador Etiquetas, igual que el programa de la PC, con el mismo logo'],
   ['7.4','Acceso con el código del inventario (ej. T00167073) y su clave de 6 dígitos, en Más › Acceso al inventario. La PC usa los mismos datos'],
   ['7.3','Imprimir en la PC: en Impresora directa elige “La PC con la impresora” y las etiquetas salen en el programa Validador Etiquetas de la PC. Diseños compartidos entre la PC y los teléfonos'],
   ['7.2','Tipos de código: en Impresión personalizada y en Diseño de etiqueta ahora eliges QR, Code 39, DataMatrix, PDF417, EAN-13, UPC-A y más'],
@@ -2582,6 +2613,19 @@ $('dsShare').onclick=async()=>{ if(!S.db) return status('Sin conexión a la nube
   const id='tel_'+nm.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_').slice(0,40);
   try{ await S.db.doc(`${PC_PATH}/disenos/${id}`).set({id,nombre:nm,w:c.w,h:c.h,els:JSON.stringify(S.ds.map(({_bb,...e})=>e)),t:Date.now(),de:$('who').value||'Teléfono'}); status(`✓ “${nm}” compartido con la PC y los demás teléfonos.`,'ok'); dsShList(); }catch(e){ status('No se pudo compartir: '+(e.message||e),'bad'); } };
 $('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if($('dsShBox').open) dsShList(); });
+
+// ===== Inicio de sesión: código del inventario + clave de 6 dígitos (queda guardado en el teléfono) =====
+function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgWho').value=lsGet('who','')||''; $('login').classList.remove('hide'); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
+$('lgEye').onclick=()=>{ const i=$('lgKey'); i.type=i.type==='password'?'text':'password'; };
+$('lgForm').onsubmit=e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim();
+  const m=t=>{ $('lgMsg').textContent=t; navigator.vibrate&&navigator.vibrate(60); };
+  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el código del inventario (ej. T00167073).');
+  if(!/^\d{6}$/.test(k)) return m('La clave son 6 números.');
+  if(!w) return m('Escribe tu nombre: así se sabe quién registró cada etiqueta.');
+  lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
+$('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); };
+$('teamSwitch').onclick=lgShow;
+if(!window.TEAM&&!lsGet('sinAcceso',false)) lgShow();
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();

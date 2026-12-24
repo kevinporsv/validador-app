@@ -98,3 +98,9 @@ details.adv{border-top:1px solid var(--line);padding-top:6px}details.adv summary
 
 .props>*{min-width:0}.props input,.props select{width:100%;min-width:0;box-sizing:border-box}details.adv2{border-top:1px solid var(--line);padding-top:6px}details.adv2 summary{cursor:pointer;font-weight:600;padding:4px 0}details.adv2 .props{margin-top:8px}
 .props input[type=checkbox],.props input[type=radio]{width:auto;flex:none}
+
+.brand svg.logo{width:34px;height:34px;fill:initial;stroke:none}
+
+#login{position:fixed;inset:0;z-index:50;background:#0B1F3A;display:grid;place-items:center;padding:20px}#login.hide{display:none}
+#login form{width:100%;max-width:400px;background:#fff;border-radius:20px;padding:26px 24px;display:grid;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#login .lg-logo{width:70px;height:70px;justify-self:center}#login h2{text-align:center;margin:0}#login input{width:100%;box-sizing:border-box;font-size:17px;min-height:44px}
