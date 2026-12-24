@@ -271,9 +271,9 @@ function refreshTotals() {
 
 // ---------------- tabla de etiquetas ----------------
 function renderTable() {
-  const q = $('fq').value.trim().toUpperCase(), area = $('fArea').value;
+  const q = $('fq').value.trim().toUpperCase(), aset = areaSet();
   let vis = 0;
-  for (const it of S.items) { it.hidden = (area && it.loc !== area) || (q && !(`${it.c} ${it.d} ${it.loc} ${it.sku || ''}`.toUpperCase().includes(q))); if (!it.hidden) vis++; }
+  for (const it of S.items) { it.hidden = (aset && !aset(it.loc)) || (q && !(`${it.c} ${it.d} ${it.loc} ${it.sku || ''}`.toUpperCase().includes(q))); if (!it.hidden) vis++; }
   const rows = S.items.filter(it => !it.hidden).slice(0, 3000);
   $('tbl').tBodies[0].innerHTML = rows.map(it => `<tr data-i="${it._i}" class="${it.sel ? '' : 'off'}"><td><input type="checkbox" ${it.sel ? 'checked' : ''} aria-label="Imprimir ${esc(it.c)}"></td>
     <td><code>${esc(it.c)}</code>${it.alt ? `<span class="alt">${esc(it.alt)}</span>` : ''}</td><td>${esc(it.d || '')}</td><td>${esc(it.loc || '')}</td><td>${esc(it.q ?? '')}</td>
@@ -284,17 +284,31 @@ function renderTable() {
   const tries = S.items.slice(0, 30); $('dTry').innerHTML = (tries.length ? tries : [SAMPLE]).map((it, i) => `<option value="${i}">${esc(it.c)}${it.d ? ' — ' + esc(it.d) : ''}</option>`).join('');
   refreshTotals();
 }
+// Áreas: "1-5, 8, 12-20" (rangos y sueltas); compara sin los ceros de adelante
+function areaSet() { const t = $('fArea').value.trim(); if (!t) return null; const parts = t.replace(/\s*-\s*/g, '-').split(/[,;\s]+/).filter(Boolean), sets = [];
+  for (const p of parts) { const m = p.match(/^([0-9A-Z]+)\s*-\s*([0-9A-Z]+)$/i); if (m && /^\d+$/.test(m[1]) && /^\d+$/.test(m[2])) { const a = +m[1], b = +m[2]; sets.push(v => { const n = +String(v).replace(/\D/g, ''); return /\d/.test(v) && n >= Math.min(a, b) && n <= Math.max(a, b); }); } else { const k = K(p); sets.push(v => K(v) === k); } }
+  return v => v != null && v !== '' && sets.some(f => f(String(v))); }
+function areaList() { const cnt = new Map(); for (const it of S.items) if (it.loc) cnt.set(it.loc, (cnt.get(it.loc) || 0) + 1); const f = areaSet();
+  $('apList').innerHTML = [...cnt].sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'es', { numeric: true })).map(([a, n]) => `<label><input type="checkbox" value="${esc(a)}" ${f && f(a) ? 'checked' : ''}> ${esc(a)} <small>${n}</small></label>`).join('') || '<span class="muted small">No hay áreas en estos datos</span>'; }
+// Pasa las áreas marcadas a texto corto con rangos: 00001-00005, 00008
+function areaText(list) { const nums = list.filter(a => /^\d+$/.test(a)).sort((a, b) => +a - +b), other = list.filter(a => !/^\d+$/.test(a)), out = [];
+  for (let i = 0; i < nums.length; i++) { let j = i; while (j + 1 < nums.length && +nums[j + 1] === +nums[j] + 1) j++; out.push(j > i ? `${nums[i]}-${nums[j]}` : nums[i]); i = j; }
+  return [...out, ...other].join(', '); }
 function setItems(list) {
   const pf = S.cfg.porFila;
   S.items = list.map((it, i) => ({ sel: true, ...it, _i: i, n: it.n ?? (pf === 'q' ? Math.max(1, Math.round(+it.q || 1)) : 1) }));
-  const areas = [...new Set(S.items.map(i => i.loc).filter(Boolean))].sort();
-  $('fArea').innerHTML = '<option value="">Todas las áreas</option>' + areas.map(a => `<option>${esc(a)}</option>`).join('');
+  areaList();
   renderTable();
 }
 $('tbl').addEventListener('input', e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const it = S.items[+tr.dataset.i];
   if (e.target.type === 'checkbox') { it.sel = e.target.checked; tr.classList.toggle('off', !it.sel); } else it.n = Math.max(0, +e.target.value || 0);
   const sel = S.items.filter(i => i.sel && !i.hidden).length; $('tblInfo').textContent = $('tblInfo').textContent.replace(/[\d.,]+ seleccionadas/, sel.toLocaleString('es') + ' seleccionadas'); refreshTotals(); });
-$('fq').oninput = renderTable; $('fArea').onchange = renderTable;
+$('fq').oninput = renderTable;
+let faT; $('fArea').oninput = () => { clearTimeout(faT); faT = setTimeout(() => { renderTable(); areaList(); }, 250); };
+$('apList').onchange = () => { const on = [...$('apList').querySelectorAll('input:checked')].map(x => x.value), all = $('apList').querySelectorAll('input').length; $('fArea').value = on.length === all ? '' : areaText(on); renderTable(); };
+$('apAll').onclick = () => { $('fArea').value = ''; renderTable(); areaList(); };
+$('apNone').onclick = () => { $('fArea').value = '-'; $('apList').querySelectorAll('input').forEach(x => x.checked = false); renderTable(); };
+document.addEventListener('click', e => { const d = document.querySelector('.apick'); if (d && d.open && !d.contains(e.target)) d.open = false; });
 $('fSel').onchange = () => { const v = $('fSel').checked; S.items.forEach(i => { if (!i.hidden) i.sel = v; }); renderTable(); };
 $('porFila').onchange = () => { S.cfg.porFila = $('porFila').value; save(); S.items.forEach(it => { it.n = S.cfg.porFila === 'q' ? Math.max(1, Math.round(+it.q || 1)) : 1; }); renderTable(); };
 

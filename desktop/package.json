@@ -1,7 +1,7 @@
 {
   "name": "etiquetas-escritorio",
   "productName": "Etiquetas TRADER",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Diseño e impresión de etiquetas (ZPL) para la impresora Honeywell, desde Excel, códigos escritos o los registros del Validador",
   "main": "main.js",
   "author": "Torogoz Studio",

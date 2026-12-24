@@ -75,7 +75,8 @@
       <div class="row between">
         <div class="row">
           <input type="search" id="fq" placeholder="Filtrar: código, descripción o área" style="width:280px">
-          <select id="fArea"><option value="">Todas las áreas</option></select>
+          <input id="fArea" placeholder="Áreas: 1-5, 8, 12-20" title="Rangos con guion y varias separadas por coma. Vacío = todas" style="width:200px">
+          <details class="apick"><summary>Elegir áreas</summary><div class="apbox"><div class="row"><button type="button" id="apAll">Todas</button><button type="button" id="apNone">Ninguna</button></div><div id="apList"></div></div></details>
           <label class="chk"><input type="checkbox" id="fSel" checked> Todas</label>
         </div>
         <div class="row">
