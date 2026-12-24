@@ -104,3 +104,7 @@ details.adv{border-top:1px solid var(--line);padding-top:6px}details.adv summary
 #login{position:fixed;inset:0;z-index:50;background:#0B1F3A;display:grid;place-items:center;padding:20px}#login.hide{display:none}
 #login form{width:100%;max-width:400px;background:#fff;border-radius:20px;padding:26px 24px;display:grid;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 #login .lg-logo{width:70px;height:70px;justify-self:center}#login h2{text-align:center;margin:0}#login input{width:100%;box-sizing:border-box;font-size:17px;min-height:44px}
+
+.ses{position:relative;margin-left:8px}.ses summary{list-style:none;cursor:pointer}.ses summary::-webkit-details-marker{display:none}
+.ses-menu{position:absolute;right:0;top:calc(100% + 8px);background:#fff;color:#0f172a;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:14px;display:grid;gap:8px;min-width:260px;z-index:40}
+#sesInfo{display:grid;gap:3px;margin-bottom:4px}

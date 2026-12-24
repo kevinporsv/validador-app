@@ -71,6 +71,13 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <details class="lg-more"><summary>Otras opciones</summary><button type="button" id="lgSkip">Usar sin iniciar sesión (datos sin proteger)</button></details>
   </form>
 </div>
+<div id="sesSheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="sesT"><div class="ses-card">
+  <h3 id="sesT">Sesión</h3><div id="sesInfo"></div>
+  <button type="button" class="pri" id="sesSwitch">Cambiar de inventario</button>
+  <button type="button" id="sesShare">Compartir acceso por WhatsApp</button>
+  <button type="button" id="sesOut" class="danger">Cerrar sesión</button>
+  <button type="button" id="sesClose">Volver</button>
+</div></div>
 <div id="splash" role="status" aria-live="polite">
   <div class="sp-in">
     <svg class="sp-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
@@ -85,6 +92,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <div class="hd-top">
     <div class="hd-inv"><span class="eyebrow">Inventario</span><select id="invSel" aria-label="Inventario activo"><option value="">Sin inventario cargado</option></select></div>
     <span id="syncB" class="hide sync" role="status"></span>
+    <button type="button" id="sesBtn" class="ses-btn hide" aria-label="Sesión: cerrar o cambiar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg></button>
   </div>
   <div class="prog" title="Códigos con existencia ya registrados">
     <div class="hd-num"><b id="pTxt">0 / 0</b><span id="pPct"></span></div>
@@ -559,6 +567,13 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #login input{font-size:18px;min-height:50px;width:100%;box-sizing:border-box}
 #login .lg-pw{display:flex;gap:8px}#login .lg-pw input{flex:1;letter-spacing:4px}#login .lg-pw button{min-width:52px}
 #login .lg-msg{color:#b91c1c;min-height:1.2em;margin:4px 0 0;font-weight:600}
+#sesBtn{flex:none;width:40px;height:40px;border-radius:999px;background:var(--navy2);border:0;display:grid;place-items:center;padding:0;margin-left:8px}
+#sesBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+#sesSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sesSheet.hide{display:none}
+#sesSheet .ses-card{width:100%;max-width:520px;background:#fff;color:#0f172a;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
+#sesSheet h3{margin:0;font-size:20px}#sesInfo{display:grid;gap:4px;font-size:15px;margin-bottom:6px}#sesInfo b{font-weight:700}
+#sesSheet button{min-height:50px;font-size:16px}#sesSheet .danger{color:#b91c1c;border-color:#fecaca}
+.ses-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}.ses-row div{flex:1;min-width:0}.ses-row small{display:block;color:var(--muted)}
 #login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2 label{margin-top:6px}
 #login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
 #login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
@@ -2394,6 +2409,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.1','Cerrar sesión más a mano: botón de persona arriba a la derecha y tarjeta de la sesión al inicio de Más'],
   ['8.0','Inicio de sesión con los datos del correo de RGIS: Designator, Tienda, Auth y CCode. Las reglas, los códigos aprendidos y los diseños se guardan por cliente (designator) y sirven en todas sus tiendas'],
   ['7.9','Pantalla de acceso más simple: se quitaron los botones de antes (pasar inventarios y crear código)'],
   ['7.8','Las reglas de Firestore (Más › Acceso al inventario) ahora incluyen los inventarios de antes, para poder pasarlos a una sesión'],
@@ -2557,7 +2573,7 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
   if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
   // Menú: solo lo que este teléfono puede usar
-  $('masMenu').innerHTML=MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
 
@@ -2670,6 +2686,19 @@ $('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.tr
 $('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); };
 $('teamSwitch').onclick=lgShow;
 if(!window.TEAM&&!lsGet('sinAcceso',false)) lgShow();
+
+// ===== Sesión siempre a mano: botón en la parte de arriba y tarjeta al inicio de “Más” =====
+function sesInfo(){ const sp=teamSplit(window.TEAM||''), cli=lsGet('cliente',''), tda=lsGet('tienda',''), who=lsGet('who','');
+  return { on:!!window.TEAM, sp, cli, tda, who, line:[cli,tda?`Tienda ${tda}`:'',sp.c].filter(Boolean).join(' · ') }; }
+function sesRender(){ const i=sesInfo(); $('sesBtn').classList.toggle('hide',!i.on);
+  $('sesInfo').innerHTML=i.on?`${i.who?`<span>Usuario: <b>${esc(i.who)}</b></span>`:''}${i.cli?`<span>Cliente: <b>${esc(i.cli)}</b></span>`:''}${i.tda?`<span>Tienda: <b>${esc(i.tda)}</b></span>`:''}<span>Auth: <b>${esc(i.sp.c)}</b></span>`:'<span>Sin sesión iniciada.</span>'; }
+function sesOpen(){ sesRender(); $('sesSheet').classList.remove('hide'); }
+const sesCloseSheet=()=>$('sesSheet').classList.add('hide');
+$('sesBtn').onclick=sesOpen; $('sesClose').onclick=sesCloseSheet; $('sesSheet').onclick=e=>{ if(e.target===$('sesSheet')) sesCloseSheet(); };
+$('sesSwitch').onclick=()=>{ sesCloseSheet(); lgShow(); };
+$('sesShare').onclick=()=>{ sesCloseSheet(); $('teamShare').click(); };
+$('sesOut').onclick=()=>{ sesCloseSheet(); $('teamOut').click(); };
+sesRender();
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();

@@ -731,6 +731,16 @@ $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').va
 $('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
 $('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
+
+// ---------------- sesión siempre a mano (arriba a la derecha) ----------------
+function sesRender() { const c = S.cfg, m = String(c.team || '').match(/^(.*?)(?:-\d{6})?$/), auth = m ? m[1] : '';
+  $('sesChip').textContent = c.team ? '👤 ' + [c.cliente, c.tienda ? 'Tienda ' + c.tienda : '', auth].filter(Boolean).join(' · ') : '👤 Sin sesión';
+  $('sesInfo').innerHTML = c.team ? `${c.cliente ? `<span>Cliente: <b>${esc(c.cliente)}</b></span>` : ''}${c.tienda ? `<span>Tienda: <b>${esc(c.tienda)}</b></span>` : ''}<span>Auth: <b>${esc(auth)}</b></span>` : '<span>No has iniciado sesión.</span>';
+  $('sesOut').classList.toggle('hide', !c.team); $('sesSwitch').textContent = c.team ? 'Cambiar de inventario' : 'Iniciar sesión'; }
+$('sesSwitch').onclick = () => { $('sesBox').open = false; lgShow(); };
+$('sesOut').onclick = () => { $('sesBox').open = false; $('fbOut').click(); };
+document.addEventListener('click', e => { if ($('sesBox').open && !$('sesBox').contains(e.target)) $('sesBox').open = false; });
+
 // ---------------- pestañas y fuentes ----------------
 function showTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
   if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
@@ -756,7 +766,7 @@ function cfgToUI() { const c = S.cfg;
   conUI(); chip(); }
 function conUI() { const c = S.cfg.con; $('cUsb').classList.toggle('hide', c === 'red'); $('cRed').classList.toggle('hide', c !== 'red');
   $('cHelp').textContent = c === 'usb' ? 'USB: los comandos ZPL van directo a la cola de Windows (modo RAW), sin pasar por LabelMatrix. Elige la Honeywell de la lista.' : c === 'red' ? 'Red: se conecta a la impresora por su IP en el puerto 9100.' : 'Driver: cada fila se manda como imagen al driver de Windows. Úsalo solo si el modo USB no imprime; configura en el driver el tamaño de la página igual al de la fila.'; }
-function chip() { const c = S.cfg; $('prnChip').textContent = c.con === 'red' ? `Red · ${c.ip}` : (c.name ? (c.con === 'driver' ? 'Driver · ' : 'USB · ') + c.name : 'Sin impresora elegida'); }
+function chip() { try { sesRender(); } catch (e) { } const c = S.cfg; $('prnChip').textContent = c.con === 'red' ? `Red · ${c.ip}` : (c.name ? (c.con === 'driver' ? 'Driver · ' : 'USB · ') + c.name : 'Sin impresora elegida'); }
 async function loadPrinters() {
   if (!X) { $('pName').innerHTML = '<option>(solo en Windows)</option>'; return; }
   $('pName').innerHTML = '<option>Buscando…</option>';
