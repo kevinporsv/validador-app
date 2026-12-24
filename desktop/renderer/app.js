@@ -856,8 +856,8 @@ function dTryItem() { const i = +$('dTry').value || 0; const it = S.items[i] || 
 async function dDraw() {
   const d = cur(); if (!d) return; await preloadImgs(d);
   const c = S.cfg, dpm = c.dpi / 25.4, lab = render(d, dTryItem(), c, { editor: true }), cv = $('dCv');
-  if (!S.zoomSet) { const st = document.querySelector('.stage'); const fit = Math.max(3, Math.floor(Math.min((((st && st.clientWidth) || 800) - 60) / c.w, (window.innerHeight * 0.42) / c.h))); $('dZoom').max = Math.max(12, Math.ceil(fit)); $('dZoom').value = Math.max(3, Math.min(fit, 18)); }
-  dK = +$('dZoom').value; document.querySelector('#t-diseno .canvasbox p').textContent = `Arrastra para mover · Esquina azul para cambiar tamaño · Flechas mueven 0.5 mm (Mayús: 2 mm) · Supr quita · Ctrl+D duplica. Lo que ves es lo que sale: blanco y negro a ${c.dpi} dpi, ${c.w} × ${c.h} mm.`; const W = Math.round(c.w * dK), H = Math.round(c.h * dK); const dpr = window.devicePixelRatio || 1;
+  if (!S.zoomSet) { const st = document.querySelector('.stage'); const fit = Math.max(3, Math.floor(Math.min((((st && st.clientWidth) || 800) - 60) / c.w, Math.max(140, window.innerHeight - 430) / c.h))); $('dZoom').max = Math.max(12, Math.ceil(fit)); $('dZoom').value = Math.max(3, Math.min(fit, 18)); }
+  dK = +$('dZoom').value; document.querySelector('#t-diseno .stage').title = `Arrastra para mover · Esquina azul para cambiar tamaño · Flechas mueven 0.5 mm (Mayús: 2 mm) · Supr quita · Ctrl+D duplica. Lo que ves es lo que sale: blanco y negro a ${c.dpi} dpi, ${c.w} × ${c.h} mm.`; const W = Math.round(c.w * dK), H = Math.round(c.h * dK); const dpr = window.devicePixelRatio || 1;
   cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(lab, 0, 0, W, H);
   if ($('dGrid').checked) { g.strokeStyle = '#3b82f622'; g.lineWidth = 1; g.beginPath(); for (let x = 0; x <= c.w; x++) { g.moveTo(x * dK + .5, 0); g.lineTo(x * dK + .5, H); } for (let y = 0; y <= c.h; y++) { g.moveTo(0, y * dK + .5); g.lineTo(W, y * dK + .5); } g.stroke();
@@ -1064,3 +1064,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 document.querySelectorAll('#t-diseno details.apick .apbox button').forEach(b => b.addEventListener('click', () => b.closest('details').open = false));
 
 document.addEventListener('toggle', ev => { if (ev.target.classList && ev.target.classList.contains('adv')) S.advOpen = ev.target.open; if (ev.target.classList && ev.target.classList.contains('adv2')) S.adv2Open = ev.target.open; }, true);
+
+window.addEventListener('resize', () => { if (!S.zoomSet && !$('t-diseno').classList.contains('hide')) dDraw(); });
+// Al agregar un elemento se cierra el menú “Agregar”
+$('dAdd').addEventListener('click', e => { if (e.target.closest('[data-add]')) $('dAddBox').open = false; });

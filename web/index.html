@@ -596,6 +596,11 @@ html.en-pc header{background:#fff;color:var(--ink);border-bottom:1px solid var(-
 html.en-pc header select{color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
 html.en-pc header .eyebrow,html.en-pc .hd-sub{color:#64748b}html.en-pc .hd-num b{color:var(--ink)}html.en-pc .prog .bar{background:#e2e8f0}
 html.en-pc .back{display:none!important}
+html.en-pc .kpis{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
+html.en-pc #subnav{flex-wrap:wrap;gap:6px}html.en-pc #subnav button,html.en-pc #repPer button{font-size:13.5px;padding:6px 14px;min-height:34px}
+html.en-pc #v-reportes>div,html.en-pc #v-mas>div{max-width:none!important}
+html.en-pc #v-reportes>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}html.en-pc #v-reportes>div>*{grid-column:1/-1}
+html.en-pc .bqAct:not(.hide){grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 html.en-pc #masTitle,html.en-pc #v-bases>h2:first-of-type,html.en-pc #v-reglas>h2:first-of-type,html.en-pc #v-registro>h2:first-of-type,html.en-pc #v-reportes>h2:first-of-type,html.en-pc #v-buscar>h2:first-of-type{display:none}
 html.en-pc #splash,html.en-pc #sesBtn,html.en-pc #reScan{display:none!important}
 html.en-pc .wrap{max-width:none;padding:0 28px}
@@ -624,6 +629,7 @@ html.en-pc .code{font-size:24px}
 html.en-pc #status{position:sticky;top:0;z-index:5}
 html.en-pc table{font-size:14px}
 html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:table-row}html.en-pc .stack td{display:table-cell;padding-inline-start:10px}html.en-pc .stack td::before{display:none}
+.bqAct:not(.hide){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 #login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2 label{margin-top:6px}
 #login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
 #login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
@@ -2465,6 +2471,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.8','En la PC: botones de Buscar ordenados, indicadores del Registro en una fila y Reportes a lo ancho'],
   ['8.7','En la PC la pestaña del inventario se ve siempre en tema claro, aunque Windows esté en modo oscuro'],
   ['8.6','En la PC: un solo menú para todo el programa y diseño más limpio'],
   ['8.5','En la PC, la pestaña Validador tiene su propio diseño de computadora: menú a la izquierda, encabezado en una fila y contenido en columnas'],
@@ -2687,7 +2694,7 @@ $('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!car
     return; }
   card.parentElement.querySelectorAll('.bqAct').forEach(x=>{ if(x!==card.querySelector('.bqAct')) x.classList.add('hide'); });
   const box=card.querySelector('.bqAct'); const lab=S.last&&S.last.status==='none'&&S.last.input?S.last.input:'';
-  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="flex:1 1 100%">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val" style="flex:1">Validar este código</button>${prReady()?`<button type="button" data-ba="add" style="flex:1 1 45%">+ Añadir a la lista</button><button type="button" class="dark" data-ba="pr" style="flex:1 1 45%">${S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir'}</button>`:''}<button type="button" data-ba="copy" style="flex:1">Copiar</button>`;
+  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="grid-column:1/-1">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val">Validar este código</button>${prReady()?`<button type="button" data-ba="add">+ Añadir a la lista</button><button type="button" class="dark" data-ba="pr">${S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir'}</button>`:''}<button type="button" data-ba="copy">Copiar</button>`;
   box.classList.toggle('hide'); };
 
 // Teclado abierto: se esconde la barra de abajo y lo que se escribe queda arriba, a la vista

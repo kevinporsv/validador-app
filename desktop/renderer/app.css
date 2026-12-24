@@ -173,3 +173,24 @@ main.tab{margin-left:var(--side)}
 /* Sin barra de desplazamiento visible en el menú (si la ventana es muy baja, se compacta y aún se puede bajar con la rueda) */
 .appnav .tabs{scrollbar-width:none}.appnav .tabs::-webkit-scrollbar{display:none}
 @media (max-height:700px){ .appnav .tabs button{min-height:31px;padding:6px 10px} .appnav .tabs .nh{padding:8px 10px 3px} .appnav .brand{padding:12px 16px 10px} }
+/* ===== Imprimir: una sola barra de desplazamiento por lado ===== */
+/* Izquierda: se desplaza toda la columna; la tabla crece sin su propia barra y su encabezado queda fijo */
+#t-imprimir>.col{overflow:auto;padding-right:4px}
+#t-imprimir .card.grow{flex:none;min-height:0}
+#t-imprimir .tblwrap{flex:none;overflow:visible;max-height:none;min-height:0}
+#t-imprimir .tblwrap thead th{position:sticky;top:-14px;z-index:2;background:#f8fafc;box-shadow:0 1px 0 var(--line)}
+/* Derecha: siempre a la vista, sin barra; solo la vista previa se desplaza y el botón Imprimir no se esconde */
+#t-imprimir>aside.side{width:330px;flex:none;overflow:hidden}
+#t-imprimir>aside.side>.card{flex:1;min-height:0;overflow:hidden}
+#t-imprimir #prev{flex:1 1 auto;min-height:110px;max-height:none}
+#t-imprimir aside.side .row:first-child{flex-direction:column;gap:8px}#t-imprimir aside.side .row:first-child label{width:100%}
+#t-imprimir #goPrint{flex:none}
+
+.acts3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.acts3 button{font-size:13px;padding:6px 4px;min-height:36px;white-space:nowrap}
+.map{grid-template-columns:repeat(auto-fill,minmax(122px,1fr))}
+/* Diseño: panel derecho un poco más angosto para que la etiqueta tenga más espacio */
+#t-diseno>aside.side{width:320px;flex:none}
+
+.addm{position:relative}.addm>summary{list-style:none;cursor:pointer;background:var(--blue);color:#fff;font-weight:600;border-radius:10px;padding:10px 14px;text-align:center}.addm>summary::-webkit-details-marker{display:none}
+.addm[open]>summary{border-radius:10px 10px 0 0}
+.addm #dAdd{background:#fff;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:10px;display:grid!important;grid-template-columns:1fr 1fr;gap:6px}.addm #dAdd button{font-size:13px;padding:6px 8px;min-height:34px}

@@ -129,7 +129,7 @@
       <div id="prev" class="prev"></div>
       <div class="tot"><b id="totN">0</b> <span id="totNl">etiquetas</span> · <span id="totF">0</span> <span id="totFl">filas</span></div>
       <button type="button" class="big pri" id="goPrint">Imprimir</button>
-      <div class="row"><button type="button" id="goTest" style="flex:1">Imprimir la primera</button><button type="button" id="goPdf" style="flex:1">Guardar PDF</button><button type="button" id="goZpl" style="flex:1">Ver ZPL</button></div>
+      <div class="acts3"><button type="button" id="goTest" title="Imprime solo la primera fila para revisar">Probar 1 fila</button><button type="button" id="goPdf">Guardar PDF</button><button type="button" id="goZpl">Ver ZPL</button></div>
       <div id="prog" class="prog hide"><div></div></div>
     </div>
   </aside>
@@ -156,12 +156,11 @@
         <label class="chk" style="margin-left:auto">Imán <select id="dSnap"><option value="0">No</option><option value="0.5">0.5 mm</option><option value="1" selected>1 mm</option></select></label>
       </div>
       <div class="row between"><div class="row"><span class="muted small">Probar con:</span><select id="dTry"></select></div><div class="row"><label class="chk"><input type="checkbox" id="dGrid" checked> Cuadrícula 1 mm</label><label>Zoom <input type="range" id="dZoom" min="3" max="12" value="7"></label></div></div>
-      <div class="stage"><canvas id="dCv" tabindex="0" aria-label="Etiqueta: arrastra para mover, flechas para ajustar"></canvas></div>
-      <p class="muted small">Arrastra para mover · Esquina azul para cambiar tamaño · Flechas mueven 0.5 mm (Mayús: 2 mm) · Supr quita · Ctrl+D duplica. Lo que ves es lo que sale (blanco y negro, a {dpi} dpi).</p>
+      <div class="stage" title="Arrastra para mover · Esquina azul para cambiar tamaño · Flechas mueven 0.5 mm (Mayús: 2 mm) · Supr quita · Ctrl+D duplica. Lo que ves es lo que sale (blanco y negro, a {dpi} dpi)."><canvas id="dCv" tabindex="0" aria-label="Etiqueta: arrastra para mover, flechas para ajustar"></canvas></div>
     </div>
-    <div class="card">
-      <b>Agregar</b>
-      <div class="row wrap" id="dAdd">
+  </section>
+  <aside class="side">
+    <details class="addm" id="dAddBox"><summary>+ Agregar elemento</summary><div class="row wrap" id="dAdd">
         <button type="button" data-add="text:{c}">Código (texto)</button>
         <button type="button" data-add="bar:code128">Barra Code 128</button>
         <button type="button" data-add="bar:qrcode">QR</button>
@@ -178,10 +177,7 @@
         <button type="button" data-add="line">Línea</button>
         <button type="button" data-add="box">Recuadro</button>
         <button type="button" data-add="ell">Círculo / óvalo</button>
-      </div>
-    </div>
-  </section>
-  <aside class="side">
+</div></details>
     <div class="card" id="dLayers"></div>
     <div class="card" id="dProps"></div>
   </aside>
