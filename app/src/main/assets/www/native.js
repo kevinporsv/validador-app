@@ -1,5 +1,7 @@
 /* Puente entre la página y la app Android: base de datos en Firebase, guardar archivos y librerías locales. */
 window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf: 'vendor/jspdf.umd.min.js' };
+// Dentro del programa de la PC: la sesión llega en la dirección (#ses=…) y se guarda antes de usarla
+try { const h = location.hash.match(/^#ses=(.+)$/); if (h) { const o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(h[1]))))); for (const k of ['equipo', 'cliente', 'tienda', 'who', 'sinAcceso']) if (k in o) localStorage.setItem(k, JSON.stringify(o[k])); history.replaceState(null, '', location.pathname + location.search); } } catch (e) { }
 (function () {
   const A = window.Android;
   const toB64 = data => new Promise((res, rej) => {
@@ -18,7 +20,9 @@ window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf
 
   const downloads = {
     async save({ filename, data }) {
-      if (!A) throw new Error('Solo disponible en la app');
+      if (!A) { // En la PC: descarga normal (Windows pregunta dónde guardarlo)
+        const blob = data instanceof Blob ? data : new Blob([data], { type: mimeOf(filename) });
+        const u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = filename; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true; }
       const r = A.saveFile(filename, await toB64(data), mimeOf(filename));
       if (String(r).startsWith('ERROR')) throw new Error(String(r).slice(6));
       return true;

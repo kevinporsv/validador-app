@@ -723,10 +723,12 @@ $('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.valu
 
 
 // ---------------- inicio de sesión (mismo código del inventario y clave que en los teléfonos) ----------------
-function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
+function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgWho').value = S.cfg.who || ''; $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
 ['lgDes', 'lgCode', 'lgStore', 'fbTeam'].forEach(id => $(id).addEventListener('input', e => { const i = e.target, p = i.selectionStart, v = i.value.toUpperCase().replace(/\s+/g, ''); if (v !== i.value) { i.value = v; try { i.setSelectionRange(p, p); } catch (x) { } } }));
 $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim(), des = $('lgDes').value.trim().toUpperCase().replace(/\s+/g, ''), st = $('lgStore').value.trim().toUpperCase().replace(/\s+/g, '');
+  const who = $('lgWho').value.trim();
   if (!/^[A-Z0-9_-]{2,30}$/.test(des)) return $('lgMsg').textContent = 'Escribe el designator del cliente (ej. TRADESVNG).';
+  if (!who) return $('lgMsg').textContent = 'Escribe tu nombre: así se sabe quién registró e imprimió.';
   if (!/^[A-Z0-9-]{6,40}$/.test(c)) return $('lgMsg').textContent = 'Escribe el código del inventario (ej. T00167073).';
   if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'El CCode son 6 números.';
   const old = S.cfg.team, btn = $('lgForm').querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Revisando…';
@@ -734,9 +736,9 @@ $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').va
   await fbConnect(); btn.disabled = false; btn.textContent = 'Entrar';
   if (S.app.db && !S.app.invs.length && !(await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía. Si alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío. ¿Es un inventario nuevo y quieres usarlo así?`))) {
     S.cfg.team = old; S.app.db = null; S.app.invs = []; $('lgKey').value = ''; $('lgKey').focus(); $('lgMsg').textContent = 'Revisa el CCode y vuelve a intentar.'; return; }
-  S.cfg.lastTeam = c; S.cfg.cliente = des; S.cfg.tienda = st; S.cfg.sinAcceso = false; save(); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
+  S.cfg.lastTeam = c; S.cfg.cliente = des; S.cfg.tienda = st; S.cfg.who = who; S.cfg.sinAcceso = false; save(); if ($('movilF').src) movilCargar(true); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
 $('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
-$('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
+$('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); movilSesion(); if ($('movilF').src) movilCargar(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
 
 // ---------------- sesión siempre a mano (arriba a la derecha) ----------------
@@ -769,9 +771,33 @@ async function appBods(id) { const meta = (S.app.invs || []).find(i => i.id === 
     S.app.bodOf = m; S.app.bodFor = id; } catch (e) { msg('No se pudieron leer las bodegas: ' + e.message, 'bad'); } }
 $('aBod').onchange = () => { S.cfg.aBod = $('aBod').value; save(); appFilter(); };
 
+
+// ---------------- pestaña “Validador”: la misma app del teléfono dentro del programa ----------------
+// Usa la misma sesión (Designator, Tienda, Auth, CCode y nombre) y los mismos datos que los teléfonos.
+function movilSesion() { const c = S.cfg; try {
+  const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  set('equipo', c.team || ''); set('cliente', c.cliente || ''); set('tienda', c.tienda || ''); if (c.who) set('who', c.who); set('sinAcceso', !c.team && !!c.sinAcceso);
+} catch (e) { } }
+function movilCargar(force) { const f = $('movilF'); movilSesion(); const c = S.cfg;
+  const ses = btoa(unescape(encodeURIComponent(JSON.stringify({ equipo: c.team || '', cliente: c.cliente || '', tienda: c.tienda || '', who: c.who || '', sinAcceso: !c.team && !!c.sinAcceso }))));
+  if (force || !f.src) f.src = 'movil/index.html?pc=1#ses=' + encodeURIComponent(ses); }
+function movilSync(d) { if (!d) return; const v = d.equipo || ''; if (v === (S.cfg.team || '')) { if (d.who && d.who !== S.cfg.who) { S.cfg.who = d.who; save(); } return; }
+  S.cfg.team = v; S.cfg.cliente = d.cliente || ''; S.cfg.tienda = d.tienda || ''; S.cfg.who = d.who || S.cfg.who; save(); cfgToUI();
+  if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; if (v) fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); baseUI(); }); else baseUI(); }
+window.addEventListener('message', async e => { const m = e.data || {}; if (m.app !== 'validador' || e.source !== $('movilF').contentWindow) return;
+  if (m.tipo === 'sesion') return movilSync(m.datos);
+  if (m.tipo === 'imprimir') { let r, error; try { r = await window.pcLocalPrint(m.datos); } catch (x) { error = x.message || String(x); } e.source.postMessage({ id: m.id, r, error }, '*'); } });
+// La app de la pestaña Validador imprime directo en la impresora de esta PC
+window.pcLocalPrint = async job => {
+  let els = null; try { if (job.els) els = fromPhone(JSON.parse(job.els)); } catch (e) { }
+  const items = (job.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: job.by || '', n: 1, ...(els ? { _els: els } : {}) })));
+  if (!items.length) return { ok: false, err: 'sin etiquetas' };
+  const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
+  const r = await printList(list, { label: 'Validador (esta PC)' }); return r || { ok: false, err: 'no se imprimió' }; };
+
 // ---------------- pestañas y fuentes ----------------
 function showTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
-  if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
+  if (t === 'movil') movilCargar(false); if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function setSrc(s) { S.src = s; document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
   if (s === 'excel') S.xls ? buildXls() : setItems([]); if (s === 'manual') buildManual(); if (s === 'suelta') buildSuelta(); if (s === 'app') S.app.reg.length ? appFilter() : (S.app.db ? appLoad() : (setItems([]), msg('Conecta con la app en la pestaña “Conexión con la app”.'))); }

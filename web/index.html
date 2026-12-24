@@ -2072,7 +2072,12 @@ $('luPrint').onclick=async()=>{ const {list,err}=luList(); if(err||!list.length)
 /* ---------- impresora directa (app Android) ---------- */
 const PR_DEF={lang:'zpl',conn:'tcp',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50,h:25,opt:'desc',across:1,gap:2.5,ml:2};
 const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
-const prReady=()=>{ const c=prCfg(); if(c.conn==='pc') return !!S.db; return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
+const EN_PC=window.parent!==window&&/[?&]pc=1\b/.test(location.search);
+// Con el programa de la PC se habla por mensajes (funciona aunque Windows aísle los archivos locales)
+const pcAsk=(tipo,datos)=>new Promise((ok,mal)=>{ const id=Math.random().toString(36).slice(2); const f=e=>{ const m=e.data||{}; if(m.id!==id) return; removeEventListener('message',f); m.error?mal(new Error(m.error)):ok(m.r); }; addEventListener('message',f); window.parent.postMessage({app:'validador',tipo,id,datos},'*'); setTimeout(()=>{ removeEventListener('message',f); mal(new Error('el programa no respondió')); },10*60*1000); });
+if(EN_PC) setTimeout(()=>{ try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:lsGet('who','')}},'*'); }catch{} },0);
+const prReady=()=>{ const c=prCfg(); if(c.conn==='pc') return EN_PC||!!S.db; return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
+if(EN_PC&&!localStorage.getItem('printer')) lsSet('printer',{conn:'pc',lang:'zpl',w:50,h:25,dpi:203,opt:'std',across:2});
 const prAcrossN=()=>prCfg().conn==='pc'?1:Math.max(1,+prCfg().across||1);
 const ascii=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?');
 // Módulos de un Code 128 en modo automático (como ^BC…A): tramos de 4+ dígitos van de 2 en 2 (subconjunto C)
@@ -2416,6 +2421,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.4','La app completa también va dentro del programa de la PC (pestaña Validador), con la misma sesión y los mismos datos'],
   ['8.3','Historial de impresiones de la PC en Más: ver qué se imprimió y mandarlo a reimprimir en la PC. Al volver a entrar a la misma sesión se mantiene el inventario elegido'],
   ['8.2','Designator, Tienda y Auth se escriben solos en mayúsculas al iniciar sesión'],
   ['8.1','Cerrar sesión más a mano: botón de persona arriba a la derecha y tarjeta de la sesión al inicio de Más'],
@@ -2647,6 +2653,9 @@ $('bq').addEventListener('focus',()=>window.scrollTo(0,0));
 // ===== Vínculo con la PC (programa Validador Etiquetas): mandar a imprimir y diseños compartidos =====
 const PC_PATH='inventarios/_pc';
 async function pcSend(items,total){
+  if(EN_PC){ // Dentro del programa de la PC: se imprime directo en la impresora de esta PC
+    const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1)})); if(!lst.length){ status('Las imágenes se imprimen desde Imprimir › Etiqueta suelta.','bad'); return false; }
+    const c=prCfg(); try{ const r=await pcAsk('imprimir',{items:lst,by:$('who').value||'',els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null}); if(r&&r.ok){ status(`✓ ${total} etiquetas impresas en esta PC.`,'ok'); prSound('done'); return true; } status('No se imprimió: '+((r&&r.err)||'revisa la impresora en la pestaña Impresora'),'bad'); return false; }catch(e){ status('No se imprimió: '+(e.message||e),'bad'); return false; } }
   if(!S.db){ status('Sin conexión a la nube: no se puede mandar a la PC.','bad'); return false; }
   const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),q:(()=>{ const ks=S.ix?S.ix.byKey.get(E.key(i.c)):null; const r=ks&&ks.length?S.ix.rows[ks[0]]:null; return r?.q??''; })()}));
   if(!lst.length){ status('Las imágenes se imprimen solo con impresora directa, no por la PC.','bad'); return false; }
@@ -2730,6 +2739,7 @@ $('phList').onclick=async e=>{ const b=e.target.closest('[data-ph]'); if(!b) ret
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set({id,t:Date.now(),by:$('who').value||lsGet('who','')||'',estado:'pendiente',items:it.map(o=>({c:String(o.c||''),d:o.d||'',loc:o.loc||'',q:o.q??'',n:Math.max(1,+o.n||1)})),pcEls:j.els||null,de:'historial'}); status(`${total} etiquetas mandadas a la PC.`,'ok'); pcWatch(id,total); }
   catch(err){ status('No se pudo mandar: '+(err.message||err),'bad'); } };
 window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/phist'&&!S.phHist.length) phLoad(); });
+if(EN_PC){ const o=document.querySelector('#prConn option[value="pc"]'); if(o) o.textContent='Esta PC (la impresora de Validador Etiquetas)'; document.documentElement.classList.add('en-pc'); }
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();

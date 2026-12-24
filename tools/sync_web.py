@@ -21,4 +21,8 @@ sub(r'<script src="engine\.js"></script>',
 html = re.sub(r'<script type="module">const h=self\.claude\?\.hot[\s\S]*?</script>\s*', '', html)
 (dst / 'index.html').write_text(html, encoding='utf-8')
 shutil.copy(src / 'engine.js', dst / 'engine.js')
-print('Listo: assets/www actualizado')
+# La misma app va dentro del programa de escritorio (pestaña “Validador”), con los mismos datos
+desk = root / 'desktop/renderer/movil'
+if desk.exists(): shutil.rmtree(desk)
+shutil.copytree(dst, desk)
+print('Listo: assets/www y desktop/renderer/movil actualizados')
