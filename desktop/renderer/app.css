@@ -94,3 +94,7 @@ body.recv .tabs::after{content:'● Recibiendo del teléfono';margin-left:auto;a
 
 #dTools button{min-width:38px;padding:6px 9px}
 details.help summary{cursor:pointer;color:var(--muted,#64748b);margin-top:6px}
+details.adv{border-top:1px solid var(--line);padding-top:6px}details.adv summary{cursor:pointer;font-weight:600;padding:4px 0}details.adv .props{margin-top:8px}
+
+.props>*{min-width:0}.props input,.props select{width:100%;min-width:0;box-sizing:border-box}details.adv2{border-top:1px solid var(--line);padding-top:6px}details.adv2 summary{cursor:pointer;font-weight:600;padding:4px 0}details.adv2 .props{margin-top:8px}
+.props input[type=checkbox],.props input[type=radio]{width:auto;flex:none}

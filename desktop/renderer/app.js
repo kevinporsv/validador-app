@@ -112,13 +112,15 @@ const BC_TYPES = [
 const BC_2D = new Set(['qrcode', 'microqrcode', 'datamatrix', 'datamatrixrectangular', 'pdf417', 'micropdf417', 'azteccode', 'gs1datamatrix', 'gs1qrcode', 'maxicode', 'dotcode', 'hanxin']);
 const bcName = id => (BC_TYPES.find(x => x[0] === id) || [id, id])[1];
 function barCanvas(bcid, text, e) {
-  const key = [bcid, text, e.ecl || '', e.cols || ''].join('\u0001');
+  const key = [bcid, text, e.ecl || '', e.cols || '', e.ck ? 1 : 0, e.quiet || 0].join('\u0001');
   if (S.bcCache.has(key)) return S.bcCache.get(key);
   const cv = document.createElement('canvas');
   const o = { bcid, text, scale: 1, includetext: false, paddingwidth: 0, paddingheight: 0, backgroundcolor: 'FFFFFF' };
   if (!BC_2D.has(bcid)) o.height = 4;
   if ((bcid === 'qrcode' || bcid === 'gs1qrcode') && e.ecl) o.eclevel = e.ecl;
   if (bcid === 'pdf417' && e.cols) o.columns = +e.cols;
+  if (e.ck && /code39|code93|interleaved2of5|codabar|code11/.test(bcid)) o.includecheck = true;
+  if (e.quiet) { o.paddingwidth = Math.round(+e.quiet); }
   let r;
   try { bwipjs.toCanvas(cv, o); r = { cv }; } catch (err) { r = { err: String(err.message || err).replace(/^bwipp\.\w+#?\d*:\s*/, '') }; }
   if (S.bcCache.size > 3000) S.bcCache.clear();
@@ -145,19 +147,27 @@ const preloadImgs = d => Promise.all((d?.els || []).filter(e => e.t === 'img').m
 
 // ---------------- dibujar una etiqueta ----------------
 // Dibuja un elemento con su esquina en (x, y) y devuelve lo que ocupa [ancho, alto] en puntos
+function textOf(e, it) { let v = fill(e.txt, it); if (e.tc === 'up') v = v.toUpperCase(); if (e.tc === 'low') v = v.toLowerCase(); if (v !== '' && (e.pre || e.suf)) v = (e.pre || '') + v + (e.suf || ''); return v; }
 function drawEl(g, e, x, y, it, c, opt, warns) {
   const dpm = c.dpi / 25.4, w = Math.max(2, Math.round((e.w || 10) * dpm)), h = Math.max(1, Math.round((e.h || 3) * dpm));
   if (e.t === 'text') {
-    const v = fill(e.txt, it); let px = Math.max(5, Math.round((e.pt || 10) / 72 * c.dpi)); const maxL = Math.max(1, e.lines || 1);
+    const v = textOf(e, it);
+    let px = Math.max(5, Math.round((e.pt || 10) / 72 * c.dpi)); const maxL = Math.max(1, e.lines || 1);
+    const sx = clamp((+e.sx || 100) / 100, 0.4, 2.5), pad = Math.round((+e.pad || 0) * dpm), fw = Math.max(1, Math.round((+e.frame || 0) * dpm));
+    try { g.letterSpacing = e.ls ? `${Math.round(+e.ls / 72 * c.dpi)}px` : '0px'; } catch (x) { }
+    const W0 = w; { const w = Math.max(2, (W0 - 2 * pad) / sx);
     const fnt = p => `${e.it ? 'italic ' : ''}${e.b ? 700 : 400} ${p}px ${e.font || 'Arial'}, Inter, sans-serif`;
     const wrap = p => { g.font = fnt(p); const out = []; for (const par of String(v).split(/\n/)) { let cur = ''; for (const word of par.split(/\s+/)) { if (!word) continue; const t = cur ? cur + ' ' + word : word; if (g.measureText(t).width <= w || !cur) cur = t; else { out.push(cur); cur = word; } } out.push(cur); } return out; };
     let L = wrap(px);
     if (e.fit) while (px > 6 && (L.length > maxL || L.some(l => g.measureText(l).width > w))) { px--; L = wrap(px); }
     L = L.slice(0, maxL); g.font = fnt(px); g.textBaseline = 'top'; g.textAlign = e.al === 'r' ? 'right' : e.al === 'c' ? 'center' : 'left';
-    const lh = Math.round(px * (e.lh || 1.1)), tx = e.al === 'r' ? x + w : e.al === 'c' ? x + w / 2 : x, th = Math.max(px, L.length * lh);
-    if (e.inv) { g.fillRect(x - 2, y - 2, w + 4, th + 4); g.fillStyle = '#fff'; }
-    L.forEach((l, i) => g.fillText(l, tx, y + i * lh, w));
-    g.fillStyle = '#000'; return [w, th];
+    const lh = Math.round(px * (e.lh || 1.1)), tH = Math.max(px, L.length * lh), boxH = +e.bh > 0 ? Math.round(+e.bh * dpm) : tH + 2 * pad;
+    const ty = y + pad + (+e.bh > 0 ? (e.va === 'm' ? Math.round((boxH - 2 * pad - tH) / 2) : e.va === 'b' ? boxH - 2 * pad - tH : 0) : 0);
+    if (e.inv) { g.fillRect(x - 2, y - 2, W0 + 4, boxH + 4); g.fillStyle = '#fff'; }
+    if (fw && +e.frame > 0) { g.save(); g.lineWidth = fw; g.strokeStyle = e.inv ? '#fff' : '#000'; g.strokeRect(x + fw / 2, y + fw / 2, W0 - fw, boxH - fw); g.restore(); }
+    g.save(); g.translate(x + pad, 0); g.scale(sx, 1); const tx = e.al === 'r' ? w : e.al === 'c' ? w / 2 : 0;
+    L.forEach((l, i) => { const yy = ty + i * lh; g.fillText(l, tx, yy, w); if (e.ul) { const mw = Math.min(w, g.measureText(l).width), lx = e.al === 'r' ? tx - mw : e.al === 'c' ? tx - mw / 2 : tx; g.fillRect(lx, yy + Math.round(px * 0.95), mw, Math.max(1, Math.round(px / 14))); } });
+    g.restore(); try { g.letterSpacing = '0px'; } catch (x) { } g.fillStyle = '#000'; return [W0, boxH]; }
   }
   if (e.t === 'bar') {
     const v = fill(e.txt, it); if (!v) return [w, h];
@@ -277,8 +287,8 @@ function zplNative(d, it, c, ox) {
     const x = ox + Math.round(e.x * dpm), y = Math.round(e.y * dpm), w = Math.max(2, Math.round((e.w || 10) * dpm)), h = Math.max(1, Math.round((e.h || 3) * dpm));
     const rot = ((+e.rot || 0) % 360 + 360) % 360, o = { 0: 'N', 90: 'R', 180: 'I', 270: 'B' }[rot] || 'N';
     const bitmap = () => { const cv = elBitmap(e, it, c); z += `^FO${x},${y}${toGF(cv)}^FS`; };
-    if (e.t === 'text' && !e.inv && !e.it) {
-      const v = fill(e.txt, it); if (!v) continue; const ph = Math.max(10, Math.round((e.pt || 10) / 72 * c.dpi));
+    if (e.t === 'text' && !e.inv && !e.it && !e.ul && !e.ls && !(+e.sx && +e.sx !== 100) && !e.frame && !e.pad && !e.bh && !e.font) {
+      const v = textOf(e, it); if (!v) continue; const ph = Math.max(10, Math.round((e.pt || 10) / 72 * c.dpi));
       let fh = ph; const lines = Math.max(1, e.lines || 1);
       if (e.fit) { const cw = fh * 0.55, need = String(v).length * cw / lines; if (need > w) fh = Math.max(10, Math.floor(ph * w / need)); }
       const fw = Math.round(fh * (e.b ? 0.95 : 0.8));
@@ -744,16 +754,30 @@ function dProps() {
   const al = `<label>Alinear<select data-k="al">${[['l', 'Izquierda'], ['c', 'Centro'], ['r', 'Derecha']].map(([v, t]) => `<option value="${v}" ${(e.al || 'l') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   const content = `<label class="full">Contenido<input data-k="txt" value="${esc(e.txt ?? '')}"></label><div class="full row wrap">${FIELDS.slice(0, 8).map(f => `<button type="button" data-ins="${f[0]}" style="min-height:28px;padding:2px 8px;font-size:12px">${f[1]}</button>`).join('')}</div>`;
   let h = `<b>${esc(elName(e))}</b><div class="props">`;
-  if (e.t === 'text') h += content + n('pt', 'Tamaño (pt)', 1, 4, 120) + n('lines', 'Líneas', 1, 1, 10) + al + `<label>Letra<select data-k="font">${['Arial', 'Arial Narrow', 'Calibri', 'Consolas', 'Courier New', 'Impact', 'Tahoma', 'Times New Roman', 'Verdana'].map(f => `<option ${(e.font || 'Arial') === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label>` + ck('b', 'Negrita') + ck('it', 'Cursiva') + ck('fit', 'Achicar si no cabe') + ck('inv', 'Blanco sobre negro');
+  const sel = (k, lab, opts, def) => `<label>${lab}<select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${String(e[k] ?? def) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const txtIn = (k, lab, ph = '') => `<label>${lab}<input data-k="${k}" value="${esc(e[k] ?? '')}" placeholder="${ph}"></label>`;
+  const adv = inner => `<details class="full adv" ${S.advOpen ? 'open' : ''}><summary class="small">Más ajustes</summary><div class="props">${inner}</div></details>`;
+  if (e.t === 'text') h += content + n('pt', 'Tamaño (pt)', 1, 4, 120) + n('lines', 'Líneas', 1, 1, 10) + al + ck('b', 'Negrita') + ck('fit', 'Achicar si no cabe')
+    + adv(`<label>Letra<select data-k="font">${['Arial', 'Arial Narrow', 'Calibri', 'Consolas', 'Courier New', 'Impact', 'Tahoma', 'Times New Roman', 'Verdana'].map(f => `<option ${(e.font || 'Arial') === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label>`
+      + sel('tc', 'Mayúsculas', [['', 'Como viene'], ['up', 'TODO MAYÚSCULAS'], ['low', 'todo minúsculas']], '')
+      + txtIn('pre', 'Antes del texto', 'Ej. Lote: ') + txtIn('suf', 'Después del texto', 'Ej.  uds')
+      + n('ls', 'Espacio entre letras (pt)', 0.5, -5, 30) + n('lh', 'Espacio entre líneas (×)', 0.05, 0.7, 3) + n('sx', 'Ancho de letra (%)', 5, 40, 250)
+      + n('bh', 'Alto del cuadro (mm, 0 = auto)', 0.5, 0, 300) + sel('va', 'Vertical en el cuadro', [['t', 'Arriba'], ['m', 'Centro'], ['b', 'Abajo']], 't')
+      + n('pad', 'Margen interior (mm)', 0.25, 0, 20) + n('frame', 'Borde (mm, 0 = sin)', 0.1, 0, 5)
+      + ck('it', 'Cursiva') + ck('ul', 'Subrayado') + ck('inv', 'Blanco sobre negro'));
   if (e.t === 'bar') h += `<label class="full">Tipo de código<select data-k="bcid">${BC_TYPES.map(([v, t]) => `<option value="${v}" ${e.bcid === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` + content + n('h', 'Alto (mm)') + n('mod', 'Grosor de barra (puntos, 0 = auto)', 1, 0, 20) + al
+    + (BC_2D.has(e.bcid) ? '' : adv(ck('ck', 'Agregar dígito verificador (Code 39, 93, I2of5, Codabar)') + n('quiet', 'Zona libre a los lados (módulos)', 1, 0, 30)))
     + (BC_2D.has(e.bcid) ? (e.bcid.includes('qr') ? `<label>Corrección de errores<select data-k="ecl">${['L', 'M', 'Q', 'H'].map(v => `<option ${(e.ecl || 'M') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : '') : `<label>Texto legible<select data-k="hr">${[['none', 'No'], ['below', 'Abajo'], ['above', 'Arriba']].map(([v, t]) => `<option value="${v}" ${(e.hr || 'none') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` + n('hrPt', 'Tamaño texto (pt)', 1, 4, 30));
   if (e.t === 'img') h += n('h', 'Alto (mm)') + n('th', 'Contraste (40–220)', 5, 40, 220) + ck('dith', 'Foto (tramado)') + ck('inv', 'Invertir') + `<button type="button" class="full" id="dImgRep">Cambiar imagen…</button>`;
   if (e.t === 'line') h += n('lw', 'Grosor (mm)', 0.1, 0.1, 10) + ck('vert', 'Vertical') + (e.vert ? n('h', 'Largo (mm)') : '');
   if (e.t === 'ell') h += n('h', 'Alto (mm)') + n('lw', 'Grosor (mm)', 0.1, 0.1, 10) + ck('fillBox', 'Relleno negro');
   if (e.t === 'box') h += n('h', 'Alto (mm)') + n('lw', 'Grosor (mm)', 0.1, 0.1, 10) + n('rad', 'Esquinas redondas (mm)', 0.5, 0, 10) + ck('fillBox', 'Relleno negro');
-  h += `<label>Girar<select data-k="rot">${[0, 90, 180, 270].map(v => `<option value="${v}" ${(+e.rot || 0) === v ? 'selected' : ''}>${v ? v + '°' : 'Sin girar'}</option>`).join('')}</select></label>`;
-  const cd = e.cond || {}; h += `<div class="full"><b class="small">Mostrar solo si</b><div class="row" style="flex-wrap:nowrap"><select data-c="f" style="flex:1">${[['', '— siempre —'], ...FIELDS.slice(0, 5)].map(([v, t]) => `<option value="${v}" ${(cd.op ? cd.f : '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select data-c="op" style="flex:1">${[['dato', 'tiene dato'], ['vacio', 'está vacío'], ['=', 'es igual a'], ['!=', 'no es'], ['>', 'mayor que'], ['<', 'menor que'], ['contiene', 'contiene']].map(([v, t]) => `<option value="${v}" ${(cd.op || 'dato') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-c="v" value="${esc(cd.v ?? '')}" placeholder="valor" style="width:80px"></div></div>`;
+  let h2 = '';
+  h2 += `<label>Girar<select data-k="rot">${[0, 90, 180, 270].map(v => `<option value="${v}" ${(+e.rot || 0) === v ? 'selected' : ''}>${v ? v + '°' : 'Sin girar'}</option>`).join('')}</select></label>`;
+  const cd = e.cond || {}; h2 += `<div class="full"><b class="small">Mostrar solo si</b><div class="row" style="flex-wrap:nowrap"><select data-c="f" style="flex:1">${[['', '— siempre —'], ...FIELDS.slice(0, 5)].map(([v, t]) => `<option value="${v}" ${(cd.op ? cd.f : '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select data-c="op" style="flex:1">${[['dato', 'tiene dato'], ['vacio', 'está vacío'], ['=', 'es igual a'], ['!=', 'no es'], ['>', 'mayor que'], ['<', 'menor que'], ['contiene', 'contiene']].map(([v, t]) => `<option value="${v}" ${(cd.op || 'dato') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-c="v" value="${esc(cd.v ?? '')}" placeholder="valor" style="width:80px"></div></div>`;
+  h2 += ck('lock', 'Bloquear (no se mueve al arrastrar)');
   h += n('x', 'X (mm)', 0.1, -50, 300) + n('y', 'Y (mm)', 0.1, -50, 300) + (e.t === 'line' && e.vert ? '' : n('w', 'Ancho (mm)', 0.5, 1, 300));
+  h += `<details class="full adv2" ${S.adv2Open || e.rot || (e.cond && e.cond.op) || e.lock ? 'open' : ''}><summary class="small">Girar, mostrar solo si, bloquear</summary><div class="props">${h2}</div></details>`;
   h += `</div><div class="row"><button type="button" data-act="up">Subir</button><button type="button" data-act="down">Bajar</button><button type="button" data-act="dup">Duplicar</button><button type="button" data-act="del">Quitar</button></div>`;
   P.innerHTML = h;
 }
@@ -796,6 +820,7 @@ const selIdx = () => (S.msel.size ? [...S.msel] : (S.sel >= 0 ? [S.sel] : [])).f
     if (ev.shiftKey && hit >= 0) { if (!S.msel.size && S.sel >= 0) S.msel.add(S.sel); S.msel.has(hit) ? S.msel.delete(hit) : S.msel.add(hit); S.sel = hit; dDraw(); return; }
     if (hit < 0 || !S.msel.has(hit)) S.msel.clear();
     S.sel = hit;
+    if (hit >= 0 && d.els[hit].lock) { dDraw(); return; }
     if (hit >= 0) { const e = d.els[hit]; drag = { mx, my, mode, w: e.w || 10, h: e.h || 3, pt: e.pt, start: selIdx().map(i => [i, d.els[i].x, d.els[i].y]) }; cv.setPointerCapture(ev.pointerId); }
     dDraw(); });
   cv.addEventListener('pointermove', ev => { const [mx, my] = pt(ev), d = cur(), e = d.els[S.sel];
@@ -906,3 +931,5 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
   window.__S = S; // para pruebas
 })();
 document.querySelectorAll('#t-diseno details.apick .apbox button').forEach(b => b.addEventListener('click', () => b.closest('details').open = false));
+
+document.addEventListener('toggle', ev => { if (ev.target.classList && ev.target.classList.contains('adv')) S.advOpen = ev.target.open; if (ev.target.classList && ev.target.classList.contains('adv2')) S.adv2Open = ev.target.open; }, true);
