@@ -1,6 +1,6 @@
 {
-  "versionCode": 59,
-  "versionName": "7.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.1/validador.apk",
-  "notas": "7.1: búsqueda código + descripción"
+  "versionCode": 60,
+  "versionName": "7.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.2/validador.apk",
+  "notas": "7.2: tipos de código (QR, Code 39, DataMatrix…) en la app"
 }
