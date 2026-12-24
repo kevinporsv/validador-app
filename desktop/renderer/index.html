@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com wss://*.firebaseio.com">
+<title>Etiquetas TRADER</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><div><b>Etiquetas TRADER</b><span id="ver"></span></div></div>
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="imprimir" class="on">Imprimir</button>
+    <button type="button" role="tab" data-tab="diseno">Diseño</button>
+    <button type="button" role="tab" data-tab="impresora">Impresora</button>
+    <button type="button" role="tab" data-tab="app">Conexión con la app</button>
+  </nav>
+  <div id="prnChip" class="chip" title="Impresora elegida"></div>
+</header>
+<div id="upd" class="banner hide"></div>
+<div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+<!-- ================= IMPRIMIR ================= -->
+<main id="t-imprimir" class="tab">
+  <section class="col">
+    <div class="srcs" role="tablist" aria-label="De dónde salen las etiquetas">
+      <button type="button" data-src="excel" class="on"><b>Excel</b><span>Archivo del sistema u otro</span></button>
+      <button type="button" data-src="manual"><b>Escribir códigos</b><span>Uno por línea</span></button>
+      <button type="button" data-src="app"><b>Registros de la app</b><span>Del Validador</span></button>
+      <button type="button" data-src="suelta"><b>Etiqueta suelta</b><span>Texto, QR o imagen</span></button>
+    </div>
+
+    <div class="card src" id="s-excel">
+      <div class="row">
+        <button type="button" class="pri" id="xlsBtn">Cargar Excel…</button>
+        <input type="file" id="xlsIn" accept=".xlsx,.xls,.csv" class="hide">
+        <span id="xlsName" class="muted">Ningún archivo. Puedes arrastrarlo aquí.</span>
+      </div>
+      <div id="xlsMap" class="map hide">
+        <label>Código <select id="mC"></select></label>
+        <label>Si no coincide, usar <select id="mC2"></select></label>
+        <label>Descripción <select id="mD"></select></label>
+        <label>Cantidad <select id="mQ"></select></label>
+        <label>Ubicación / Área <select id="mL"></select></label>
+      </div>
+    </div>
+
+    <div class="card src hide" id="s-manual">
+      <label for="manTxt">Códigos (uno por línea; si quieres varias del mismo, ponle coma y la cantidad: <code>64711H37200, 3</code>)</label>
+      <textarea id="manTxt" rows="7" spellcheck="false" placeholder="64711H37200&#10;0916020043, 2&#10;20D351000-G054"></textarea>
+      <p class="muted small">La descripción se completa con el Excel cargado o con la base de la app, si está conectada.</p>
+    </div>
+
+    <div class="card src hide" id="s-app">
+      <div class="row">
+        <label>Inventario <select id="aInv"><option value="">Conecta en “Conexión con la app”</option></select></label>
+        <label>Día <select id="aDay"><option value="">Todos</option></select></label>
+        <label>Quién <select id="aWho"><option value="">Todos</option></select></label>
+        <label class="chk"><input type="checkbox" id="aNoImp" checked> Solo las que no se han impreso</label>
+        <button type="button" id="aLoad">Actualizar</button>
+      </div>
+    </div>
+
+    <div class="card src hide" id="s-suelta">
+      <label for="sTxt">Texto o contenido (una etiqueta por línea)</label>
+      <textarea id="sTxt" rows="4" placeholder="FRÁGIL&#10;https://…"></textarea>
+      <div class="row">
+        <label>Usar <select id="sDis"><option value="__txt">Solo texto grande</option><option value="__qr">QR con el texto</option><option value="__qrt">QR + texto</option><option value="__bar">Barra Code 128 + texto</option><option value="__img">Imagen</option><option value="__dis">Mi diseño elegido</option></select></label>
+        <button type="button" id="sImgBtn" class="hide">Elegir imagen…</button><input type="file" id="sImg" accept="image/*" class="hide">
+        <label>Copias <input type="number" id="sN" min="1" max="999" value="1" style="width:80px"></label>
+      </div>
+    </div>
+
+    <div class="card grow">
+      <div class="row between">
+        <div class="row">
+          <input type="search" id="fq" placeholder="Filtrar: código, descripción o área" style="width:280px">
+          <select id="fArea"><option value="">Todas las áreas</option></select>
+          <label class="chk"><input type="checkbox" id="fSel" checked> Todas</label>
+        </div>
+        <div class="row">
+          <label>Etiquetas por fila <select id="porFila"><option value="1">1 por fila</option><option value="q">Según cantidad</option></select></label>
+        </div>
+      </div>
+      <div class="tblwrap"><table id="tbl"><thead><tr><th style="width:36px"></th><th>Código a imprimir</th><th>Descripción</th><th>Área</th><th style="width:80px">Cant.</th><th style="width:90px">Etiquetas</th></tr></thead><tbody></tbody></table></div>
+      <p class="muted small" id="tblInfo"></p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <label>Diseño <select id="pDis"></select></label>
+      <div id="prev" class="prev"></div>
+      <div class="tot"><b id="totN">0</b> etiquetas · <span id="totF">0</span> filas</div>
+      <button type="button" class="big pri" id="goPrint">Imprimir</button>
+      <div class="row"><button type="button" id="goTest" style="flex:1">Imprimir la primera</button><button type="button" id="goZpl" style="flex:1">Ver ZPL</button></div>
+      <div id="prog" class="prog hide"><div></div></div>
+    </div>
+  </aside>
+</main>
+
+<!-- ================= DISEÑO ================= -->
+<main id="t-diseno" class="tab hide">
+  <section class="col">
+    <div class="card"><div class="row between">
+      <div class="row">
+        <label>Diseño <select id="dSel"></select></label>
+        <button type="button" id="dNew">Nuevo</button><button type="button" id="dDup">Duplicar</button><button type="button" id="dRen">Renombrar</button><button type="button" id="dDel">Eliminar</button>
+      </div>
+      <div class="row"><button type="button" id="dExp">Exportar…</button><button type="button" id="dImpBtn">Importar…</button><input type="file" id="dImp" accept=".json" class="hide"></div>
+    </div></div>
+    <div class="card canvasbox">
+      <div class="row between"><div class="row"><span class="muted small">Probar con:</span><select id="dTry"></select></div><div class="row"><label class="chk"><input type="checkbox" id="dGrid" checked> Cuadrícula 1 mm</label><label>Zoom <input type="range" id="dZoom" min="3" max="12" value="7"></label></div></div>
+      <div class="stage"><canvas id="dCv" tabindex="0" aria-label="Etiqueta: arrastra para mover, flechas para ajustar"></canvas></div>
+      <p class="muted small">Arrastra para mover · Esquina azul para cambiar tamaño · Flechas mueven 0.5 mm (Mayús: 2 mm) · Supr quita · Ctrl+D duplica. Lo que ves es lo que sale (blanco y negro, a {dpi} dpi).</p>
+    </div>
+    <div class="card">
+      <b>Agregar</b>
+      <div class="row wrap" id="dAdd">
+        <button type="button" data-add="text:{c}">Código (texto)</button>
+        <button type="button" data-add="bar:code128">Barra Code 128</button>
+        <button type="button" data-add="bar:qrcode">QR</button>
+        <button type="button" data-add="bar:code39">Code 39</button>
+        <button type="button" data-add="bar:datamatrix">DataMatrix</button>
+        <button type="button" data-add="bar:pdf417">PDF417</button>
+        <button type="button" data-add="bar:ean13">EAN-13</button>
+        <button type="button" data-add="text:{d}">Descripción</button>
+        <button type="button" data-add="text:{loc}">Ubicación / Área</button>
+        <button type="button" data-add="text:{q}">Cantidad</button>
+        <button type="button" data-add="text:{fecha}">Fecha</button>
+        <button type="button" data-add="text:TEXTO">Texto fijo</button>
+        <button type="button" data-add="img">Imagen / logo</button><input type="file" id="dImg" accept="image/*" class="hide">
+        <button type="button" data-add="line">Línea</button>
+        <button type="button" data-add="box">Recuadro</button>
+      </div>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="card" id="dLayers"></div>
+    <div class="card" id="dProps"></div>
+  </aside>
+</main>
+
+<!-- ================= IMPRESORA ================= -->
+<main id="t-impresora" class="tab hide">
+  <section class="col narrow">
+    <div class="card">
+      <h2>Cómo se conecta</h2>
+      <div class="row wrap">
+        <label class="radio"><input type="radio" name="con" value="usb" checked> <span><b>USB</b> (impresora instalada en Windows)</span></label>
+        <label class="radio"><input type="radio" name="con" value="red"> <span><b>Red</b> (IP, puerto 9100)</span></label>
+        <label class="radio"><input type="radio" name="con" value="driver"> <span><b>Driver de Windows</b> (como imagen, respaldo)</span></label>
+      </div>
+      <div id="cUsb" class="row"><label style="flex:1">Impresora <select id="pName"></select></label><button type="button" id="pRef">Buscar impresoras</button></div>
+      <div id="cRed" class="row hide"><label>IP <input id="pIp" value="192.168.1.104"></label><label>Puerto <input id="pPort" value="9100" style="width:90px"></label><button type="button" id="pEstado">Ver estado</button></div>
+      <p class="muted small" id="cHelp">USB: se envían los comandos ZPL directo a la cola de Windows (modo RAW), sin pasar por LabelMatrix. Elige la Honeywell de la lista.</p>
+    </div>
+    <div class="card">
+      <h2>Etiqueta</h2>
+      <div class="grid4">
+        <label>Ancho (mm) <input type="number" step="0.01" id="eW"></label>
+        <label>Alto (mm) <input type="number" step="0.01" id="eH"></label>
+        <label>Por fila <input type="number" min="1" max="4" id="eA"></label>
+        <label>Separación (mm) <input type="number" step="0.01" id="eG"></label>
+        <label>Margen izquierdo (mm) <input type="number" step="0.01" id="eML"></label>
+        <label>Ancho del cabezal (mm) <input type="number" step="0.1" id="eHead"></label>
+        <label>Resolución <select id="eDpi"><option value="203">203 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
+        <label>Corrimiento → (mm) <input type="number" step="0.05" id="eDx"></label>
+        <label>Corrimiento ↓ (mm) <input type="number" step="0.05" id="eDy"></label>
+        <label>Oscuridad (−30 a 30) <input type="number" min="-30" max="30" id="eMD"></label>
+        <label>Velocidad (2 a 6) <input type="number" min="2" max="6" id="ePR"></label>
+        <label class="chk"><input type="checkbox" id="eFill" checked> Repetir la última para llenar la fila</label>
+      </div>
+      <div class="row"><button type="button" id="eLM">Igual que LabelMatrix (50 × 25 mm, 2 por fila)</button><button type="button" class="pri" id="eTest">Imprimir prueba de alineación</button></div>
+      <p class="muted small">Si sale corrida, ajusta “Corrimiento” (negativo = izquierda / arriba) e imprime la prueba otra vez.</p>
+    </div>
+  </section>
+</main>
+
+<!-- ================= APP ================= -->
+<main id="t-app" class="tab hide">
+  <section class="col narrow">
+    <div class="card">
+      <h2>Registros del Validador (Firebase)</h2>
+      <p class="muted">Trae lo registrado en los teléfonos para imprimirlo aquí. Usa el mismo <b>código de equipo</b> que pusiste en la app (Más › Equipo). Déjalo vacío si no usan código de equipo.</p>
+      <div class="row"><label>Código de equipo <input id="fbTeam" placeholder="RGIS-XXXX-XXXX" style="width:220px"></label><button type="button" class="pri" id="fbGo">Conectar</button><span id="fbSt" class="muted"></span></div>
+      <label class="chk"><input type="checkbox" id="fbMark" checked> Al imprimir, marcar como impresas en la app</label>
+      <label class="chk"><input type="checkbox" id="fbBase" checked> Usar la base del inventario para completar descripciones de los códigos escritos</label>
+      <details><summary>Otra configuración de Firebase</summary><textarea id="fbCfg" rows="6" spellcheck="false" placeholder="Pega aquí el firebaseConfig si usan otro proyecto"></textarea></details>
+    </div>
+  </section>
+</main>
+
+<dialog id="zplDlg"><form method="dialog"><h2>ZPL de la primera fila</h2><textarea id="zplTxt" rows="14" readonly></textarea><div class="row"><button type="button" id="zplCopy">Copiar</button><button class="pri">Cerrar</button></div></form></dialog>
+<dialog id="askDlg"><form method="dialog"><p id="askTxt"></p><input id="askIn" class="hide"><div class="row"><button value="no">Cancelar</button><button value="si" class="pri">Aceptar</button></div></form></dialog>
+
+<script src="../node_modules/bwip-js/dist/bwip-js-min.js"></script>
+<script src="../node_modules/xlsx/dist/xlsx.full.min.js"></script>
+<script src="../node_modules/firebase/firebase-app-compat.js"></script>
+<script src="../node_modules/firebase/firebase-auth-compat.js"></script>
+<script src="../node_modules/firebase/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

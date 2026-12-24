@@ -1,0 +1,64 @@
+# Compila el programa de escritorio (Windows) y lo publica como release "escritorio-vX.Y.Z".
+# Cambia "version" en desktop/package.json para publicar una versión nueva.
+name: Programa de escritorio
+
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/escritorio.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: escritorio
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión
+        id: v
+        shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "escritorio-v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "existe=1" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.existe != '1'
+        with:
+          node-version: 20
+
+      - name: Instalar
+        if: steps.v.outputs.existe != '1'
+        shell: bash
+        run: npm install --no-audit --no-fund
+
+      - name: Compilar .exe
+        if: steps.v.outputs.existe != '1'
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win portable --x64 --publish never
+
+      - name: Publicar
+        if: steps.v.outputs.existe != '1'
+        shell: bash
+        run: |
+          V=${{ steps.v.outputs.version }}
+          EXE=$(ls dist/*.exe | head -1)
+          cp "$EXE" "dist/EtiquetasTRADER.exe"
+          gh release create "escritorio-v$V" "dist/EtiquetasTRADER.exe" -R "$GITHUB_REPOSITORY" \
+            --title "Programa de escritorio $V" \
+            --notes "Etiquetas TRADER para Windows. Descarga EtiquetasTRADER.exe y ábrelo (no necesita instalación)." \
+            --latest=false

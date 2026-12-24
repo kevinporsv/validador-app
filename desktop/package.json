@@ -1,0 +1,42 @@
+{
+  "name": "etiquetas-escritorio",
+  "productName": "Etiquetas TRADER",
+  "version": "1.0.0",
+  "description": "Diseño e impresión de etiquetas (ZPL) para la impresora Honeywell, desde Excel, códigos escritos o los registros del Validador",
+  "main": "main.js",
+  "author": "Torogoz Studio",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "dependencies": {
+    "bwip-js": "^4.11.4",
+    "firebase": "^10.14.1",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.torogozstudio.etiquetas",
+    "productName": "Etiquetas TRADER",
+    "artifactName": "EtiquetasTRADER-${version}.exe",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**",
+      "node_modules/bwip-js/dist/**",
+      "node_modules/xlsx/dist/**",
+      "node_modules/firebase/*-compat.js",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "requestExecutionLevel": "user"
+    }
+  }
+}
