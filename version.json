@@ -1,6 +1,6 @@
 {
-  "versionCode": 76,
-  "versionName": "8.8",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.8/validador.apk",
-  "notas": "Escritorio 2.0.4: una sola barra por lado en Imprimir, Diseño sin barra a la izquierda, botones parejos en Buscar (app 8.8)"
+  "versionCode": 77,
+  "versionName": "8.9",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.9/validador.apk",
+  "notas": "Escritorio 2.1.0: PDF de prueba que simula la impresora (desde el mismo ZPL) y aviso si la fila es más ancha que el cabezal; app 8.9: menú de abajo corregido"
 }
