@@ -54,7 +54,10 @@ window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf
   // Solo quien conoce el código llega a esos datos (las reglas de Firestore no dejan listar los equipos).
   const team = (() => { try { return String(JSON.parse(localStorage.getItem('equipo') || '""') || '').trim(); } catch (e) { return ''; } })();
   window.TEAM = team;
-  const pre = (path, raw) => (!raw && team && /^inventarios(\/|$)/.test(path)) ? `equipos/${team}/${path}` : path;
+  // Códigos cortos (como el de autenticación del inventario, ej. T00167073) se guardan bajo INVENTARIO-<código>,
+  // así cumplen la regla de Firestore (mínimo 12) sin cambiarla. Los códigos largos se usan tal cual.
+  const teamKey = team.length >= 12 ? team : `INVENTARIO-${team}`;
+  const pre = (path, raw) => (!raw && team && /^inventarios(\/|$)/.test(path)) ? `equipos/${teamKey}/${path}` : path;
   const wrap = (fs, raw) => ({
     doc: path => {
       const d = fs.doc(pre(path, raw));

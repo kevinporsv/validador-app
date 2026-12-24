@@ -555,7 +555,8 @@ function shrinkImg(src) { return new Promise(r => { const im = new Image(); im.o
 
 // ---------------- fuente: registros de la app (Firebase) ----------------
 const dec = v => { if (Array.isArray(v)) return v.map(dec); if (v && typeof v === 'object') { const ks = Object.keys(v); if (ks.length === 1 && ks[0] === '__json' && typeof v.__json === 'string') return JSON.parse(v.__json); const o = {}; for (const k of ks) o[k] = dec(v[k]); return o; } return v; };
-const invPath = (p = '') => (S.cfg.team ? `equipos/${S.cfg.team.trim()}/inventarios` : 'inventarios') + p;
+const teamKey = t => { t = String(t || '').trim().toUpperCase().replace(/\s+/g, ''); return t.length >= 12 ? t : `INVENTARIO-${t}`; }; // igual que en el teléfono
+const invPath = (p = '') => (S.cfg.team && S.cfg.team.trim() ? `equipos/${teamKey(S.cfg.team)}/inventarios` : 'inventarios') + p;
 async function fbConnect() {
   const st = $('fbSt'); st.textContent = 'Conectando…';
   try {
@@ -600,7 +601,11 @@ async function markPrinted() {
   msg(`✓ Impresas y marcadas en la app (${ok}).`, 'ok'); const r = S.app.reg; ids.forEach(id => { const x = r.find(y => y._id === id); if (x) x.imp = true; }); if ($('aNoImp').checked) appFilter();
 }
 $('aLoad').onclick = appLoad; $('aInv').onchange = appLoad; $('aDay').onchange = appFilter; $('aWho').onchange = appFilter; $('aNoImp').onchange = appFilter;
-$('fbGo').onclick = () => { S.cfg.team = $('fbTeam').value.trim(); S.cfg.fbCfg = $('fbCfg').value; save(); fbConnect(); };
+$('fbGo').onclick = () => { const c = $('fbTeam').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('fbKey').value.trim();
+  if (c && !/^[A-Z0-9-]{6,40}$/.test(c)) return msg('El código del inventario debe tener al menos 6 letras o números (ej. T00167073).', 'bad');
+  if (k && !/^\d{6}$/.test(k)) return msg('La clave son 6 números.', 'bad');
+  if (/^T\d+$/.test(c) && !k) return msg('Escribe también la clave de 6 dígitos del inventario.', 'bad');
+  S.cfg.team = c ? (k ? `${c}-${k}` : c) : ''; S.cfg.fbCfg = $('fbCfg').value; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); }); };
 $('fbMark').onchange = () => { S.cfg.fbMark = $('fbMark').checked; save(); }; $('fbBase').onchange = () => { S.cfg.fbBase = $('fbBase').checked; save(); };
 
 
@@ -728,7 +733,7 @@ function cfgToUI() { const c = S.cfg;
   $('eDpi').value = c.dpi; $('eDx').value = c.dx; $('eDy').value = c.dy; $('eMD').value = c.md; $('ePR').value = c.pr; $('eFill').checked = !!c.fill; $('porFila').value = c.porFila;
   ['xMN', 'xMT', 'xMM', 'xTA'].forEach(id => $(id).value = c[id] || ''); $('xPO').checked = !!c.xPO;
   $('qMax').value = c.qMax || ''; $('qZero').checked = c.qZero !== false; $('fSort').value = c.sort || ''; $('fDup').checked = !!c.dedupe; $('rFrom').value = c.rFrom || ''; $('rTo').value = c.rTo || ''; document.querySelectorAll('input[name=modo]').forEach(r => r.checked = r.value === (c.modo || 'exacto'));
-  $('fbTeam').value = c.team || ''; $('fbCfg').value = c.fbCfg || ''; $('fbMark').checked = c.fbMark !== false; $('fbBase').checked = c.fbBase !== false;
+  { const m = String(c.team || '').match(/^(.*)-(\d{6})$/); $('fbTeam').value = m ? m[1] : (c.team || ''); $('fbKey').value = m ? m[2] : ''; } $('fbCfg').value = c.fbCfg || ''; $('fbMark').checked = c.fbMark !== false; $('fbBase').checked = c.fbBase !== false;
   conUI(); chip(); }
 function conUI() { const c = S.cfg.con; $('cUsb').classList.toggle('hide', c === 'red'); $('cRed').classList.toggle('hide', c !== 'red');
   $('cHelp').textContent = c === 'usb' ? 'USB: los comandos ZPL van directo a la cola de Windows (modo RAW), sin pasar por LabelMatrix. Elige la Honeywell de la lista.' : c === 'red' ? 'Red: se conecta a la impresora por su IP en el puerto 9100.' : 'Driver: cada fila se manda como imagen al driver de Windows. Úsalo solo si el modo USB no imprime; configura en el driver el tamaño de la página igual al de la fila.'; }

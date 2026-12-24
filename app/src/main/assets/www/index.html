@@ -409,11 +409,13 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <a href="#reglas" class="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M4 17h7M15 4l3 3-3 3M11 14l3 3-3 3"/></svg><span><b>Reglas de conversión</b><span class="small">Prefijos, sufijos y equivalencias aprendidas</span></span></a>
   </div>
   <div class="card nat hide" id="teamCard">
-    <h3 style="font-size:20px">Equipo: protege los datos</h3>
+    <h3 style="font-size:20px">Acceso al inventario</h3>
     <p class="small" style="margin:0" id="teamState"></p>
-    <div class="row"><input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="RGIS-XXXX-XXXX" style="flex:1 1 200px;font-size:18px" aria-label="Código de equipo"><button type="button" id="teamSave" class="pri">Usar este código</button></div>
-    <div class="row"><button type="button" id="teamNew">Crear código nuevo</button><button type="button" id="teamShare">Compartir código</button><button type="button" id="teamMove">Pasar inventarios de antes a este equipo</button></div>
-    <details><summary>Reglas de Firestore (se pegan una vez en la consola de Firebase)</summary><pre id="teamRules" style="white-space:pre-wrap;font-size:13px"></pre><button type="button" id="teamRulesCopy">Compartir reglas</button></details>
+    <div class="row" style="align-items:flex-end"><label style="flex:1 1 170px">Código del inventario<input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="Ej. T00167073" style="font-size:18px;width:100%"></label>
+      <label style="flex:0 1 130px">Clave<input id="teamKey" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 dígitos" style="font-size:18px;width:100%;letter-spacing:3px"></label></div>
+    <div class="row"><button type="button" id="teamSave" class="pri" style="flex:1">Entrar</button><button type="button" id="teamOut" class="hide">Salir</button></div>
+    <details><summary class="small">Más opciones de acceso</summary><div class="row" style="margin-top:8px"><button type="button" id="teamNew">Crear código nuevo</button><button type="button" id="teamShare">Compartir código</button><button type="button" id="teamMove">Pasar inventarios de antes a este acceso</button></div>
+      <details style="margin-top:8px"><summary class="small">Reglas de Firestore (se pegan una vez en la consola de Firebase)</summary><pre id="teamRules" style="white-space:pre-wrap;font-size:13px"></pre><button type="button" id="teamRulesCopy">Compartir reglas</button></details></details>
     <p class="small" id="teamMsg" style="margin:0"></p>
   </div>
   <div class="card nat hide">
@@ -2296,15 +2298,21 @@ service cloud.firestore {
   }
 }`;
 function teamGen(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789', r=crypto.getRandomValues(new Uint8Array(8)); const t=[...r].map(x=>A[x%A.length]).join(''); return `RGIS-${t.slice(0,4)}-${t.slice(4)}`; }
-function teamRender(){ const t=window.TEAM||'';
-  $('teamState').innerHTML=t?`Equipo activo: <b>${esc(t)}</b>. Solo los teléfonos con este código ven estos inventarios.`:'<b>Sin equipo:</b> cualquiera con la app puede ver y cambiar los inventarios. Crea un código, compártelo solo con tu equipo y escríbelo en cada teléfono.';
-  $('teamIn').value=t; $('teamRules').textContent=TEAM_RULES; $('teamMove').classList.toggle('hide',!t); $('teamShare').classList.toggle('hide',!t); }
+const teamSplit=t=>{ const m=String(t||'').match(/^(.*)-(\d{6})$/); return m?{c:m[1],k:m[2]}:{c:String(t||''),k:''}; };
+function teamRender(){ const t=window.TEAM||'', sp=teamSplit(t);
+  $('teamState').innerHTML=t?`Dentro del inventario <b>${esc(sp.c)}</b>${sp.k?' con clave':''}. Solo quien tenga el mismo código${sp.k?' y clave':''} ve estos datos.`:'<b>Sin equipo:</b> cualquiera con la app puede ver y cambiar los inventarios. Crea un código, compártelo solo con tu equipo y escríbelo en cada teléfono.';
+  $('teamIn').value=sp.c; $('teamKey').value=sp.k; $('teamOut').classList.toggle('hide',!t); $('teamRules').textContent=TEAM_RULES; $('teamMove').classList.toggle('hide',!t); $('teamShare').classList.toggle('hide',!t); }
 $('teamNew').onclick=async()=>{ if(!await needPin()) return; $('teamIn').value=teamGen(); $('teamMsg').textContent='Código creado. Toca “Usar este código” y luego compártelo con tu equipo.'; };
-$('teamSave').onclick=async()=>{ const t=$('teamIn').value.trim().toUpperCase().replace(/\s+/g,'');
-  if(t&&!/^[A-Z0-9-]{12,40}$/.test(t)) return $('teamMsg').textContent='El código debe tener al menos 12 letras o números (ej. RGIS-AB12-CD34).';
-  if(t===(window.TEAM||'')) return; if(!await ask(t?`¿Usar el equipo ${t}? La app se reinicia y verá solo los inventarios de ese equipo.`:'¿Quitar el equipo? Verás los inventarios sin proteger.')) return;
+$('teamOut').onclick=async()=>{ if(!await ask('¿Salir de este inventario? Verás los inventarios sin acceso.')) return; lsSet('equipo',''); lsSet('curInv',''); location.reload(); };
+$('teamSave').onclick=async()=>{ const c=$('teamIn').value.trim().toUpperCase().replace(/\s+/g,''), k=$('teamKey').value.trim();
+  if(!c) return $('teamMsg').textContent='Escribe el código del inventario.';
+  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return $('teamMsg').textContent='El código debe tener al menos 6 letras o números (ej. T00167073).';
+  if(k&&!/^\d{6}$/.test(k)) return $('teamMsg').textContent='La clave son 6 números.';
+  if(/^T\d+$/.test(c)&&!k) return $('teamMsg').textContent='Escribe también la clave de 6 dígitos del inventario.';
+  const t=k?`${c}-${k}`:c;
+  if(t===(window.TEAM||'')) return; if(!await ask(t?`¿Entrar al inventario ${c}? La app se reinicia y verá solo los datos de ese acceso.`:'¿Quitar el equipo? Verás los inventarios sin proteger.')) return;
   lsSet('equipo',t); lsSet('curInv',''); location.reload(); };
-$('teamShare').onclick=()=>{ try{ Android.shareText(`Código de equipo del Validador de etiquetas: ${window.TEAM}\nEn la app: Más › Equipo › escribe el código › Usar este código.`); }catch{} };
+$('teamShare').onclick=()=>{ try{ const sp=teamSplit(window.TEAM); Android.shareText(`Acceso del Validador de etiquetas\nCódigo del inventario: ${sp.c}${sp.k?`\nClave: ${sp.k}`:''}\nEn la app: Más › Acceso › escribe el código${sp.k?' y la clave':''} › Entrar.\nEn la PC: Conexión con la app › los mismos datos › Conectar.`); }catch{} };
 $('teamRulesCopy').onclick=()=>{ try{ Android.shareText(TEAM_RULES); }catch{} };
 $('teamMove').onclick=async()=>{
   if(!window.TEAM||!S.db) return; if(!await needPin()) return;
@@ -2328,6 +2336,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.4','Acceso con el código del inventario (ej. T00167073) y su clave de 6 dígitos, en Más › Acceso al inventario. La PC usa los mismos datos'],
   ['7.3','Imprimir en la PC: en Impresora directa elige “La PC con la impresora” y las etiquetas salen en el programa Validador Etiquetas de la PC. Diseños compartidos entre la PC y los teléfonos'],
   ['7.2','Tipos de código: en Impresión personalizada y en Diseño de etiqueta ahora eliges QR, Code 39, DataMatrix, PDF417, EAN-13, UPC-A y más'],
   ['7.1','Buscar con parte del código y parte de la descripción juntos (ej. “M79F tijera”, “52R00 amort”)'],
@@ -2468,14 +2477,14 @@ const MAS_SEC=[
     ['@reglas','Reglas de conversión','Prefijos, sufijos y equivalencias','<path d="M4 7h11M4 17h7M15 4l3 3-3 3M11 14l3 3-3 3"/>'],
     ['floor','Trabajo en piso','Pendientes por ubicación y avance del equipo','<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>']]],
   ['Equipo y seguridad',[
-    ['team','Equipo: protege los datos','Código de equipo para compartir inventarios','<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/>'],
+    ['team','Acceso al inventario','Código del inventario y clave de 6 dígitos','<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/>'],
     ['sync','Sincronizar entre teléfonos','Firebase: los registros en todos los equipos','<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'],
     ['pin','PIN del encargado','Protege confirmar, quitar y borrar','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>']]],
   ['App',[
     ['updates','Actualizaciones','Versión y actualización automática','<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'],
     ['news','Novedades','Lo nuevo de cada versión','<path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/>']]]
 ];
-const MAS_H3={'Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Equipo: protege los datos':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const MAS_H3={'Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');

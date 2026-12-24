@@ -234,8 +234,8 @@
   <section class="col narrow">
     <div class="card">
       <h2>Registros del Validador (Firebase)</h2>
-      <p class="muted">Trae lo registrado en los teléfonos para imprimirlo aquí. Usa el mismo <b>código de equipo</b> que pusiste en la app (Más › Equipo). Déjalo vacío si no usan código de equipo.</p>
-      <div class="row"><label>Código de equipo <input id="fbTeam" placeholder="RGIS-XXXX-XXXX" style="width:220px"></label><button type="button" class="pri" id="fbGo">Conectar</button><span id="fbSt" class="muted"></span></div>
+      <p class="muted">Trae lo registrado en los teléfonos para imprimirlo aquí. Usa el mismo <b>código del inventario y clave</b> que pusiste en la app (Más › Acceso al inventario).</p>
+      <div class="row"><label>Código del inventario <input id="fbTeam" placeholder="Ej. T00167073" style="width:180px"></label><label>Clave <input id="fbKey" type="password" inputmode="numeric" maxlength="6" placeholder="6 dígitos" style="width:110px;letter-spacing:3px"></label><button type="button" class="pri" id="fbGo">Conectar</button><span id="fbSt" class="muted"></span></div>
       <label class="chk"><input type="checkbox" id="fbMark" checked> Al imprimir, marcar como impresas en la app</label>
       <label class="chk"><input type="checkbox" id="fbBase" checked> Usar la base del inventario para completar descripciones de los códigos escritos</label>
       <details><summary>Otra configuración de Firebase</summary><textarea id="fbCfg" rows="6" spellcheck="false" placeholder="Pega aquí el firebaseConfig si usan otro proyecto"></textarea></details>
