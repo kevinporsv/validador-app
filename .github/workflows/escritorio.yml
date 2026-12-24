@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           npx --yes @electron/asar list dist/win-unpacked/resources/app.asar | tr "\\\\" "/" | tr -d "\\r" > lista.txt; head -5 lista.txt
-          for f in /renderer/index.html /renderer/app.js /node_modules/bwip-js/dist/bwip-js-min.js /node_modules/xlsx/dist/xlsx.full.min.js /node_modules/firebase/firebase-app-compat.js /node_modules/firebase/firebase-firestore-compat.js /node_modules/firebase/firebase-auth-compat.js; do
+          for f in /renderer/index.html /renderer/app.js /node_modules/bwip-js/dist/bwip-js-min.js /node_modules/xlsx/dist/xlsx.full.min.js /node_modules/firebase/firebase-app-compat.js /node_modules/firebase/firebase-firestore-compat.js /node_modules/firebase/firebase-auth-compat.js /node_modules/pdfjs-dist/build/pdf.min.js /node_modules/pdfjs-dist/build/pdf.worker.min.js /renderer/pdfparse.js; do
             grep -qx "$f" lista.txt || { echo "FALTA $f"; exit 1; }
           done
           wc -l lista.txt

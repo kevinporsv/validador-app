@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com wss://*.firebaseio.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com wss://*.firebaseio.com">
 <title>Etiquetas TRADER</title>
 <link rel="stylesheet" href="app.css">
 </head>
@@ -24,7 +24,7 @@
 <main id="t-imprimir" class="tab">
   <section class="col">
     <div class="srcs" role="tablist" aria-label="De dónde salen las etiquetas">
-      <button type="button" data-src="excel" class="on"><b>Excel</b><span>Archivo del sistema u otro</span></button>
+      <button type="button" data-src="excel" class="on"><b>Excel o PDF</b><span>Archivo del sistema, Detallado de Área</span></button>
       <button type="button" data-src="manual"><b>Escribir códigos</b><span>Uno por línea</span></button>
       <button type="button" data-src="app"><b>Registros de la app</b><span>Del Validador</span></button>
       <button type="button" data-src="suelta"><b>Etiqueta suelta</b><span>Texto, QR o imagen</span></button>
@@ -32,8 +32,8 @@
 
     <div class="card src" id="s-excel">
       <div class="row">
-        <button type="button" class="pri" id="xlsBtn">Cargar Excel…</button>
-        <input type="file" id="xlsIn" accept=".xlsx,.xls,.csv" class="hide">
+        <button type="button" class="pri" id="xlsBtn">Cargar Excel o PDF…</button>
+        <input type="file" id="xlsIn" accept=".xlsx,.xls,.csv,.pdf" class="hide">
         <span id="xlsName" class="muted">Ningún archivo. Puedes arrastrarlo aquí.</span>
       </div>
       <div id="xlsMap" class="map hide">
@@ -197,6 +197,8 @@
 
 <script src="../node_modules/bwip-js/dist/bwip-js-min.js"></script>
 <script src="../node_modules/xlsx/dist/xlsx.full.min.js"></script>
+<script src="../node_modules/pdfjs-dist/build/pdf.min.js"></script>
+<script src="pdfparse.js"></script>
 <script src="../node_modules/firebase/firebase-app-compat.js"></script>
 <script src="../node_modules/firebase/firebase-auth-compat.js"></script>
 <script src="../node_modules/firebase/firebase-firestore-compat.js"></script>

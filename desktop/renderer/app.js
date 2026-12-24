@@ -320,6 +320,22 @@ function loadXls(buf, name) {
     const ws = wb.Sheets[wb.SheetNames[0]]; const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
     let h = 0; for (let i = 0; i < Math.min(15, rows.length); i++) if (rows[i].filter(v => String(v).trim()).length >= 2) { h = i; break; }
     const head = rows[h].map((v, i) => String(v).trim() || `Columna ${i + 1}`), data = rows.slice(h + 1).filter(r => r.some(v => String(v).trim()));
+    loadTable(name, head, data);
+  } catch (e) { msg('No se pudo leer el Excel: ' + e.message, 'bad'); }
+}
+// Reporte PDF (Detallado de Área de RGIS u otro con las mismas columnas)
+async function loadPdf(buf, name) {
+  try { msg('Leyendo el PDF…');
+    if (!window.pdfjsLib) throw new Error('falta el lector de PDF'); pdfjsLib.GlobalWorkerOptions.workerSrc = '../node_modules/pdfjs-dist/build/pdf.worker.min.js';
+    const rows = await parsePdfReport(pdfjsLib, buf);
+    if (!rows.length) throw new Error('no encontré la tabla (Area · Barcode · SKU · Descripción · Qty)');
+    const head = ['Area', 'barcode', 'SKU', 'Descripcion', 'Cantidad', 'Precio', 'Total'];
+    loadTable(name, head, rows.map(r => head.map(k => r[k] ?? '')));
+  } catch (e) { msg('No se pudo leer el PDF: ' + e.message, 'bad'); }
+}
+function loadFile(buf, name) { return /\.pdf$/i.test(name) ? loadPdf(buf, name) : loadXls(buf, name); }
+function loadTable(name, head, data) {
+  try {
     S.xls = { name, head, data };
     const opt = (sel, allowNone) => (allowNone ? '<option value="-1">— ninguna —</option>' : '') + head.map((x, i) => `<option value="${i}">${esc(x)}</option>`).join('');
     const pick = re => head.findIndex(x => re.test(x));
@@ -327,7 +343,7 @@ function loadXls(buf, name) {
     const c = pick(HDR.c), c2 = pick(HDR.c2);
     $('mC').value = c >= 0 ? c : (c2 >= 0 ? c2 : 0); $('mC2').value = c >= 0 && c2 >= 0 ? c2 : -1;
     $('mD').value = pick(HDR.d); $('mQ').value = pick(HDR.q); $('mL').value = pick(HDR.l);
-    $('xlsMap').classList.remove('hide'); $('xlsName').textContent = `${name} · ${data.length.toLocaleString('es')} filas`;
+    $('xlsMap').classList.remove('hide'); $('xlsName').textContent = `${name} · ${data.length.toLocaleString('es')} filas${/\.pdf$/i.test(name) ? ' (del PDF)' : ''}`;
     buildXls();
   } catch (e) { msg('No se pudo leer el Excel: ' + e.message, 'bad'); }
 }
@@ -352,11 +368,11 @@ function buildXls() {
 }
 ['mC', 'mC2', 'mD', 'mQ', 'mL'].forEach(id => $(id).onchange = buildXls);
 $('xlsBtn').onclick = () => $('xlsIn').click();
-$('xlsIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadXls(new Uint8Array(await f.arrayBuffer()), f.name); };
+$('xlsIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(new Uint8Array(await f.arrayBuffer()), f.name); };
 document.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 document.addEventListener('drop', async e => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (!f) return;
-  if (/\.(xlsx|xls|csv)$/i.test(f.name)) { showTab('imprimir'); setSrc('excel'); loadXls(new Uint8Array(await f.arrayBuffer()), f.name); } });
+  if (/\.(xlsx|xls|csv|pdf)$/i.test(f.name)) { showTab('imprimir'); setSrc('excel'); loadFile(new Uint8Array(await f.arrayBuffer()), f.name); } });
 
 // ---------------- fuente: escritos ----------------
 function buildManual() {
