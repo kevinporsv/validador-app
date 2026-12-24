@@ -1,6 +1,6 @@
 {
-  "versionCode": 75,
-  "versionName": "8.7",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.7/validador.apk",
-  "notas": "Escritorio 2.0.2: tema claro aunque Windows esté oscuro; menú que cabe sin barra (app 8.7)"
+  "versionCode": 76,
+  "versionName": "8.8",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.8/validador.apk",
+  "notas": "Escritorio 2.0.4: una sola barra por lado en Imprimir, Diseño sin barra a la izquierda, botones parejos en Buscar (app 8.8)"
 }
