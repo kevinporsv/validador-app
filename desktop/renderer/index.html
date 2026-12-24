@@ -201,6 +201,7 @@
         <label class="radio"><input type="radio" name="con" value="usb" checked> <span><b>USB</b> (impresora instalada en Windows)</span></label>
         <label class="radio"><input type="radio" name="con" value="red"> <span><b>Red</b> (IP, puerto 9100)</span></label>
         <label class="radio"><input type="radio" name="con" value="driver"> <span><b>Driver de Windows</b> (como imagen, respaldo)</span></label>
+        <label class="radio"><input type="radio" name="con" value="pdf"> <span><b>PDF de prueba</b> (simula la impresora, no gasta etiquetas)</span></label>
       </div>
       <div id="cUsb" class="row"><label style="flex:1">Impresora <select id="pName"></select></label><button type="button" id="pRef">Buscar impresoras</button></div>
       <div id="cRed" class="row hide"><label>IP <input id="pIp" value="192.168.1.104"></label><label>Puerto <input id="pPort" value="9100" style="width:90px"></label><button type="button" id="pEstado">Ver estado</button></div>
@@ -296,6 +297,7 @@
 <script src="../node_modules/xlsx/dist/xlsx.full.min.js"></script>
 <script src="../node_modules/pdfjs-dist/build/pdf.min.js"></script>
 <script src="pdfparse.js"></script>
+<script src="zplsim.js"></script>
 <script src="../node_modules/firebase/firebase-app-compat.js"></script>
 <script src="../node_modules/firebase/firebase-auth-compat.js"></script>
 <script src="../node_modules/firebase/firebase-firestore-compat.js"></script>
