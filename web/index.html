@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<script>if(window.parent!==window&&/[?&]pc=1\b/.test(location.search))document.documentElement.classList.add('en-pc');</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Validador Etiquetas</title>
@@ -105,6 +106,10 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <a href="#registro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Registro</a>
   <a href="#buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar</a>
   <a href="#reportes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-4M12 17v-7M15 17v-2"/></svg>Reportes</a>
+  <span class="pc-only nav-h">Datos</span>
+  <a href="#bases" class="pc-only"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Bases</a>
+  <a href="#reglas" class="pc-only"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg>Reglas</a>
+  <span class="pc-only nav-h">Ajustes</span>
   <a href="#mas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Más</a>
 </nav>
 <div id="status" class="small"></div>
@@ -581,6 +586,37 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #sesSheet h3{margin:0;font-size:20px}#sesInfo{display:grid;gap:4px;font-size:15px;margin-bottom:6px}#sesInfo b{font-weight:700}
 #sesSheet button{min-height:50px;font-size:16px}#sesSheet .danger{color:#b91c1c;border-color:#fecaca}
 .ses-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}.ses-row div{flex:1;min-width:0}.ses-row small{display:block;color:var(--muted)}
+
+/* ===== Versión para PC (dentro de Validador Etiquetas) ===== */
+.pc-only{display:none}
+html.en-pc body{padding:0 0 0 212px;font-size:15px;background:#f3f5f9}
+html.en-pc #splash,html.en-pc #sesBtn,html.en-pc #reScan{display:none!important}
+html.en-pc .wrap{max-width:none;padding:0 28px}
+/* menú lateral en lugar de la barra de abajo */
+html.en-pc .bnav{position:fixed;inset:0 auto 0 0;width:212px;transform:none;display:flex;flex-direction:column;gap:2px;padding:18px 12px;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none;background:#fff;z-index:7}
+html.en-pc .bnav a{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px;min-height:40px;padding:8px 12px;border-radius:10px;color:#475569}
+html.en-pc .bnav a:hover{background:#f1f5f9}
+html.en-pc .bnav a[aria-current]{background:#e8eefc;color:var(--blue2)}
+html.en-pc .bnav a svg{width:20px;height:20px}
+html.en-pc .pc-only{display:flex}html.en-pc .nav-h{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;padding:14px 12px 4px}
+/* encabezado compacto en una sola fila */
+html.en-pc header .hd{grid-template-columns:minmax(240px,1fr) minmax(300px,1.3fr);align-items:center;gap:24px;padding-block:12px}
+html.en-pc .hd-num b{font-size:26px}html.en-pc .prog{display:grid;gap:4px}
+html.en-pc header select{font-size:17px}
+/* contenido a lo ancho, en columnas */
+html.en-pc main section{padding:20px 0 40px}
+html.en-pc .grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+html.en-pc #masMenu{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;max-width:none!important}
+html.en-pc #masMenu>.ses-row{display:none}
+html.en-pc #masMenu .mgrp{display:grid;gap:8px;align-content:start}
+html.en-pc #v-mas>div{max-width:1100px!important}
+html.en-pc .card,html.en-pc .scan,html.en-pc .lastcard{border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.06);border:1px solid var(--line)}
+html.en-pc button,html.en-pc select,html.en-pc input:not([type=checkbox]):not([type=radio]){min-height:40px}
+html.en-pc .scanbig{min-height:48px;font-size:16px}
+html.en-pc .code{font-size:24px}
+html.en-pc #status{position:sticky;top:0;z-index:5}
+html.en-pc table{font-size:14px}
+html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:table-row}html.en-pc .stack td{display:table-cell;padding-inline-start:10px}html.en-pc .stack td::before{display:none}
 #login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2 label{margin-top:6px}
 #login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
 #login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
@@ -810,7 +846,7 @@ $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) ret
 
 /* ---------- navegación ---------- */
 const VIEWS=['validar','registro','buscar','reportes','bases','reglas','mas'];
-function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); document.body.classList.toggle('vb',v==='buscar'); if(v==='buscar'){ bqRun(); setTimeout(()=>$('bq').focus(),50); } window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
+function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')&&!document.documentElement.classList.contains('en-pc')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); document.body.classList.toggle('vb',v==='buscar'); if(v==='buscar'){ bqRun(); setTimeout(()=>$('bq').focus(),50); } window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
 addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ syncReScan(); }catch{} });
 
 /* ---------- inventarios ---------- */
@@ -2421,6 +2457,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.5','En la PC, la pestaña Validador tiene su propio diseño de computadora: menú a la izquierda, encabezado en una fila y contenido en columnas'],
   ['8.4','La app completa también va dentro del programa de la PC (pestaña Validador), con la misma sesión y los mismos datos'],
   ['8.3','Historial de impresiones de la PC en Más: ver qué se imprimió y mandarlo a reimprimir en la PC. Al volver a entrar a la misma sesión se mantiene el inventario elegido'],
   ['8.2','Designator, Tienda y Auth se escriben solos en mayúsculas al iniciar sesión'],
@@ -2497,7 +2534,7 @@ async function newsShow(){ let v=''; try{ v=Android.version(); }catch{} if(!v) r
   await ask(`Novedades de la versión ${v}:\n\n${top.map(([x,t])=>'• '+corto(t)).join('\n')}${resto?`\n\n…y ${resto} ${resto===1?'mejora más':'mejoras más'} en Más › Novedades.`:''}`); }
 function setupMas(){
   document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
-  $('natNote').textContent=NATIVE?'':'Impresora directa, Firebase y actualizaciones están en la app Android.';
+  $('natNote').textContent=NATIVE?'':EN_PC?'La impresora, los diseños, el historial y la sesión están en las pestañas de arriba del programa.':'Impresora directa, Firebase y actualizaciones están en la app Android.';
   if(NATIVE){ prLoad(); $('prAuto').checked=lsGet('prAuto',false); teamRender(); newsRender(); setTimeout(newsShow,1500); fbRender(); updRender(); $('autoUpd').checked=lsGet('autoUpd',true); S.updAtStart=true; lsSet('updPostponed',false); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),3000); setTimeout(()=>{ S.updAtStart=false; },120000); }
   luRefresh(); renderPinState(); if(location.hash.startsWith('#mas')) masRoute();
 }
@@ -2739,7 +2776,7 @@ $('phList').onclick=async e=>{ const b=e.target.closest('[data-ph]'); if(!b) ret
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set({id,t:Date.now(),by:$('who').value||lsGet('who','')||'',estado:'pendiente',items:it.map(o=>({c:String(o.c||''),d:o.d||'',loc:o.loc||'',q:o.q??'',n:Math.max(1,+o.n||1)})),pcEls:j.els||null,de:'historial'}); status(`${total} etiquetas mandadas a la PC.`,'ok'); pcWatch(id,total); }
   catch(err){ status('No se pudo mandar: '+(err.message||err),'bad'); } };
 window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/phist'&&!S.phHist.length) phLoad(); });
-if(EN_PC){ const o=document.querySelector('#prConn option[value="pc"]'); if(o) o.textContent='Esta PC (la impresora de Validador Etiquetas)'; document.documentElement.classList.add('en-pc'); }
+if(EN_PC){ $('phCard').classList.add('hide'); const o=document.querySelector('#prConn option[value="pc"]'); if(o) o.textContent='Esta PC (la impresora de Validador Etiquetas)'; document.documentElement.classList.add('en-pc'); }
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
