@@ -74,3 +74,7 @@ jobs:
             --title "Programa de escritorio $V" \
             --notes "Validador Etiquetas para Windows. Recomendado: ValidadorEtiquetas-Setup.exe (se instala y se actualiza solo). ValidadorEtiquetas.exe es la versión portátil (sin instalar)." \
             --latest=false
+          # Enlace fijo que siempre da la última versión: .../releases/download/escritorio/ValidadorEtiquetas-Setup.exe
+          gh release view escritorio -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create escritorio -R "$GITHUB_REPOSITORY" --title "Programa de escritorio (última versión)" --notes "Siempre la versión más nueva de Validador Etiquetas para Windows." --latest=false
+          gh release upload escritorio "dist/ValidadorEtiquetas-Setup.exe" "dist/ValidadorEtiquetas.exe" -R "$GITHUB_REPOSITORY" --clobber
+          gh release edit escritorio -R "$GITHUB_REPOSITORY" --notes "Siempre la versión más nueva ($V) de Validador Etiquetas para Windows. Descarga ValidadorEtiquetas-Setup.exe."
