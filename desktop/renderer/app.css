@@ -170,3 +170,6 @@ main.tab{margin-left:var(--side)}
 .appnav .tabs button{min-height:34px;padding:7px 10px}
 .appnav .side-foot{padding:8px 16px}.appnav .side-foot:empty{display:none}
 @media (max-height:640px){ .appnav .tabs .nh{display:none} }
+/* Sin barra de desplazamiento visible en el menú (si la ventana es muy baja, se compacta y aún se puede bajar con la rueda) */
+.appnav .tabs{scrollbar-width:none}.appnav .tabs::-webkit-scrollbar{display:none}
+@media (max-height:700px){ .appnav .tabs button{min-height:31px;padding:6px 10px} .appnav .tabs .nh{padding:8px 10px 3px} .appnav .brand{padding:12px 16px 10px} }
