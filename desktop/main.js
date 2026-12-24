@@ -12,7 +12,7 @@ const archivo = n => path.join(DATOS(), n);
 
 function ventana() {
   const w = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 1000, minHeight: 640, title: 'Validador Etiquetas', icon: path.join(__dirname, 'renderer', 'icon.png'), backgroundColor: '#f3f5f9',
+    width: 1360, height: 860, minWidth: 820, minHeight: 560, title: 'Validador Etiquetas', icon: path.join(__dirname, 'renderer', 'icon.png'), backgroundColor: '#f3f5f9',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
   });
   Menu.setApplicationMenu(null);

@@ -14,7 +14,7 @@
     <button type="button" role="tab" data-tab="diseno">Diseño</button>
     <button type="button" role="tab" data-tab="historial">Historial</button>
     <button type="button" role="tab" data-tab="impresora">Impresora</button>
-    <button type="button" role="tab" data-tab="app">Conexión con la app</button>
+    <button type="button" role="tab" data-tab="app">Conexión<span class="lg"> con la app</span></button>
   </nav>
   <div id="prnChip" class="chip" title="Impresora elegida"></div>
   <details class="ses" id="sesBox"><summary class="chip" id="sesChip">Sin sesión</summary><div class="ses-menu"><div id="sesInfo" class="small"></div><button type="button" class="pri" id="sesSwitch">Cambiar de inventario</button><button type="button" id="sesOut" style="color:var(--bad)">Cerrar sesión</button></div></details>
@@ -234,9 +234,10 @@
 <main id="t-app" class="tab hide">
   <section class="col narrow">
     <div class="card">
-      <h2>Registros del Validador (Firebase)</h2>
-      <p class="muted">Trae lo registrado en los teléfonos para imprimirlo aquí. Usa el mismo <b>código del inventario y clave</b> que pusiste en la app (Más › Acceso al inventario).</p>
-      <div class="row"><label>Auth <input id="fbTeam" placeholder="Ej. T00167073" style="width:180px"></label><label>CCode <input id="fbKey" type="password" inputmode="numeric" maxlength="6" placeholder="6 dígitos" style="width:110px;letter-spacing:3px"></label><button type="button" class="pri" id="fbGo">Conectar</button><button type="button" id="fbOut">Cerrar sesión</button><span id="fbSt" class="muted"></span></div>
+      <h2>Sesión y registros de los teléfonos</h2>
+      <p class="muted">Con la misma sesión que los teléfonos (Designator, Tienda, Auth y CCode) aquí se ven sus inventarios y registros para imprimirlos.</p>
+      <div class="row" style="align-items:center"><span id="sesLine" style="flex:1;min-width:200px"></span><button type="button" class="pri" id="sesSwitch2">Cambiar de inventario</button></div>
+      <div class="row" id="fbManual"><label>Auth <input id="fbTeam" placeholder="Ej. T00167073" style="width:180px"></label><label>CCode <input id="fbKey" type="password" inputmode="numeric" maxlength="6" placeholder="6 dígitos" style="width:110px;letter-spacing:3px"></label><button type="button" class="pri" id="fbGo">Conectar</button><button type="button" id="fbOut" style="color:var(--bad)">Cerrar sesión</button><span id="fbSt" class="muted"></span></div>
       <label class="chk"><input type="checkbox" id="fbMark" checked> Al imprimir, marcar como impresas en la app</label>
       <label class="chk"><input type="checkbox" id="fbBase" checked> Usar la base del inventario para completar descripciones de los códigos escritos</label>
       <details><summary>Otra configuración de Firebase</summary><textarea id="fbCfg" rows="6" spellcheck="false" placeholder="Pega aquí el firebaseConfig si usan otro proyecto"></textarea></details>
