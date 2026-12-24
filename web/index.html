@@ -56,10 +56,12 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <form id="lgForm" autocomplete="on" novalidate>
     <svg class="lg-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
     <h2 id="lgT">Validador Etiquetas</h2>
-    <p class="lg-sub">Inicia sesión con los datos del inventario</p>
-    <label for="lgCode">Código del inventario</label>
+    <p class="lg-sub">Inicia sesión con los datos del evento (los del correo de RGIS)</p>
+    <div class="lg-2"><div><label for="lgDes">Designator (cliente)</label><input id="lgDes" autocapitalize="characters" autocomplete="organization" placeholder="Ej. TRADESVNG"></div>
+      <div style="max-width:120px"><label for="lgStore">Tienda</label><input id="lgStore" inputmode="numeric" autocomplete="off" placeholder="Ej. 1234"></div></div>
+    <label for="lgCode">Auth (código del inventario)</label>
     <input id="lgCode" name="username" autocomplete="username" autocapitalize="characters" placeholder="Ej. T00167073" required>
-    <label for="lgKey">Clave</label>
+    <label for="lgKey">CCode (clave)</label>
     <div class="lg-pw"><input id="lgKey" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 dígitos" required><button type="button" id="lgEye" aria-label="Mostrar la clave">👁</button></div>
     <label for="lgWho">Tu nombre</label>
     <input id="lgWho" autocomplete="name" placeholder="Ej. Kevin">
@@ -557,6 +559,7 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #login input{font-size:18px;min-height:50px;width:100%;box-sizing:border-box}
 #login .lg-pw{display:flex;gap:8px}#login .lg-pw input{flex:1;letter-spacing:4px}#login .lg-pw button{min-width:52px}
 #login .lg-msg{color:#b91c1c;min-height:1.2em;margin:4px 0 0;font-weight:600}
+#login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2 label{margin-top:6px}
 #login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
 #login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
 #login .lg-more{font-size:13px;color:#64748b;text-align:center}#login .lg-more button{margin-top:8px;font-size:13px}
@@ -721,16 +724,29 @@ const SYM={code_128:'Code 128',code_39:'Code 39',code_93:'Code 93',codabar:'Coda
 const who = () => $('who').value.trim() || 'Sin nombre';
 const dayKey = t => { const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const dayLbl = k => { const [y,m,d]=k.split('-'); return new Date(+y,+m-1,+d).toLocaleDateString('es',{weekday:'short',day:'2-digit',month:'2-digit'}); };
+
+// ===== Configuración por cliente (designator): reglas, códigos aprendidos y diseños compartidos =====
+// Se guardan en equipos/CLIENTE-<designator>-CONFIG/… para que valgan en todas las tiendas e inventarios del cliente.
+const CLI=String(lsGet('cliente','')||'').trim();
+const cliPath=p=>CLI?`equipos/CLIENTE-${CLI}-CONFIG/inventarios/_cliente${p}`:null;
+let _raw=null; const rawDb=async()=>{ if(!_raw) _raw=await window.claude.use('dbLegacy'); return _raw; };
+async function cliGet(p){ if(!CLI) return null; try{ const d=await rawDb(); const sn=await withTimeout(d.doc(cliPath(p)).get(),8000,'tiempo'); return sn.exists?sn.data():null; }catch{ return null; } }
+async function cliSet(p,v){ if(!CLI) return; try{ const d=await rawDb(); await d.doc(cliPath(p)).set(v); }catch{} }
+async function cliDel(p){ if(!CLI) return; try{ const d=await rawDb(); await d.doc(cliPath(p)).delete(); }catch{} }
+async function cliList(p){ if(!CLI) return []; try{ const d=await rawDb(); return (await withTimeout(d.collection(cliPath(p)).get(),10000,'tiempo')).docs.map(x=>x.data()); }catch{ return []; } }
+S.cliLearn=new Map();
 const hm = t => new Date(t).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
 function loadRules(){ setRules(E.PRESETS.moto); }
 async function loadInvRules(id){
   let r=null;
   if(S.db){ try{ const snap=await withTimeout(S.db.doc(`inventarios/${id}/cfg/reglas`).get(),10000,'tiempo'); if(snap.exists) r=snap.data().rules; }catch{} }
   else r=lsGet('rules:'+id,null);
+  if(!r){ const c=await cliGet('/cfg/reglas'); if(c&&c.rules){ r=c.rules; if(S.cur===id) status(`Reglas del cliente ${CLI} aplicadas.`,'ok'); } }
   if(S.cur===id) setRules(r||E.PRESETS.moto);
 }
 async function saveInvRules(id,r){
   if(S.db) await S.db.doc(`inventarios/${id}/cfg/reglas`).set({id:'reglas',rules:r,t:Date.now()}); else lsSet('rules:'+id,r);
+  cliSet('/cfg/reglas',{id:'reglas',rules:r,t:Date.now(),de:lsGet('who','')||''});
 }
 function renderRules(){
   $('rTitle').textContent = S.meta?`Reglas de “${S.meta.nombre}”`:'Reglas de conversión';
@@ -850,7 +866,8 @@ function subscribeReg(){
   loadPin(id);
   if(S.db) S.unsubCnt=S.db.collection(`inventarios/${id}/conteo`).onSnapshot(snap=>{ if(S.cur!==id)return; S.cnt=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); },()=>{});
   else IDB.get('cnt:'+id).then(o=>{ S.cnt=new Map(Object.entries(o||{})); render(); });
-  if(S.db) S.unsubLearn=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ if(S.cur!==id)return; S.learn=new Map(snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})); if(!$('v-reglas').classList.contains('hide')) renderRules(); },()=>{});
+  if(CLI) cliList('/aprend').then(a=>{ S.cliLearn=new Map(a.map(v=>[E.key(v.lab),v])); if(S.cur===id){ for(const [k,v] of S.cliLearn) if(!S.learn.has(k)) S.learn.set(k,v); } });
+  if(S.db) S.unsubLearn=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ if(S.cur!==id)return; S.learn=new Map([...S.cliLearn, ...snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})]); if(!$('v-reglas').classList.contains('hide')) renderRules(); },()=>{});
   else S.learn=new Map(Object.values(lsGet('learn:'+id,{})).map(v=>[E.key(v.lab),v]));
   if(S.db){ S.unsubReg=S.db.collection(`inventarios/${id}/reg`).onSnapshot(snap=>{ if(S.cur!==id)return; S.reg=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); }, err=>status('No se pudo leer el registro: '+(err?.message||err),'bad')); }
   else IDB.get('reg:'+id).then(o=>{ S.reg=new Map(Object.entries(o||{})); render(); });
@@ -879,9 +896,10 @@ async function putLearn(label,row){
   const id='L'+docId(label); const v={id,lab:String(label),c:String(row.c),d:String(row.d??''),t:Date.now()};
   S.learn.set(E.key(label),v);
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).set(v); else { const o=lsGet('learn:'+S.cur,{}); o[id]=v; lsSet('learn:'+S.cur,o); } }catch{}
+  S.cliLearn.set(E.key(label),v); cliSet(`/aprend/${id}`,v);
 }
 async function delLearn(id){
-  for(const [k,v] of S.learn) if(v.id===id) S.learn.delete(k);
+  for(const [k,v] of S.learn) if(v.id===id) S.learn.delete(k); for(const [k,v] of S.cliLearn) if(v.id===id) S.cliLearn.delete(k); cliDel(`/aprend/${id}`);
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).delete(); else { const o=lsGet('learn:'+S.cur,{}); delete o[id]; lsSet('learn:'+S.cur,o); } }catch{}
   renderRules();
 }
@@ -2340,7 +2358,7 @@ service cloud.firestore {
 function teamGen(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789', r=crypto.getRandomValues(new Uint8Array(8)); const t=[...r].map(x=>A[x%A.length]).join(''); return `RGIS-${t.slice(0,4)}-${t.slice(4)}`; }
 const teamSplit=t=>{ const m=String(t||'').match(/^(.*)-(\d{6})$/); return m?{c:m[1],k:m[2]}:{c:String(t||''),k:''}; };
 function teamRender(){ const t=window.TEAM||'', sp=teamSplit(t);
-  $('teamState').innerHTML=t?`Dentro del inventario <b>${esc(sp.c)}</b>${sp.k?' con clave':''}. Solo quien tenga el mismo código${sp.k?' y clave':''} ve estos datos.`:'<b>Sin equipo:</b> cualquiera con la app puede ver y cambiar los inventarios. Crea un código, compártelo solo con tu equipo y escríbelo en cada teléfono.';
+  const cli=lsGet('cliente',''), tda=lsGet('tienda',''); $('teamState').innerHTML=t?`${cli?`Cliente <b>${esc(cli)}</b>${tda?` · Tienda <b>${esc(tda)}</b>`:''}<br>`:''}Auth <b>${esc(sp.c)}</b>${sp.k?' con CCode':''}. Solo quien tenga el mismo Auth${sp.k?' y CCode':''} ve estos datos.${cli?' Las reglas, códigos aprendidos y diseños se guardan para todo el cliente.':''}`:'<b>Sin equipo:</b> cualquiera con la app puede ver y cambiar los inventarios. Crea un código, compártelo solo con tu equipo y escríbelo en cada teléfono.';
   $('teamIn').value=sp.c; $('teamKey').value=sp.k; $('teamOut').classList.toggle('hide',!t); $('teamForm').classList.toggle('hide',!!t); $('teamSave').classList.toggle('hide',!!t); $('teamSwitch').classList.toggle('hide',!t); $('teamRules').textContent=TEAM_RULES;  $('teamShare').classList.toggle('hide',!t); }
 $('teamNew').onclick=async()=>{ if(!await needPin()) return; $('teamIn').value=teamGen(); $('teamMsg').textContent='Código creado. Toca “Usar este código” y luego compártelo con tu equipo.'; };
 $('teamOut').onclick=async()=>{ if(!await ask('¿Cerrar sesión? Para volver a entrar necesitas el código del inventario y la clave.')) return; lsSet('lastTeam',teamSplit(window.TEAM).c); lsSet('equipo',''); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
@@ -2352,7 +2370,7 @@ $('teamSave').onclick=async()=>{ const c=$('teamIn').value.trim().toUpperCase().
   const t=k?`${c}-${k}`:c;
   if(t===(window.TEAM||'')) return; if(!await ask(t?`¿Entrar al inventario ${c}? La app se reinicia y verá solo los datos de ese acceso.`:'¿Quitar el equipo? Verás los inventarios sin proteger.')) return;
   lsSet('equipo',t); lsSet('lastTeam',c); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
-$('teamShare').onclick=()=>{ try{ const sp=teamSplit(window.TEAM); Android.shareText(`Acceso de Validador Etiquetas\nCódigo del inventario: ${sp.c}${sp.k?`\nClave: ${sp.k}`:''}\nEn la app: Más › Acceso › escribe el código${sp.k?' y la clave':''} › Entrar.\nEn la PC: Conexión con la app › los mismos datos › Conectar.`); }catch{} };
+$('teamShare').onclick=()=>{ try{ const sp=teamSplit(window.TEAM), cli=lsGet('cliente',''), tda=lsGet('tienda',''); Android.shareText(`Acceso de Validador Etiquetas${cli?`\nDesignator: ${cli}`:''}${tda?`\nTienda: ${tda}`:''}\nAuth: ${sp.c}${sp.k?`\nCCode: ${sp.k}`:''}\nEn la app: Más › Acceso › escribe el código${sp.k?' y la clave':''} › Entrar.\nEn la PC: Conexión con la app › los mismos datos › Conectar.`); }catch{} };
 $('teamRulesCopy').onclick=()=>{ try{ Android.shareText(TEAM_RULES); }catch{} };
 $('teamMove').onclick=async()=>{
   if(!window.TEAM||!S.db) return; if(!await needPin()) return;
@@ -2376,6 +2394,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.0','Inicio de sesión con los datos del correo de RGIS: Designator, Tienda, Auth y CCode. Las reglas, los códigos aprendidos y los diseños se guardan por cliente (designator) y sirven en todas sus tiendas'],
   ['7.9','Pantalla de acceso más simple: se quitaron los botones de antes (pasar inventarios y crear código)'],
   ['7.8','Las reglas de Firestore (Más › Acceso al inventario) ahora incluyen los inventarios de antes, para poder pasarlos a una sesión'],
   ['7.7','¿Olvidaste el PIN de encargado? Toca “Olvidé el PIN” y confirma con la clave de 6 dígitos del inventario. En Más › PIN de encargado se ve quién puso el PIN'],
@@ -2619,7 +2638,7 @@ async function pcWatch(id,total){ const t0=Date.now(); let last='';
 // Diseños compartidos entre la PC y los teléfonos
 async function dsShList(){ const box=$('dsShList'); if(!S.db){ box.innerHTML='<p class="small">Sin conexión a la nube.</p>'; return; }
   box.innerHTML='<p class="small">Cargando…</p>';
-  try{ const sn=await S.db.collection(`${PC_PATH}/disenos`).get(); S.dsSh=sn.docs.map(d=>d.data()).sort((a,b)=>(b.t||0)-(a.t||0));
+  try{ S.dsSh=(CLI?await cliList('/disenos'):(await S.db.collection(`${PC_PATH}/disenos`).get()).docs.map(d=>d.data())).sort((a,b)=>(b.t||0)-(a.t||0));
     box.innerHTML=S.dsSh.length?S.dsSh.map((x,i)=>`<div class="row" style="align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><div style="flex:1"><b>${esc(x.nombre||'Diseño')}</b><div class="small">${esc(x.de||'')} · ${esc(x.w||'?')}×${esc(x.h||'?')} mm</div></div><button type="button" data-dsh="${i}">Usar</button></div>`).join(''):'<p class="small">Todavía no hay diseños compartidos.</p>';
   }catch(e){ box.innerHTML=`<p class="small">No se pudo leer: ${esc(e.message||e)}</p>`; } }
 $('dsShList').onclick=e=>{ const b=e.target.closest('[data-dsh]'); if(!b) return; const x=S.dsSh[+b.dataset.dsh]; if(!x) return;
@@ -2629,24 +2648,25 @@ $('dsShList').onclick=e=>{ const b=e.target.closest('[data-dsh]'); if(!b) return
 $('dsShare').onclick=async()=>{ if(!S.db) return status('Sin conexión a la nube.','bad');
   const nm=await askText('Compartir diseño','Nombre para este diseño','Diseño de '+($('who').value||'teléfono')); if(!nm) return; const c=prCfg();
   const id='tel_'+nm.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_').slice(0,40);
-  try{ await S.db.doc(`${PC_PATH}/disenos/${id}`).set({id,nombre:nm,w:c.w,h:c.h,els:JSON.stringify(S.ds.map(({_bb,...e})=>e)),t:Date.now(),de:$('who').value||'Teléfono'}); status(`✓ “${nm}” compartido con la PC y los demás teléfonos.`,'ok'); dsShList(); }catch(e){ status('No se pudo compartir: '+(e.message||e),'bad'); } };
+  try{ await (CLI?cliSet(`/disenos/${id}`,{id,nombre:nm,w:c.w,h:c.h,els:JSON.stringify(S.ds.map(({_bb,...e})=>e)),t:Date.now(),de:$('who').value||'Teléfono'}):S.db.doc(`${PC_PATH}/disenos/${id}`).set({id,nombre:nm,w:c.w,h:c.h,els:JSON.stringify(S.ds.map(({_bb,...e})=>e)),t:Date.now(),de:$('who').value||'Teléfono'})); status(`✓ “${nm}” compartido con la PC y los demás teléfonos.`,'ok'); dsShList(); }catch(e){ status('No se pudo compartir: '+(e.message||e),'bad'); } };
 $('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if($('dsShBox').open) dsShList(); });
 
 // ===== Inicio de sesión: código del inventario + clave de 6 dígitos (queda guardado en el teléfono) =====
-function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgWho').value=lsGet('who','')||''; $('login').classList.remove('hide'); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
+function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=lsGet('cliente','')||''; $('lgStore').value=lsGet('tienda','')||''; $('lgWho').value=lsGet('who','')||''; $('login').classList.remove('hide'); setTimeout(()=>($('lgDes').value?($('lgCode').value?$('lgKey'):$('lgCode')):$('lgDes')).focus(),350); }
 $('lgEye').onclick=()=>{ const i=$('lgKey'); i.type=i.type==='password'?'text':'password'; };
-$('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim();
+$('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim(), des=$('lgDes').value.trim().toUpperCase().replace(/\s+/g,''), st=$('lgStore').value.trim();
   const m=t=>{ $('lgMsg').textContent=t; navigator.vibrate&&navigator.vibrate(60); };
-  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el código del inventario (ej. T00167073).');
-  if(!/^\d{6}$/.test(k)) return m('La clave son 6 números.');
+  if(!/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator del cliente (ej. TRADESVNG): con él se guardan las reglas y diseños del cliente.');
+  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el Auth del inventario (ej. T00167073).');
+  if(!/^\d{6}$/.test(k)) return m('El CCode (clave) son 6 números.');
   if(!w) return m('Escribe tu nombre: así se sabe quién registró cada etiqueta.');
   // ¿Ese acceso ya tiene inventarios? Si no, puede ser un error al escribir la clave.
   const go=$('lgForm').querySelector('.lg-go'); go.disabled=true; go.textContent='Revisando…'; let n=-1;
   try{ const raw=await Promise.race([window.claude.use('dbLegacy'),new Promise((_,r)=>setTimeout(()=>r(0),8000))]); const t=`${c}-${k}`, key=t.length>=12?t:`INVENTARIO-${t}`;
     n=(await Promise.race([raw.collection(`equipos/${key}/inventarios`).get(),new Promise((_,r)=>setTimeout(()=>r(0),8000))])).size; }catch{}
   go.disabled=false; go.textContent='Entrar';
-  if(n===0&&!await ask(`El acceso ${c} con esa clave no tiene inventarios todavía.\n\nSi alguien ya subió la base, revisa la clave: un número distinto abre un espacio vacío.\n\n¿Es un inventario nuevo y quieres crearlo?`)) { $('lgKey').value=''; $('lgKey').focus(); return m('Revisa la clave y vuelve a intentar.'); }
-  lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
+  if(n===0&&!await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía.\n\nSi alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío.\n\n¿Es un inventario nuevo y quieres crearlo?`)) { $('lgKey').value=''; $('lgKey').focus(); return m('Revisa el CCode y vuelve a intentar.'); }
+  lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
 $('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); };
 $('teamSwitch').onclick=lgShow;
 if(!window.TEAM&&!lsGet('sinAcceso',false)) lgShow();

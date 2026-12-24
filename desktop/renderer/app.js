@@ -73,6 +73,7 @@ function fieldVal(key, it) {
   if ((m = key.match(/^pedir:(.+)$/))) return (it.ask && it.ask[m[1].trim()]) ?? '';
   if ((m = key.match(/^fecha\s*([+-]\s*\d+)?(?::(.+))?$/))) { const d = new Date(); if (m[1]) d.setDate(d.getDate() + parseInt(m[1].replace(/\s/g, ''), 10)); return fmtDate(d, m[2] || 'dd/mm/aaaa'); }
   if ((m = key.match(/^hora(?::(.+))?$/))) return fmtDate(new Date(), m[1] || 'HH:mi');
+  if (key === 'tienda') return String(S.cfg.tienda || ''); if (key === 'cliente') return String(S.cfg.cliente || '');
   switch (key) {
     case 'c': return it.c ?? ''; case 'd': return it.d ?? ''; case 'q': return it.q ?? ''; case 'loc': return it.loc ?? '';
     case 'sku': return it.sku ?? ''; case 'n': return it.idx ?? ''; case 'total': return it.tot ?? ''; case 'by': return it.by ?? '';
@@ -616,20 +617,22 @@ function fromPhone(els) { return (els || []).map(e => { const o = { ...e }; dele
 function toPhone(els) { const back = { '{c}': 'c', '{d}': 'd', '{loc}': 'loc', 'Exist. {q}': 'q', '{q}': 'q', '{fecha}': 'date', '{by}': 'by' };
   return (els || []).map(({ _bb, _hid, ...e }) => { if (e.t === 'text' || e.t === 'bar') { const t = String(e.txt ?? ''); e.f = back[t.trim()] || (/\{[^}]+\}/.test(t) ? 'tpl' : 'fix'); if (e.f !== 'fix' && e.f !== 'tpl') delete e.txt; } return e; }); }
 const shPath = (p = '') => invPath('/_pc' + p);
+// Diseños compartidos: por cliente (designator) si hay uno, así sirven en todas sus tiendas; si no, por sesión. Igual que en el teléfono.
+const dsPath = (p = '') => S.cfg.cliente ? `equipos/CLIENTE-${S.cfg.cliente}-CONFIG/inventarios/_cliente/disenos${p}` : shPath('/disenos' + p);
 async function fbReady() { if (S.app.db) return true; await fbConnect(); return !!S.app.db; }
 async function shareDesign() { const d = cur(); if (!(await fbReady())) return msg('Primero conecta con la app.', 'bad');
   const rotOrCond = d.els.some(e => e.rot || (e.cond && e.cond.op));
-  try { await S.app.db.doc(shPath(`/disenos/${d.id}`)).set({ id: d.id, nombre: d.name, w: S.cfg.w, h: S.cfg.h, els: JSON.stringify(toPhone(d.els)), pc: JSON.stringify(d.els.map(({ _bb, _hid, ...e }) => e)), t: Date.now(), de: 'PC' });
+  try { await S.app.db.doc(dsPath(`/${d.id}`)).set({ id: d.id, nombre: d.name, w: S.cfg.w, h: S.cfg.h, els: JSON.stringify(toPhone(d.els)), pc: JSON.stringify(d.els.map(({ _bb, _hid, ...e }) => e)), t: Date.now(), de: 'PC' });
     msg(`✓ “${d.name}” ya está en los teléfonos (Imprimir › Diseño › Diseños compartidos).${rotOrCond ? ' Nota: el teléfono no gira elementos ni usa “mostrar solo si”.' : ''}`, 'ok'); shList(); } catch (e) { msg('No se pudo compartir: ' + e.message, 'bad'); } }
 async function shList() { const box = $('shList'); if (!S.app.db) { box.innerHTML = '<p class="muted">Conecta primero.</p>'; return; }
-  try { const sn = await S.app.db.collection(shPath('/disenos')).get(); S.shared = sn.docs.map(x => x.data()).sort((a, b) => (b.t || 0) - (a.t || 0));
+  try { const sn = await S.app.db.collection(dsPath()).get(); S.shared = sn.docs.map(x => x.data()).sort((a, b) => (b.t || 0) - (a.t || 0));
     box.innerHTML = S.shared.length ? S.shared.map((x, i) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(x.nombre || 'Diseño')}</b> <span class="muted small">· ${esc(x.de || '')} · ${esc(x.w || '?')}×${esc(x.h || '?')} mm · ${new Date(x.t || 0).toLocaleDateString('es-SV')}</span></span><span class="row" style="flex-wrap:nowrap"><button type="button" data-sh="use" data-i="${i}">Traer a la PC</button><button type="button" data-sh="del" data-i="${i}">Quitar</button></span></div>`).join('') : '<p class="muted">Todavía no hay diseños compartidos.</p>';
   } catch (e) { box.innerHTML = `<p class="muted">No se pudo leer: ${esc(e.message)}</p>`; } }
 $('shList').onclick = async ev => { const b = ev.target.closest('[data-sh]'); if (!b) return; const x = S.shared[+b.dataset.i]; if (!x) return;
   if (b.dataset.sh === 'use') { let els; try { els = x.pc ? JSON.parse(x.pc) : fromPhone(JSON.parse(x.els)); } catch (e) { return msg('El diseño compartido está dañado.', 'bad'); }
     const ex = S.designs.find(d => d.id === x.id); if (ex) { if (!(await ask(`Ya tienes “${ex.name}”. ¿Reemplazarlo con el compartido?`))) return; ex.els = els; ex.name = x.nombre || ex.name; } else S.designs.push({ id: x.id || uid(), name: x.nombre || 'Del teléfono', els });
     S.edit = x.id; save(); fillDesignSel(); showTab('diseno'); msg(`✓ Diseño “${x.nombre}” traído.${x.w && (+x.w !== +S.cfg.w || +x.h !== +S.cfg.h) ? ` Ojo: se hizo para ${x.w}×${x.h} mm y tu etiqueta es ${S.cfg.w}×${S.cfg.h} mm.` : ''}`, 'ok'); }
-  if (b.dataset.sh === 'del' && await ask(`¿Quitar “${x.nombre}” de los compartidos?`)) { await S.app.db.doc(shPath(`/disenos/${x.id}`)).delete(); shList(); } };
+  if (b.dataset.sh === 'del' && await ask(`¿Quitar “${x.nombre}” de los compartidos?`)) { await S.app.db.doc(dsPath(`/${x.id}`)).delete(); shList(); } };
 $('shSend').onclick = shareDesign; $('dShare').onclick = shareDesign; $('shRefresh').onclick = async () => { if (await fbReady()) shList(); };
 // Impresiones que mandan los teléfonos: la PC las imprime y avisa al teléfono
 S.jobs = []; S.jobBusy = false; S.jobSeen = new Set();
@@ -714,16 +717,17 @@ $('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.valu
 
 
 // ---------------- inicio de sesión (mismo código del inventario y clave que en los teléfonos) ----------------
-function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
-$('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim();
+function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
+$('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim(), des = $('lgDes').value.trim().toUpperCase().replace(/\s+/g, ''), st = $('lgStore').value.trim();
+  if (!/^[A-Z0-9_-]{2,30}$/.test(des)) return $('lgMsg').textContent = 'Escribe el designator del cliente (ej. TRADESVNG).';
   if (!/^[A-Z0-9-]{6,40}$/.test(c)) return $('lgMsg').textContent = 'Escribe el código del inventario (ej. T00167073).';
-  if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'La clave son 6 números.';
+  if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'El CCode son 6 números.';
   const old = S.cfg.team, btn = $('lgForm').querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Revisando…';
   S.cfg.team = `${c}-${k}`; if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = '';
   await fbConnect(); btn.disabled = false; btn.textContent = 'Entrar';
-  if (S.app.db && !S.app.invs.length && !(await ask(`El acceso ${c} con esa clave no tiene inventarios todavía. Si alguien ya subió la base, revisa la clave: un número distinto abre un espacio vacío. ¿Es un inventario nuevo y quieres usarlo así?`))) {
-    S.cfg.team = old; S.app.db = null; S.app.invs = []; $('lgKey').value = ''; $('lgKey').focus(); $('lgMsg').textContent = 'Revisa la clave y vuelve a intentar.'; return; }
-  S.cfg.lastTeam = c; S.cfg.sinAcceso = false; save(); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
+  if (S.app.db && !S.app.invs.length && !(await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía. Si alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío. ¿Es un inventario nuevo y quieres usarlo así?`))) {
+    S.cfg.team = old; S.app.db = null; S.app.invs = []; $('lgKey').value = ''; $('lgKey').focus(); $('lgMsg').textContent = 'Revisa el CCode y vuelve a intentar.'; return; }
+  S.cfg.lastTeam = c; S.cfg.cliente = des; S.cfg.tienda = st; S.cfg.sinAcceso = false; save(); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
 $('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
 $('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
@@ -801,7 +805,7 @@ async function dDraw() {
 function elName(e) { return e.t === 'text' ? (e.txt === '{c}' ? 'Código' : e.txt === '{d}' ? 'Descripción' : e.txt === '{loc}' ? 'Ubicación' : e.txt === '{q}' ? 'Cantidad' : e.txt === '{fecha}' ? 'Fecha' : 'Texto') : e.t === 'bar' ? bcName(e.bcid) : e.t === 'img' ? 'Imagen' : e.t === 'line' ? 'Línea' : e.t === 'ell' ? 'Círculo / óvalo' : 'Recuadro'; }
 function dLayers() { const d = cur(); $('dLayers').innerHTML = `<b>Elementos</b><div class="layers">${d.els.map((e, i) => `<button type="button" data-l="${i}" class="${i === S.sel || S.msel.has(i) ? 'on' : ''}">${e.rot ? '⟳ ' : ''}${e.cond && e.cond.op ? '◐ ' : ''}${esc(elName(e))}<span>${esc(e.t === 'text' || e.t === 'bar' ? e.txt : '')}</span></button>`).join('') || '<span class="muted small">Sin elementos: agrega uno abajo.</span>'}</div>`; }
 $('dLayers').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { S.sel = +b.dataset.l; dDraw(); } };
-const FIELDS = [['{c}', 'Código'], ['{d}', 'Descripción'], ['{loc}', 'Ubicación / Área'], ['{q}', 'Cantidad'], ['{sku}', 'SKU'], ['{fecha}', 'Fecha'], ['{serie}', 'Serie'], ['{pedir:Lote}', 'Pedir al imprimir'], ['{hora}', 'Hora'], ['{by}', 'Quién'], ['{n}', 'Número de etiqueta'], ['{total}', 'Total']];
+const FIELDS = [['{c}', 'Código'], ['{d}', 'Descripción'], ['{loc}', 'Ubicación / Área'], ['{q}', 'Cantidad'], ['{sku}', 'SKU'], ['{fecha}', 'Fecha'], ['{serie}', 'Serie'], ['{tienda}', 'Tienda'], ['{pedir:Lote}', 'Pedir al imprimir'], ['{hora}', 'Hora'], ['{by}', 'Quién'], ['{n}', 'Número de etiqueta'], ['{total}', 'Total']];
 function dProps() {
   const d = cur(), e = d.els[S.sel], P = $('dProps');
   if (!e) { P.innerHTML = `<b>Propiedades</b><p class="muted small">Toca un elemento en la etiqueta o en la lista para cambiarlo.</p><details class="help"><summary class="small">Campos y fórmulas que puedes usar</summary><p class="muted small">En textos, barras y QR: ${FIELDS.map(f => `<code>${f[0]}</code> ${f[1]}`).join(' · ')}<br><br><b>Fechas:</b> <code>{fecha:dd-MMM-aa}</code> · <code>{fecha+30}</code> (dentro de 30 días)<br><b>Cambiar el texto:</b> <code>{d|upper}</code> mayúsculas · <code>{c|left:6}</code> primeros 6 · <code>{c|right:4}</code> últimos 4 · <code>{c|sin0}</code> sin ceros al inicio · <code>{n|pad:4}</code> 0001<br><b>Unir:</b> escribe varios, ej. <code>{c} · {loc}</code>${S.xls ? ` · y cualquier columna del Excel: ${S.xls.head.slice(0, 8).map(h => `<code>{col:${esc(h)}}</code>`).join(' ')}` : ''}</p></details>`; return; }
