@@ -127,3 +127,5 @@ body.recv .tabs::after{white-space:nowrap}
 
 #fbManual label,#fbGo{display:none}
 #sesLine b{font-weight:700}
+
+#lgDes,#lgCode,#lgStore{text-transform:uppercase}

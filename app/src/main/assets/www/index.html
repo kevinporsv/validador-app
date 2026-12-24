@@ -563,6 +563,7 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #login h2{margin:4px 0 0;text-align:center;font-size:24px}
 #login .lg-sub{margin:0 0 10px;text-align:center;color:#64748b}
 #login label{font-weight:600;margin-top:6px}
+#login #lgDes,#login #lgCode,#login #lgStore{text-transform:uppercase}
 #login input{font-size:18px;min-height:50px;width:100%;box-sizing:border-box}
 #login .lg-pw{display:flex;gap:8px}#login .lg-pw input{flex:1;letter-spacing:4px}#login .lg-pw button{min-width:52px}
 #login .lg-msg{color:#b91c1c;min-height:1.2em;margin:4px 0 0;font-weight:600}
@@ -2413,6 +2414,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.2','Designator, Tienda y Auth se escriben solos en mayúsculas al iniciar sesión'],
   ['8.1','Cerrar sesión más a mano: botón de persona arriba a la derecha y tarjeta de la sesión al inicio de Más'],
   ['8.0','Inicio de sesión con los datos del correo de RGIS: Designator, Tienda, Auth y CCode. Las reglas, los códigos aprendidos y los diseños se guardan por cliente (designator) y sirven en todas sus tiendas'],
   ['7.9','Pantalla de acceso más simple: se quitaron los botones de antes (pasar inventarios y crear código)'],
@@ -2673,8 +2675,9 @@ $('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if(
 
 // ===== Inicio de sesión: código del inventario + clave de 6 dígitos (queda guardado en el teléfono) =====
 function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=lsGet('cliente','')||''; $('lgStore').value=lsGet('tienda','')||''; $('lgWho').value=lsGet('who','')||''; $('login').classList.remove('hide'); setTimeout(()=>($('lgDes').value?($('lgCode').value?$('lgKey'):$('lgCode')):$('lgDes')).focus(),350); }
+['lgDes','lgCode','lgStore'].forEach(id=>$(id).addEventListener('input',e=>{ const i=e.target, p=i.selectionStart, v=i.value.toUpperCase().replace(/\s+/g,''); if(v!==i.value){ i.value=v; try{ i.setSelectionRange(p,p); }catch{} } }));
 $('lgEye').onclick=()=>{ const i=$('lgKey'); i.type=i.type==='password'?'text':'password'; };
-$('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim(), des=$('lgDes').value.trim().toUpperCase().replace(/\s+/g,''), st=$('lgStore').value.trim();
+$('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim(), des=$('lgDes').value.trim().toUpperCase().replace(/\s+/g,''), st=$('lgStore').value.trim().toUpperCase().replace(/\s+/g,'');
   const m=t=>{ $('lgMsg').textContent=t; navigator.vibrate&&navigator.vibrate(60); };
   if(!/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator del cliente (ej. TRADESVNG): con él se guardan las reglas y diseños del cliente.');
   if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el Auth del inventario (ej. T00167073).');

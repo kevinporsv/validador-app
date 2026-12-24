@@ -718,7 +718,8 @@ $('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.valu
 
 // ---------------- inicio de sesión (mismo código del inventario y clave que en los teléfonos) ----------------
 function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
-$('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim(), des = $('lgDes').value.trim().toUpperCase().replace(/\s+/g, ''), st = $('lgStore').value.trim();
+['lgDes', 'lgCode', 'lgStore', 'fbTeam'].forEach(id => $(id).addEventListener('input', e => { const i = e.target, p = i.selectionStart, v = i.value.toUpperCase().replace(/\s+/g, ''); if (v !== i.value) { i.value = v; try { i.setSelectionRange(p, p); } catch (x) { } } }));
+$('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim(), des = $('lgDes').value.trim().toUpperCase().replace(/\s+/g, ''), st = $('lgStore').value.trim().toUpperCase().replace(/\s+/g, '');
   if (!/^[A-Z0-9_-]{2,30}$/.test(des)) return $('lgMsg').textContent = 'Escribe el designator del cliente (ej. TRADESVNG).';
   if (!/^[A-Z0-9-]{6,40}$/.test(c)) return $('lgMsg').textContent = 'Escribe el código del inventario (ej. T00167073).';
   if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'El CCode son 6 números.';
