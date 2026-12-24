@@ -1,6 +1,6 @@
 {
-  "versionCode": 69,
-  "versionName": "8.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.1/validador.apk",
-  "notas": "Cerrar sesión a mano: botón arriba y tarjeta en Más (app 8.1, escritorio 1.6.1)"
+  "versionCode": 70,
+  "versionName": "8.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.2/validador.apk",
+  "notas": "Mayúsculas automáticas en Designator, Auth y Tienda (app 8.2, escritorio 1.6.3)"
 }
