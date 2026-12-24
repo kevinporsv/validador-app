@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld('escritorio', {
   exportar: (nombre, texto) => ipcRenderer.invoke('exportar', { nombre, texto }),
   version: () => ipcRenderer.invoke('version'),
   equipo: () => ipcRenderer.invoke('equipo'),
+  actualizacion: () => ipcRenderer.invoke('actualizacion'),
+  buscarActualizacion: () => ipcRenderer.invoke('buscarActualizacion'),
+  instalarActualizacion: () => ipcRenderer.invoke('instalarActualizacion'),
+  onActualizacion: f => ipcRenderer.on('actualizacion', (e, a) => f(a)),
   abrir: url => ipcRenderer.invoke('abrir', url)
 });

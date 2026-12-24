@@ -1,6 +1,6 @@
 // Validador Etiquetas — programa de escritorio para diseñar e imprimir etiquetas en la Honeywell (ZPL).
 // Imprime por USB (cola de impresión de Windows, en modo RAW) o por red (puerto 9100).
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, net: enet } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -10,8 +10,9 @@ const { execFile } = require('child_process');
 const DATOS = () => app.getPath('userData');
 const archivo = n => path.join(DATOS(), n);
 
+let VENT = null;
 function ventana() {
-  const w = new BrowserWindow({
+  const w = VENT = new BrowserWindow({
     width: 1360, height: 860, minWidth: 820, minHeight: 560, title: 'Validador Etiquetas', icon: path.join(__dirname, 'renderer', 'icon.png'), backgroundColor: '#f3f5f9',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
   });
@@ -23,7 +24,55 @@ function ventana() {
 function migrar() { try { const nuevo = app.getPath('userData'), viejo = path.join(app.getPath('appData'), 'Etiquetas TRADER');
   if (!fs.existsSync(viejo)) return; fs.mkdirSync(nuevo, { recursive: true });
   for (const f of fs.readdirSync(viejo)) if (/\.json$/i.test(f) && !fs.existsSync(path.join(nuevo, f))) fs.copyFileSync(path.join(viejo, f), path.join(nuevo, f)); } catch (e) { } }
-app.whenReady().then(() => { migrar(); ventana(); });
+// Un solo programa abierto a la vez (si lo abren otra vez, se muestra el que ya está)
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => { if (VENT) { if (VENT.isMinimized()) VENT.restore(); VENT.focus(); } });
+app.whenReady().then(() => { migrar(); ventana(); setTimeout(() => buscarActualizacion(false), 8000); setInterval(() => buscarActualizacion(false), 6 * 3600e3); });
+
+// ---------- Actualizaciones automáticas ----------
+// Instalado: busca la versión nueva en GitHub, la descarga sola y la instala al cerrar (o al tocar “Reiniciar”).
+// Portátil (sin instalar): solo avisa y ofrece descargar el instalador.
+const REPO = 'kevinporsv/validador-app';
+const INSTALADO = !process.env.PORTABLE_EXECUTABLE_DIR && app.isPackaged;
+const ACT = { estado: 'nada', version: '', archivo: '', progreso: 0, error: '' };
+const avisar = () => { try { VENT && VENT.webContents.send('actualizacion', { ...ACT, instalado: INSTALADO }); } catch (e) { } };
+const cmpV = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+async function buscarActualizacion(manual) {
+  if (ACT.estado === 'descargando' || ACT.estado === 'lista') { avisar(); return ACT; }
+  try {
+    const r = await enet.fetch(`https://api.github.com/repos/${REPO}/releases?per_page=40`, { headers: { 'User-Agent': 'ValidadorEtiquetas' } });
+    if (!r.ok) throw new Error('GitHub respondió ' + r.status);
+    const rel = (await r.json()).filter(x => /^escritorio-v/.test(x.tag_name) && !x.draft).map(x => ({ v: x.tag_name.replace('escritorio-v', ''), x })).sort((a, b) => cmpV(b.v, a.v))[0];
+    if (!rel || cmpV(rel.v, app.getVersion()) <= 0) { ACT.estado = 'al-dia'; avisar(); return ACT; }
+    const setup = rel.x.assets.find(a => /setup.*\.exe$/i.test(a.name));
+    ACT.version = rel.v;
+    if (!INSTALADO || !setup) { ACT.estado = 'disponible'; ACT.url = (setup || rel.x.assets.find(a => /\.exe$/i.test(a.name)) || {}).browser_download_url || rel.x.html_url; avisar(); return ACT; }
+    ACT.estado = 'descargando'; ACT.progreso = 0; avisar();
+    const dest = path.join(app.getPath('temp'), `ValidadorEtiquetas-Setup-${rel.v}.exe`);
+    if (!(fs.existsSync(dest) && fs.statSync(dest).size === setup.size)) {
+      const d = await enet.fetch(setup.browser_download_url, { headers: { 'User-Agent': 'ValidadorEtiquetas' } });
+      if (!d.ok) throw new Error('descarga ' + d.status);
+      const total = +d.headers.get('content-length') || setup.size, tmp = dest + '.part', out = fs.createWriteStream(tmp); let n = 0, last = 0;
+      const rd = d.body.getReader();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; out.write(Buffer.from(value)); n += value.length; const p = Math.floor(n / total * 100); if (p !== last) { last = p; ACT.progreso = p; avisar(); } }
+      await new Promise((ok, mal) => { out.end(ok); out.on('error', mal); });
+      if (fs.statSync(tmp).size !== setup.size) throw new Error('la descarga quedó incompleta');
+      fs.renameSync(tmp, dest);
+    }
+    ACT.archivo = dest; ACT.estado = 'lista'; ACT.progreso = 100; avisar(); return ACT;
+  } catch (e) { ACT.estado = 'error'; ACT.error = e.message || String(e); if (manual) avisar(); return ACT; }
+}
+function instalarActualizacion() {
+  if (ACT.estado !== 'lista' || !fs.existsSync(ACT.archivo)) return false;
+  const { spawn } = require('child_process');
+  spawn(ACT.archivo, ['/S', '--updated', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+  ACT.estado = 'instalando'; setTimeout(() => app.quit(), 300); return true;
+}
+// Si quedó lista y cierran el programa, se instala sola (sin abrirlo otra vez)
+app.on('before-quit', () => { if (ACT.estado === 'lista' && fs.existsSync(ACT.archivo)) { try { require('child_process').spawn(ACT.archivo, ['/S', '--updated'], { detached: true, stdio: 'ignore' }).unref(); ACT.estado = 'instalando'; } catch (e) { } } });
+ipcMain.handle('actualizacion', () => ({ ...ACT, instalado: INSTALADO }));
+ipcMain.handle('buscarActualizacion', () => buscarActualizacion(true).then(a => ({ ...a, instalado: INSTALADO })));
+ipcMain.handle('instalarActualizacion', () => instalarActualizacion());
 app.on('window-all-closed', () => app.quit());
 
 // ---------- PowerShell (sin módulos nativos) ----------

@@ -1,14 +1,14 @@
 {
   "name": "etiquetas-escritorio",
   "productName": "Validador Etiquetas",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Diseño e impresión de etiquetas (ZPL) para impresoras ZPL (como la Honeywell), desde Excel, códigos escritos o los registros del Validador",
   "main": "main.js",
   "author": "Torogoz Studio",
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable --x64 --publish never"
+    "dist": "electron-builder --win nsis portable --x64 --publish never"
   },
   "dependencies": {
     "bwip-js": "^4.11.4",
@@ -36,15 +36,33 @@
       "package.json"
     ],
     "win": {
-      "target": "portable",
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "icon": "build/icon.ico"
     },
     "portable": {
-      "requestExecutionLevel": "user"
+      "requestExecutionLevel": "user",
+      "artifactName": "ValidadorEtiquetas-${version}.exe"
     },
     "npmRebuild": false,
     "directories": {
       "buildResources": "build"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Validador Etiquetas",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "ValidadorEtiquetas-Setup-${version}.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "Validador Etiquetas"
     }
   }
 }

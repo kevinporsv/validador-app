@@ -967,12 +967,17 @@ $('dImp').onchange = async ev => { const f = ev.target.files[0]; ev.target.value
 
 // ---------------- actualizaciones ----------------
 async function checkUpdate() {
-  try { const v = X ? await X.version() : '0'; $('ver').textContent = 'versión ' + v;
-    const r = await fetch('https://api.github.com/repos/kevinporsv/validador-app/releases?per_page=40'); if (!r.ok) return; const rel = await r.json();
-    const cmp = (a, b) => { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); return 0; };
-    const last = rel.filter(x => /^escritorio-v/.test(x.tag_name)).map(x => ({ v: x.tag_name.replace('escritorio-v', ''), x })).sort((a, b) => cmp(b.v, a.v))[0];
-    if (last && cmp(last.v, v) > 0) { const a = last.x.assets.find(z => /\.exe$/i.test(z.name)); const b = $('upd'); b.innerHTML = `Hay una versión nueva del programa (${esc(last.v)}). <button type="button" class="pri" id="updGo">Descargar</button>`; b.classList.remove('hide'); $('updGo').onclick = () => X && X.abrir(a ? a.browser_download_url : last.x.html_url); }
-  } catch (e) { }
+  const v = X ? await X.version() : '0'; $('ver').innerHTML = `versión ${esc(v)}`; $('ver').title = 'Clic para buscar actualizaciones'; $('ver').style.cursor = 'pointer';
+  if (!X || !X.actualizacion) return;
+  const show = a => { const b = $('upd'); if (!a) return;
+    if (a.estado === 'descargando') { b.innerHTML = `Descargando la versión ${esc(a.version)}… ${a.progreso || 0}%`; b.classList.remove('hide'); }
+    else if (a.estado === 'lista') { b.innerHTML = `La versión ${esc(a.version)} ya se descargó. Se instala sola al cerrar el programa. <button type="button" class="pri" id="updGo">Reiniciar y actualizar ahora</button>`; b.classList.remove('hide'); $('updGo').onclick = () => X.instalarActualizacion(); }
+    else if (a.estado === 'disponible') { b.innerHTML = `Hay una versión nueva (${esc(a.version)}). ${a.instalado ? '' : 'Este programa es la versión portátil: instala el programa para que se actualice solo. '}<button type="button" class="pri" id="updGo">${a.instalado ? 'Descargar' : 'Descargar el instalador'}</button>`; b.classList.remove('hide'); $('updGo').onclick = () => X.abrir(a.url); }
+    else if (a.estado === 'instalando') { b.innerHTML = 'Instalando la actualización…'; b.classList.remove('hide'); }
+    else b.classList.add('hide'); };
+  X.onActualizacion(show); show(await X.actualizacion());
+  $('ver').onclick = async () => { $('ver').textContent = 'Buscando…'; const a = await X.buscarActualizacion(); $('ver').innerHTML = `versión ${esc(v)}`; show(a);
+    if (a.estado === 'al-dia') msg(`Tienes la versión más nueva (${v}).`, 'ok'); else if (a.estado === 'error') msg('No se pudo buscar la actualización: ' + a.error, 'bad'); };
 }
 
 // ---------------- contador / serie ----------------
