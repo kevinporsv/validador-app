@@ -778,14 +778,15 @@ function movilSesion() { const c = S.cfg; try {
   const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   set('equipo', c.team || ''); set('cliente', c.cliente || ''); set('tienda', c.tienda || ''); if (c.who) set('who', c.who); set('sinAcceso', !c.team && !!c.sinAcceso);
 } catch (e) { } }
-function movilCargar(force) { const f = $('movilF'); movilSesion(); const c = S.cfg;
+function movilCargar(force) { const f = $('movilF'); const want = S.vista || 'validar'; f.onload = () => { setTimeout(() => { f.dataset.cargando = ''; try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista: S.vista || want }, '*'); } catch (e) { } }, 300); }; movilSesion(); const c = S.cfg;
   const ses = btoa(unescape(encodeURIComponent(JSON.stringify({ equipo: c.team || '', cliente: c.cliente || '', tienda: c.tienda || '', who: c.who || '', sinAcceso: !c.team && !!c.sinAcceso }))));
-  if (force || !f.src) f.src = 'movil/index.html?pc=1#ses=' + encodeURIComponent(ses); }
+  if (force || !f.src) { f.dataset.cargando = '1'; f.src = 'movil/index.html?pc=1#ses=' + encodeURIComponent(ses); } }
 function movilSync(d) { if (!d) return; const v = d.equipo || ''; if (v === (S.cfg.team || '')) { if (d.who && d.who !== S.cfg.who) { S.cfg.who = d.who; save(); } return; }
   S.cfg.team = v; S.cfg.cliente = d.cliente || ''; S.cfg.tienda = d.tienda || ''; S.cfg.who = d.who || S.cfg.who; save(); cfgToUI();
   if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; if (v) fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); baseUI(); }); else baseUI(); }
 window.addEventListener('message', async e => { const m = e.data || {}; if (m.app !== 'validador' || e.source !== $('movilF').contentWindow) return;
   if (m.tipo === 'sesion') return movilSync(m.datos);
+  if (m.tipo === 'vista') { if ($('movilF').dataset.cargando) return; S.vista = m.datos; if (!$('t-movil').classList.contains('hide')) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'movil' && b.dataset.vista === m.datos)); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : 'Validador'; } return; }
   if (m.tipo === 'imprimir') { let r, error; try { r = await window.pcLocalPrint(m.datos); } catch (x) { error = x.message || String(x); } e.source.postMessage({ id: m.id, r, error }, '*'); } });
 // La app de la pestaña Validador imprime directo en la impresora de esta PC
 window.pcLocalPrint = async job => {
@@ -796,9 +797,10 @@ window.pcLocalPrint = async job => {
   const r = await printList(list, { label: 'Validador (esta PC)' }); return r || { ok: false, err: 'no se imprimió' }; };
 
 // ---------------- pestañas y fuentes ----------------
-function showTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
-  if (t === 'movil') movilCargar(false); if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t, vista) { if (t === 'movil') { vista = vista || S.vista || 'validar'; S.vista = vista; } document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t && (!b.dataset.vista || b.dataset.vista === vista))); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : ''; document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
+  if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
+document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
 function setSrc(s) { S.src = s; document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
   if (s === 'excel') S.xls ? buildXls() : setItems([]); if (s === 'manual') buildManual(); if (s === 'suelta') buildSuelta(); if (s === 'app') S.app.reg.length ? appFilter() : (S.app.db ? appLoad() : (setItems([]), msg('Conecta con la app en la pestaña “Conexión con la app”.'))); }
 document.querySelectorAll('.srcs button').forEach(b => b.onclick = () => setSrc(b.dataset.src));

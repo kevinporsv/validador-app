@@ -588,7 +588,13 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 
 /* ===== Versión para PC (dentro de Validador Etiquetas) ===== */
 .pc-only{display:none}
-html.en-pc body{padding:0 0 0 212px;font-size:15px;background:#f3f5f9}
+html.en-pc body{padding:0;font-size:15px;background:#f4f6fa}
+html.en-pc .bnav{display:none!important}
+html.en-pc header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+html.en-pc header select{color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
+html.en-pc header .eyebrow,html.en-pc .hd-sub{color:#64748b}html.en-pc .hd-num b{color:var(--ink)}html.en-pc .prog .bar{background:#e2e8f0}
+html.en-pc .back{display:none!important}
+html.en-pc #masTitle,html.en-pc #v-bases>h2:first-of-type,html.en-pc #v-reglas>h2:first-of-type,html.en-pc #v-registro>h2:first-of-type,html.en-pc #v-reportes>h2:first-of-type,html.en-pc #v-buscar>h2:first-of-type{display:none}
 html.en-pc #splash,html.en-pc #sesBtn,html.en-pc #reScan{display:none!important}
 html.en-pc .wrap{max-width:none;padding:0 28px}
 /* menú lateral en lugar de la barra de abajo */
@@ -850,7 +856,7 @@ $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) ret
 
 /* ---------- navegación ---------- */
 const VIEWS=['validar','registro','buscar','reportes','bases','reglas','mas'];
-function route(){ const h0=location.hash.slice(1).split('/')[0]; const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')&&!document.documentElement.classList.contains('en-pc')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); document.body.classList.toggle('vb',v==='buscar'); if(v==='buscar'){ bqRun(); setTimeout(()=>$('bq').focus(),50); } window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
+function route(){ const h0=location.hash.slice(1).split('/')[0]; if(EN_PC){ try{ window.parent.postMessage({app:'validador',tipo:'vista',datos:VIEWS.includes(h0)?h0:'validar'},'*'); }catch{} } const v=VIEWS.includes(h0)?h0:'validar'; VIEWS.forEach(x=>$('v-'+x).classList.toggle('hide',x!==v)); const nv=(v==='bases'||v==='reglas')&&!document.documentElement.classList.contains('en-pc')?'mas':v; document.querySelectorAll('.bnav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+nv)); if(v==='reportes') renderRep(); document.body.classList.toggle('vb',v==='buscar'); if(v==='buscar'){ bqRun(); setTimeout(()=>$('bq').focus(),50); } window.scrollTo(0,0); if(v==='registro')renderReg(); if(v==='reglas')renderRules(); if(v==='mas'){ renderPinState(); if(NATIVE) fbRender(); masRoute(); } if(v==='validar')focusQ(); }
 addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ syncReScan(); }catch{} });
 
 /* ---------- inventarios ---------- */
@@ -2115,6 +2121,7 @@ const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
 const EN_PC=window.parent!==window&&/[?&]pc=1\b/.test(location.search);
 // Con el programa de la PC se habla por mensajes (funciona aunque Windows aísle los archivos locales)
 const pcAsk=(tipo,datos)=>new Promise((ok,mal)=>{ const id=Math.random().toString(36).slice(2); const f=e=>{ const m=e.data||{}; if(m.id!==id) return; removeEventListener('message',f); m.error?mal(new Error(m.error)):ok(m.r); }; addEventListener('message',f); window.parent.postMessage({app:'validador',tipo,id,datos},'*'); setTimeout(()=>{ removeEventListener('message',f); mal(new Error('el programa no respondió')); },10*60*1000); });
+if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='ir'&&m.vista){ if(location.hash!=='#'+m.vista) location.hash='#'+m.vista; else route(); } });
 if(EN_PC) setTimeout(()=>{ try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:lsGet('who','')}},'*'); }catch{} },0);
 const prReady=()=>{ const c=prCfg(); if(c.conn==='pc') return EN_PC||!!S.db; return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
 if(EN_PC&&!localStorage.getItem('printer')) lsSet('printer',{conn:'pc',lang:'zpl',w:50,h:25,dpi:203,opt:'std',across:2});
@@ -2461,6 +2468,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.6','En la PC: un solo menú para todo el programa y diseño más limpio'],
   ['8.5','En la PC, la pestaña Validador tiene su propio diseño de computadora: menú a la izquierda, encabezado en una fila y contenido en columnas'],
   ['8.4','La app completa también va dentro del programa de la PC (pestaña Validador), con la misma sesión y los mismos datos'],
   ['8.3','Historial de impresiones de la PC en Más: ver qué se imprimió y mandarlo a reimprimir en la PC. Al volver a entrar a la misma sesión se mantiene el inventario elegido'],
@@ -2538,7 +2546,7 @@ async function newsShow(){ let v=''; try{ v=Android.version(); }catch{} if(!v) r
   await ask(`Novedades de la versión ${v}:\n\n${top.map(([x,t])=>'• '+corto(t)).join('\n')}${resto?`\n\n…y ${resto} ${resto===1?'mejora más':'mejoras más'} en Más › Novedades.`:''}`); }
 function setupMas(){
   document.querySelectorAll('.nat').forEach(el=>el.classList.toggle('hide',!NATIVE));
-  $('natNote').textContent=NATIVE?'':EN_PC?'La impresora, los diseños, el historial y la sesión están en las pestañas de arriba del programa.':'Impresora directa, Firebase y actualizaciones están en la app Android.';
+  $('natNote').textContent=NATIVE?'':EN_PC?'La impresora, los diseños y el historial están en el menú de la izquierda; la sesión, arriba a la derecha.':'Impresora directa, Firebase y actualizaciones están en la app Android.';
   if(NATIVE){ prLoad(); $('prAuto').checked=lsGet('prAuto',false); teamRender(); newsRender(); setTimeout(newsShow,1500); fbRender(); updRender(); $('autoUpd').checked=lsGet('autoUpd',true); S.updAtStart=true; lsSet('updPostponed',false); if(lsGet('updUrl',UPD_DEF)) setTimeout(()=>checkUpdate(true),3000); setTimeout(()=>{ S.updAtStart=false; },120000); }
   luRefresh(); renderPinState(); if(location.hash.startsWith('#mas')) masRoute();
 }
@@ -2630,7 +2638,7 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
   if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
   // Menú: solo lo que este teléfono puede usar
-  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
 
