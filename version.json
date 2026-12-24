@@ -1,6 +1,6 @@
 {
-  "versionCode": 62,
-  "versionName": "7.4",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.4/validador.apk",
-  "notas": "Acceso con código del inventario + clave de 6 dígitos (app 7.4, escritorio 1.4.1)"
+  "versionCode": 63,
+  "versionName": "7.5",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.5/validador.apk",
+  "notas": "Inicio de sesión (código del inventario + clave), nombre Validador Etiquetas y logo en app y PC (app 7.5, escritorio 1.5.0)"
 }
