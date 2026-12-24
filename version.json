@@ -1,6 +1,6 @@
 {
-  "versionCode": 65,
-  "versionName": "7.7",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.7/validador.apk",
-  "notas": "App 7.7: Olvidé el PIN (con la clave del inventario) y quién puso el PIN"
+  "versionCode": 66,
+  "versionName": "7.8",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.8/validador.apk",
+  "notas": "App 7.8: reglas de Firestore con sesiones e inventarios de antes"
 }
