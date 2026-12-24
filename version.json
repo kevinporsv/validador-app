@@ -1,6 +1,6 @@
 {
-  "versionCode": 68,
-  "versionName": "8.0",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.0/validador.apk",
-  "notas": "Sesión con Designator/Tienda/Auth/CCode; reglas, aprendidos y diseños por cliente (app 8.0, escritorio 1.6.0)"
+  "versionCode": 69,
+  "versionName": "8.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v8.1/validador.apk",
+  "notas": "Cerrar sesión a mano: botón arriba y tarjeta en Más (app 8.1, escritorio 1.6.1)"
 }
