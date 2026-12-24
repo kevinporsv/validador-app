@@ -588,6 +588,7 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 
 /* ===== Versión para PC (dentro de Validador Etiquetas) ===== */
 .pc-only{display:none}
+html.en-pc{color-scheme:light}
 html.en-pc body{padding:0;font-size:15px;background:#f4f6fa}
 html.en-pc .bnav{display:none!important}
 html.en-pc header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
@@ -2468,6 +2469,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['8.7','En la PC la pestaña del inventario se ve siempre en tema claro, aunque Windows esté en modo oscuro'],
   ['8.6','En la PC: un solo menú para todo el programa y diseño más limpio'],
   ['8.5','En la PC, la pestaña Validador tiene su propio diseño de computadora: menú a la izquierda, encabezado en una fila y contenido en columnas'],
   ['8.4','La app completa también va dentro del programa de la PC (pestaña Validador), con la misma sesión y los mismos datos'],

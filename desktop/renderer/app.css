@@ -162,3 +162,11 @@ main.tab{margin-left:var(--side)}
 .card{border-radius:12px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(15,23,42,.05)}
 #login{z-index:60}
 @media (max-width:1100px){ :root{--side:72px} .appnav .brand div,.appnav .tabs .nh,.appnav .tabs button span,.side-foot{display:none} .appnav .brand{justify-content:center;padding:14px 0} .appnav .tabs button{justify-content:center;padding:10px 0} }
+
+/* Menú que cabe sin barra en pantallas de 720 px; barra fina si hace falta */
+.appnav .brand{padding:14px 16px 12px}
+.appnav .tabs{gap:1px;padding:6px 10px;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.appnav .tabs .nh{padding:10px 10px 4px}
+.appnav .tabs button{min-height:34px;padding:7px 10px}
+.appnav .side-foot{padding:8px 16px}.appnav .side-foot:empty{display:none}
+@media (max-height:640px){ .appnav .tabs .nh{display:none} }
