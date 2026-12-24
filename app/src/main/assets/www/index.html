@@ -637,6 +637,7 @@ mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
   <h3 id="pinTitle" style="font-size:20px;margin:0">PIN del encargado</h3><p class="small" id="pinMsg" style="margin:0">Esta acción la autoriza el encargado.</p>
   <label for="pinIn" class="hide">PIN</label><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:24px;letter-spacing:.3em;text-align:center">
   <div class="row" style="justify-content:flex-end"><button type="button" id="pinNo">Cancelar</button><button type="submit" class="pri">Aceptar</button></div>
+  <button type="button" id="pinForgot" class="link" style="justify-self:center;font-size:14px;background:none;border:0;color:#1d4ed8;text-decoration:underline">Olvidé el PIN</button>
 </form></div>
 <div id="dsDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="dsTitle" style="position:fixed;inset:0;background:var(--bg);z-index:12;overflow:auto;padding:12px 14px 40px">
   <div style="max-width:620px;margin:0 auto;display:grid;gap:12px">
@@ -2260,15 +2261,23 @@ $('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const
 async function sha(t){ const raw='validador:'+t; try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }catch{ let h=5381; for(const ch of raw) h=((h*33)^ch.charCodeAt(0))>>>0; return 'd'+h.toString(16); } }
 function askPin(msg){ return new Promise(res=>{ $('pinMsg').textContent=msg||'Esta acción la autoriza el encargado.'; $('pinIn').value=''; $('pinDlg').classList.remove('hide'); setTimeout(()=>$('pinIn').focus(),60);
   const done=v=>{ $('pinDlg').classList.add('hide'); $('pinForm').onsubmit=null; $('pinNo').onclick=null; res(v); };
-  $('pinForm').onsubmit=e=>{ e.preventDefault(); done($('pinIn').value.trim()); }; $('pinNo').onclick=()=>done(null); }); }
+  $('pinForm').onsubmit=e=>{ e.preventDefault(); done($('pinIn').value.trim()); }; $('pinNo').onclick=()=>done(null); $('pinForgot').onclick=()=>done('__olvido'); }); }
 async function needPin(){ if(!S.pinHash||Date.now()<S.pinUntil) return true;
-  for(let i=0;i<3;i++){ const p=await askPin(i?'PIN incorrecto. Intenta otra vez.':''); if(p==null) return false; if(await sha(p)===S.pinHash){ S.pinUntil=Date.now()+600000; return true; } }
+  for(let i=0;i<3;i++){ const p=await askPin(i?'PIN incorrecto. Intenta otra vez.':''); if(p==null) return false; if(p==='__olvido') return pinReset(); if(await sha(p)===S.pinHash){ S.pinUntil=Date.now()+600000; return true; } }
   status('PIN incorrecto.','bad'); return false; }
-async function loadPin(id){ S.pinHash=null; S.pinUntil=0;
-  try{ if(S.db){ const sn=await withTimeout(S.db.doc(`inventarios/${id}/cfg/seguridad`).get(),8000,'tiempo'); if(sn.exists) S.pinHash=sn.data().pin||null; } else S.pinHash=lsGet('pin:'+id,null); }catch{}
+async function loadPin(id){ S.pinHash=null; S.pinUntil=0; S.pinInfo=null;
+  try{ if(S.db){ const sn=await withTimeout(S.db.doc(`inventarios/${id}/cfg/seguridad`).get(),8000,'tiempo'); if(sn.exists){ S.pinHash=sn.data().pin||null; S.pinInfo=sn.data(); } } else S.pinHash=lsGet('pin:'+id,null); }catch{}
   if(S.cur===id) renderPinState(); }
-function renderPinState(){ $('pinState').textContent=!S.cur?'Carga una base para ponerle PIN.':S.pinHash?`“${S.meta?.nombre||''}” tiene PIN de encargado.`:`“${S.meta?.nombre||''}” no tiene PIN: cualquiera puede confirmar y borrar.`; }
-async function savePin(h){ if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/seguridad`).set({id:'seguridad',pin:h,t:Date.now()}); else lsSet('pin:'+S.cur,h); S.pinHash=h; renderPinState(); }
+function renderPinState(){ const i=S.pinInfo||{}, f=t=>t?new Date(t).toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric'}):''; $('pinState').textContent=!S.cur?'Carga una base para ponerle PIN.':S.pinHash?`“${S.meta?.nombre||''}” tiene PIN de encargado${i.por?`, puesto por ${i.por}${i.t?' el '+f(i.t):''}`:''}. Ese es el encargado.`:i.resetPor?`“${S.meta?.nombre||''}” no tiene PIN: lo restableció ${i.resetPor} el ${f(i.resetT)}. Pon uno nuevo.`:`“${S.meta?.nombre||''}” no tiene PIN: cualquiera puede confirmar y borrar.`; }
+async function savePin(h,extra={}){ const d={id:'seguridad',pin:h,t:Date.now(),por:h?($('who').value||lsGet('who','')||''):'',...extra}; if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/seguridad`).set(d); else lsSet('pin:'+S.cur,h); S.pinHash=h; S.pinInfo=d; renderPinState(); }
+// Olvidé el PIN: con sesión, se confirma con la clave de 6 dígitos del inventario; sin sesión, escribiendo RESTABLECER.
+// Queda anotado quién y cuándo lo restableció, y el inventario queda sin PIN hasta que pongan uno nuevo.
+async function pinReset(){ const sp=teamSplit(window.TEAM||''), who=$('who').value||lsGet('who','')||'';
+  if(!who) { status('Primero escribe tu nombre (Validar › Tu nombre): queda anotado quién restablece el PIN.','bad'); return false; }
+  if(sp.k){ const v=await askText('Restablecer el PIN','Escribe la clave de 6 dígitos del inventario (la de iniciar sesión).',''); if(v==null) return false; if(v!==sp.k){ status('Esa no es la clave del inventario.','bad'); return false; } }
+  else { const v=await askText('Restablecer el PIN','Este inventario no tiene sesión. Para quitar el PIN escribe RESTABLECER.',''); if(v!=='RESTABLECER') return false; }
+  await savePin(null,{resetPor:who,resetT:Date.now()}); S.pinUntil=Date.now()+600000;
+  status(`PIN restablecido por ${who}. Pon uno nuevo en Más › PIN de encargado.`,'ok'); return true; }
 $('pinSet').onclick=async()=>{ if(!S.cur) return status('Primero carga una base.','bad'); const v=$('pinNew').value.trim();
   if(!/^\d{4,12}$/.test(v)) return status('El PIN debe tener de 4 a 12 números.','bad'); if(S.pinHash&&!await needPin()) return;
   await savePin(await sha(v)); S.pinUntil=Date.now()+600000; $('pinNew').value=''; status('PIN guardado.','ok'); };
@@ -2366,6 +2375,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.7','¿Olvidaste el PIN de encargado? Toca “Olvidé el PIN” y confirma con la clave de 6 dígitos del inventario. En Más › PIN de encargado se ve quién puso el PIN'],
   ['7.6','Al iniciar sesión, si ese acceso no tiene inventarios la app avisa: así un error en la clave se nota al momento'],
   ['7.5','Inicio de sesión con el código del inventario y su clave de 6 dígitos: los datos se guardan en esa sesión. La app ahora se llama Validador Etiquetas, igual que el programa de la PC, con el mismo logo'],
   ['7.4','Acceso con el código del inventario (ej. T00167073) y su clave de 6 dígitos, en Más › Acceso al inventario. La PC usa los mismos datos'],
