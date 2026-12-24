@@ -1,6 +1,6 @@
 {
-  "versionCode": 78,
-  "versionName": "9.0",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.0/validador.apk",
-  "notas": "Escritorio 2.1.1: avisos flotantes que se quitan solos y al cambiar de sección (app 9.0)"
+  "versionCode": 79,
+  "versionName": "9.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.1/validador.apk",
+  "notas": "App 9.1: avisos flotantes que se quitan solos también en el teléfono; escritorio 2.1.2"
 }
