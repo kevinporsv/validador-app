@@ -1,5 +1,5 @@
 'use strict';
-// Etiquetas TRADER — diseño e impresión de etiquetas en ZPL.
+// Validador Etiquetas — diseño e impresión de etiquetas en ZPL.
 // Cada etiqueta se dibuja a la resolución de la impresora y se manda como imagen en blanco y negro (^GFA):
 // lo que se ve en la vista previa es exactamente lo que sale.
 
@@ -399,7 +399,7 @@ let prevT;
 function moreBadge() { const n = (S.cfg.sort ? 1 : 0) + (S.cfg.dedupe ? 1 : 0) + (S.cfg.rFrom || S.cfg.rTo ? 1 : 0); const b = $('moreBadge'); b.textContent = n; b.classList.toggle('hide', !n); }
 function refreshTotals() { moreBadge();
   const list = labelsList(), rows = rowsOf(list, S.cfg);
-  $('totN').textContent = list.length.toLocaleString('es'); $('totF').textContent = rows.length.toLocaleString('es');
+  $('totN').textContent = list.length.toLocaleString('es'); $('totF').textContent = rows.length.toLocaleString('es'); $('totNl').textContent = list.length === 1 ? 'etiqueta' : 'etiquetas'; $('totFl').textContent = rows.length === 1 ? 'fila' : 'filas';
   $('goPrint').textContent = list.length ? `Imprimir ${list.length.toLocaleString('es')} ${list.length === 1 ? 'etiqueta' : 'etiquetas'}` : 'Imprimir'; $('goPrint').disabled = !list.length; $('goTest').disabled = !list.length;
   clearTimeout(prevT); prevT = setTimeout(async () => {
     const show = rows.slice(0, 6); await Promise.all([...new Set(show.flat().map(designFor))].map(preloadImgs));
@@ -568,15 +568,10 @@ async function fbConnect() {
     S.app.invs = snap.docs.map(d => ({ id: d.id, ...dec(d.data()) })).sort((a, b) => (b.creado || 0) - (a.creado || 0));
     $('aInv').innerHTML = S.app.invs.length ? S.app.invs.map(i => `<option value="${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') : '<option value="">No hay inventarios (revisa el código de equipo)</option>';
     st.textContent = `✓ Conectado · ${S.app.invs.length} inventarios`; st.style.color = 'var(--ok)';
-    shList(); if (S.app.invs.length) { S.app.inv = S.app.invs[0].id; await appLoad(); }
+    shList(); baseUI(); if (S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.baseFor !== S.cfg.baseSel.slice(4)) baseSelect(S.cfg.baseSel); if (S.app.invs.length) { S.app.inv = S.app.invs[0].id; await appLoad(); }
   } catch (e) { st.textContent = 'No se pudo conectar: ' + (e.message || e); st.style.color = 'var(--bad)'; }
 }
-async function appBase(id) {
-  if (!S.cfg.fbBase || S.app.baseFor === id) return; const meta = S.app.invs.find(i => i.id === id); if (!meta || !meta.chunks) return;
-  msg('Cargando la base del inventario para las descripciones…');
-  try { for (let n = 0; n < meta.chunks; n++) { const s = await S.app.db.doc(invPath(`/${id}/chunks/c${String(n).padStart(4, '0')}`)).get(); if (!s.exists) continue; for (const [c, d, q] of dec(s.data()).r) S.base.set(K(c), { c, d, q }); }
-    S.app.baseFor = id; msg(`Base cargada: ${S.base.size.toLocaleString('es')} códigos.`, 'ok'); } catch (e) { msg('No se pudo cargar la base: ' + e.message, 'bad'); }
-}
+async function appBase(id) { if (!S.cfg.fbBase || S.cfg.baseSel === 'inv:' + id) return; await baseSelect('inv:' + id, ''); }
 async function appLoad() {
   if (!S.app.db) return msg('Primero conecta en “Conexión con la app”.', 'bad');
   const id = $('aInv').value || S.app.inv; if (!id) return; S.app.inv = id;
@@ -670,6 +665,47 @@ const rawCmd = async (z, ok) => { try { await send(z); msg(ok, 'ok'); } catch (e
 $('xCal').onclick = () => rawCmd((S.cfg.xMN ? `^XA^MN${S.cfg.xMN}^XZ` : '') + '~JC', 'Calibrando: la impresora va a sacar algunas etiquetas en blanco.');
 $('xCfg').onclick = () => rawCmd('~WC', 'Imprimiendo la configuración de la impresora.');
 $('xFeed').onclick = () => rawCmd(`^XA^LL${Math.round(S.cfg.h * S.cfg.dpi / 25.4)}^FS^XZ`, 'Avanzó una etiqueta.');
+
+
+// ---------------- bases: de qué inventario salen las descripciones y existencias ----------------
+// La base puede ser un inventario de la nube (de cualquier cliente, con su bodega) o un Excel de esta PC.
+const bodegasOf = m => { if (!m) return []; if (Array.isArray(m.bodegas)) return m.bodegas; return m.stockChunks ? [{ b: m.stockNombre || 'Existencias', pre: '', chunks: m.stockChunks }] : []; };
+S.baseLocal = null;
+function baseUI() { const sel = $('bSel'), cur = S.cfg.baseSel || '';
+  let o = '<option value="">Sin base</option>';
+  if (S.baseLocal) o += `<option value="xls">Excel: ${esc(S.baseLocal.name)} (${S.baseLocal.map.size.toLocaleString('es')})</option>`;
+  if (S.app.invs && S.app.invs.length) o += '<optgroup label="Inventarios de la nube">' + S.app.invs.map(i => `<option value="inv:${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') + '</optgroup>';
+  else o += '<option value="__con">Conectar para ver los inventarios…</option>';
+  sel.innerHTML = o; sel.value = [...sel.options].some(x => x.value === cur) ? cur : '';
+  const meta = cur.startsWith('inv:') && S.app.invs ? S.app.invs.find(i => i.id === cur.slice(4)) : null, bods = bodegasOf(meta);
+  $('bBod').innerHTML = '<option value="">Sin existencias de bodega</option>' + bods.map(b => `<option value="${esc(b.pre || '_')}">Existencias: ${esc(b.b)}</option>`).join('');
+  $('bBod').value = S.cfg.baseBod || ''; $('bBod').classList.toggle('hide', !bods.length);
+  $('bInfo').textContent = S.base.size ? `${[...S.base.values()].filter(v => v._src !== 'xls').length.toLocaleString('es')} códigos en la base` : ''; }
+async function baseSelect(v, bod) {
+  if (v === '__con') { if (!(await fbReady())) { msg('No se pudo conectar. Revisa el código de equipo en “Conexión con la app”.', 'bad'); } baseUI(); return; }
+  S.cfg.baseSel = v; S.cfg.baseBod = bod ?? S.cfg.baseBod ?? ''; save();
+  const keep = new Map([...S.base].filter(([, x]) => x._src === 'xls')); const m = new Map();
+  try {
+    if (v === 'xls' && S.baseLocal) for (const [k, x] of S.baseLocal.map) m.set(k, x);
+    if (v.startsWith('inv:')) { if (!(await fbReady())) throw new Error('sin conexión'); const id = v.slice(4), meta = S.app.invs.find(i => i.id === id); if (!meta) throw new Error('ese inventario ya no existe');
+      msg(`Cargando la base “${meta.nombre || id}”…`);
+      for (let n = 0; n < (meta.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/chunks/c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, d, q] of dec(sn.data()).r) m.set(K(c), { c, d, q }); }
+      const b = bodegasOf(meta).find(x => (x.pre || '_') === S.cfg.baseBod);
+      if (b) { msg(`Cargando existencias de ${b.b}…`); for (let n = 0; n < (b.chunks || 0); n++) { const sn = await S.app.db.doc(invPath(`/${id}/stock/${b.pre || ''}c${String(n).padStart(4, '0')}`)).get(); if (sn.exists) for (const [c, d, q] of dec(sn.data()).r) { const k = K(c), o = m.get(k); m.set(k, { c: o ? o.c : c, d: (o && o.d) || d, q }); } } }
+      S.app.baseFor = id; }
+    S.base = new Map([...m, ...keep]); msg(v ? `✓ Base lista: ${m.size.toLocaleString('es')} códigos.` : 'Sin base: las descripciones no se completan.', v ? 'ok' : '');
+  } catch (e) { msg('No se pudo cargar la base: ' + (e.message || e), 'bad'); }
+  baseUI(); if (S.src === 'manual') buildManual(); else if (S.src === 'app' && S.app.reg.length) appFilter(); else refreshTotals();
+}
+$('bSel').onchange = () => baseSelect($('bSel').value, ''); $('bBod').onchange = () => baseSelect(S.cfg.baseSel || '', $('bBod').value);
+$('bFileBtn').onclick = () => $('bFile').click();
+$('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try { const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array' }), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+    let hi = rows.findIndex(r => r.some(x => HDR.c.test(String(x).trim()) || HDR.c2.test(String(x).trim()))); if (hi < 0) hi = 0; const head = rows[hi].map(x => String(x).trim());
+    const col = re => head.findIndex(h => re.test(h)); let ci = col(HDR.c2); if (ci < 0) ci = col(HDR.c); if (ci < 0) ci = 0; const di = col(HDR.d), qi = col(HDR.q);
+    const map = new Map(); for (const r of rows.slice(hi + 1)) { const c = String(r[ci] ?? '').trim(); if (!c) continue; map.set(K(c), { c, d: di >= 0 ? String(r[di] ?? '').trim() : '', q: qi >= 0 ? r[qi] : '' }); }
+    if (!map.size) throw new Error('no encontré códigos'); S.baseLocal = { name: f.name, map }; await baseSelect('xls', ''); }
+  catch (e) { msg('No se pudo leer la base: ' + (e.message || e), 'bad'); } };
 
 // ---------------- pestañas y fuentes ----------------
 function showTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
@@ -926,7 +962,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
-  cfgToUI(); serieUI(); stocksUI(); fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
+  cfgToUI(); serieUI(); stocksUI(); fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();

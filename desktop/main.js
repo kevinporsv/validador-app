@@ -1,4 +1,4 @@
-// Etiquetas TRADER — programa de escritorio para diseñar e imprimir etiquetas en la Honeywell (ZPL).
+// Validador Etiquetas — programa de escritorio para diseñar e imprimir etiquetas en la Honeywell (ZPL).
 // Imprime por USB (cola de impresión de Windows, en modo RAW) o por red (puerto 9100).
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const path = require('path');
@@ -12,14 +12,18 @@ const archivo = n => path.join(DATOS(), n);
 
 function ventana() {
   const w = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 1000, minHeight: 640, title: 'Etiquetas TRADER', backgroundColor: '#f3f5f9',
+    width: 1360, height: 860, minWidth: 1000, minHeight: 640, title: 'Validador Etiquetas', backgroundColor: '#f3f5f9',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false }
   });
   Menu.setApplicationMenu(null);
   w.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   w.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
-app.whenReady().then(ventana);
+// Antes el programa se llamaba “Etiquetas TRADER”: se pasan sus ajustes, diseños e historial a la carpeta nueva
+function migrar() { try { const nuevo = app.getPath('userData'), viejo = path.join(app.getPath('appData'), 'Etiquetas TRADER');
+  if (!fs.existsSync(viejo)) return; fs.mkdirSync(nuevo, { recursive: true });
+  for (const f of fs.readdirSync(viejo)) if (/\.json$/i.test(f) && !fs.existsSync(path.join(nuevo, f))) fs.copyFileSync(path.join(viejo, f), path.join(nuevo, f)); } catch (e) { } }
+app.whenReady().then(() => { migrar(); ventana(); });
 app.on('window-all-closed', () => app.quit());
 
 // ---------- PowerShell (sin módulos nativos) ----------
@@ -62,7 +66,7 @@ public class RawPrn {
   public static string Send(string printer, byte[] data) {
     IntPtr h; if (!OpenPrinter(printer, out h, IntPtr.Zero)) return "No se pudo abrir la impresora (" + Marshal.GetLastWin32Error() + ")";
     try {
-      var di = new DOCINFO(); di.pDocName = "Etiquetas TRADER"; di.pDataType = "RAW";
+      var di = new DOCINFO(); di.pDocName = "Validador Etiquetas"; di.pDataType = "RAW";
       if (StartDocPrinter(h, 1, di) == 0) return "No se pudo iniciar el trabajo (" + Marshal.GetLastWin32Error() + ")";
       StartPagePrinter(h); int w; bool ok = WritePrinter(h, data, data.Length, out w); EndPagePrinter(h); EndDocPrinter(h);
       return ok && w == data.Length ? "OK" : "Se enviaron " + w + " de " + data.Length + " bytes";

@@ -67,8 +67,8 @@ jobs:
         run: |
           V=${{ steps.v.outputs.version }}
           EXE=$(ls dist/*.exe | head -1)
-          cp "$EXE" "dist/EtiquetasTRADER.exe"
-          gh release create "escritorio-v$V" "dist/EtiquetasTRADER.exe" -R "$GITHUB_REPOSITORY" \
+          cp "$EXE" "dist/ValidadorEtiquetas.exe"
+          gh release create "escritorio-v$V" "dist/ValidadorEtiquetas.exe" -R "$GITHUB_REPOSITORY" \
             --title "Programa de escritorio $V" \
-            --notes "Etiquetas TRADER para Windows. Descarga EtiquetasTRADER.exe y ábrelo (no necesita instalación)." \
+            --notes "Validador Etiquetas para Windows. Descarga ValidadorEtiquetas.exe y ábrelo (no necesita instalación)." \
             --latest=false

@@ -1,8 +1,8 @@
 {
   "name": "etiquetas-escritorio",
-  "productName": "Etiquetas TRADER",
-  "version": "1.3.3",
-  "description": "Diseño e impresión de etiquetas (ZPL) para la impresora Honeywell, desde Excel, códigos escritos o los registros del Validador",
+  "productName": "Validador Etiquetas",
+  "version": "1.4.0",
+  "description": "Diseño e impresión de etiquetas (ZPL) para impresoras ZPL (como la Honeywell), desde Excel, códigos escritos o los registros del Validador",
   "main": "main.js",
   "author": "Torogoz Studio",
   "license": "UNLICENSED",
@@ -22,8 +22,8 @@
   },
   "build": {
     "appId": "com.torogozstudio.etiquetas",
-    "productName": "Etiquetas TRADER",
-    "artifactName": "EtiquetasTRADER-${version}.exe",
+    "productName": "Validador Etiquetas",
+    "artifactName": "ValidadorEtiquetas-${version}.exe",
     "files": [
       "main.js",
       "preload.js",

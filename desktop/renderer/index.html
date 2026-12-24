@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://api.github.com wss://*.firebaseio.com">
-<title>Etiquetas TRADER</title>
+<title>Validador Etiquetas</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><div><b>Etiquetas TRADER</b><span id="ver"></span></div></div>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><div><b>Validador Etiquetas</b><span id="ver"></span></div></div>
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="imprimir" class="on">Imprimir</button>
     <button type="button" role="tab" data-tab="diseno">Diseño</button>
@@ -47,9 +47,9 @@
     </div>
 
     <div class="card src hide" id="s-manual">
-      <label for="manTxt">Códigos (uno por línea; si quieres varias del mismo, ponle coma y la cantidad: <code>64711H37200, 3</code>)</label>
-      <textarea id="manTxt" rows="7" spellcheck="false" placeholder="64711H37200&#10;0916020043, 2&#10;20D351000-G054"></textarea>
-      <p class="muted small">La descripción se completa con el Excel cargado o con la base de la app, si está conectada.</p>
+      <label for="manTxt">Códigos, uno por línea · para varias del mismo: <span class="mono">64711H37200, 3</span></label>
+      <textarea id="manTxt" rows="5" spellcheck="false" placeholder="64711H37200&#10;0916020043, 2&#10;20D351000-G054"></textarea>
+      <div class="row" style="align-items:flex-end"><label>Base para descripciones <select id="bSel" style="min-width:260px"></select></label><select id="bBod" class="hide"></select><button type="button" id="bFileBtn">Usar un Excel como base…</button><input type="file" id="bFile" accept=".xlsx,.xls,.csv" class="hide"><span class="muted small" id="bInfo"></span></div>
     </div>
 
     <div class="card src hide" id="s-app">
@@ -104,7 +104,7 @@
         <div class="row"><label>Prefijo <input id="sePre" style="width:110px" placeholder="TRD-"></label><label>Próximo <input type="number" id="seNext" min="0" style="width:100px"></label><label>Dígitos <input type="number" id="seDig" min="0" max="12" style="width:70px"></label><label>Paso <input type="number" id="seStep" min="1" style="width:70px"></label></div>
       </details>
       <div id="prev" class="prev"></div>
-      <div class="tot"><b id="totN">0</b> etiquetas · <span id="totF">0</span> filas</div>
+      <div class="tot"><b id="totN">0</b> <span id="totNl">etiquetas</span> · <span id="totF">0</span> <span id="totFl">filas</span></div>
       <button type="button" class="big pri" id="goPrint">Imprimir</button>
       <div class="row"><button type="button" id="goTest" style="flex:1">Imprimir la primera</button><button type="button" id="goPdf" style="flex:1">Guardar PDF</button><button type="button" id="goZpl" style="flex:1">Ver ZPL</button></div>
       <div id="prog" class="prog hide"><div></div></div>

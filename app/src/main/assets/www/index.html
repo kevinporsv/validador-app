@@ -448,7 +448,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <div class="map">
       <div><label for="prLang">Lenguaje</label><select id="prLang"><option value="zpl">ZPL (Zebra y compatibles)</option><option value="tspl">TSPL (TSC, Xprinter, 3nStar…)</option></select></div>
       <div><label for="prConn">Conexión</label><select id="prConn"><option value="tcp">Red (Wi-Fi o cable)</option><option value="bt">Bluetooth</option><option value="pc">La PC con la impresora (por internet)</option></select></div>
-      <p id="prPcBox" class="small hide" style="margin:0">Las etiquetas se mandan al programa <b>Etiquetas TRADER</b> de la PC, que las imprime en su impresora USB. En la PC: pestaña “Conexión con la app” › encender <b>Recibir impresiones de los teléfonos</b>, con el mismo código de equipo. Si en el teléfono eliges “Imprimir con mi diseño”, la PC usa ese diseño; si no, usa el que esté elegido en la PC.</p>
+      <p id="prPcBox" class="small hide" style="margin:0">Las etiquetas se mandan al programa <b>Validador Etiquetas</b> de la PC, que las imprime en su impresora USB. En la PC: pestaña “Conexión con la app” › encender <b>Recibir impresiones de los teléfonos</b>, con el mismo código de equipo. Si en el teléfono eliges “Imprimir con mi diseño”, la PC usa ese diseño; si no, usa el que esté elegido en la PC.</p>
       <div id="prIpBox"><label for="prIp">IP de la impresora</label><input id="prIp" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"></div>
       <div id="prPortBox"><label for="prPort">Puerto</label><input id="prPort" type="number" value="9100" inputmode="numeric"></div>
       <div id="prBtBox" class="hide"><label for="prBt">Impresora Bluetooth (emparejada)</label><select id="prBt"><option value="">Toca “Buscar Bluetooth”</option></select></div>
@@ -2328,7 +2328,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
-  ['7.3','Imprimir en la PC: en Impresora directa elige “La PC con la impresora” y las etiquetas salen en el programa Etiquetas TRADER. Diseños compartidos entre la PC y los teléfonos'],
+  ['7.3','Imprimir en la PC: en Impresora directa elige “La PC con la impresora” y las etiquetas salen en el programa Validador Etiquetas de la PC. Diseños compartidos entre la PC y los teléfonos'],
   ['7.2','Tipos de código: en Impresión personalizada y en Diseño de etiqueta ahora eliges QR, Code 39, DataMatrix, PDF417, EAN-13, UPC-A y más'],
   ['7.1','Buscar con parte del código y parte de la descripción juntos (ej. “M79F tijera”, “52R00 amort”)'],
   ['7.0','Buscar: “+ Añadir a la lista” en cada resultado para juntar varios y luego imprimirlos todos de una vez'],
@@ -2545,7 +2545,7 @@ $('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!car
   vv.addEventListener('resize',chk); addEventListener('orientationchange',()=>{ base=0; setTimeout(chk,300); }); })();
 $('bq').addEventListener('focus',()=>window.scrollTo(0,0));
 
-// ===== Vínculo con la PC (programa Etiquetas TRADER): mandar a imprimir y diseños compartidos =====
+// ===== Vínculo con la PC (programa Validador Etiquetas): mandar a imprimir y diseños compartidos =====
 const PC_PATH='inventarios/_pc';
 async function pcSend(items,total){
   if(!S.db){ status('Sin conexión a la nube: no se puede mandar a la PC.','bad'); return false; }
