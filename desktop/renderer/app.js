@@ -17,7 +17,12 @@ const S = {
 
 // ---------------- avisos ----------------
 let msgT;
-function msg(t, kind = '') { const m = $('msg'); m.textContent = t; m.className = 'msg ' + kind; clearTimeout(msgT); if (kind === 'ok') msgT = setTimeout(() => { if (m.textContent === t) m.textContent = ''; }, 7000); }
+// Avisos: aparecen abajo a la derecha y se quitan solos (los de error duran más); también con la ✕ o al cambiar de sección.
+// Mientras algo está en proceso (“Cargando…”, “Imprimiendo…”) el aviso se queda hasta que termine.
+function msg(t, kind = '') { const m = $('msg'); clearTimeout(msgT); if (!t) { m.classList.remove('on'); return; }
+  m.innerHTML = `<span>${esc(t)}</span><button type="button" aria-label="Cerrar aviso">✕</button>`; m.className = 'msg on ' + kind;
+  m.querySelector('button').onclick = () => m.classList.remove('on');
+  const enCurso = !kind && /…$/.test(t); if (!enCurso) msgT = setTimeout(() => m.classList.remove('on'), kind === 'bad' ? 12000 : kind === 'ok' ? 5000 : 7000); }
 function ask(t, def) {
   return new Promise(r => { const d = $('askDlg'); $('askTxt').textContent = t; const inp = $('askIn'); inp.classList.toggle('hide', def === undefined); inp.value = def ?? '';
     d.onclose = () => r(d.returnValue === 'si' ? (def === undefined ? true : inp.value) : null); d.showModal(); if (def !== undefined) inp.focus(); });
@@ -813,11 +818,11 @@ async function pdfPrueba(zpl, c) {
   window.__pdfPrueba = { pages, wmm, hmm, warns };
   if (!X) return msg(`PDF de prueba listo (${pages.length} filas).`, 'ok');
   const ok = await X.guardarPdf(pages, wmm, hmm, `Prueba de impresion ${new Date().toLocaleDateString('es-SV').replace(/\//g, '-')}.pdf`);
-  if (ok) msg(`✓ PDF de prueba guardado: ${pages.length} filas, ${wmm.toFixed(1)} × ${hmm.toFixed(1)} mm por página (ancho del cabezal). Las líneas grises son los bordes de cada etiqueta.${warns.length ? ' Ojo: ' + warns.slice(0, 2).join(' ') : ''}`, warns.length ? 'bad' : 'ok');
+  if (ok) msg(`✓ PDF de prueba guardado: ${pages.length} ${pages.length === 1 ? 'fila' : 'filas'}, ${wmm.toFixed(1)} × ${hmm.toFixed(1)} mm por página (ancho del cabezal). Las líneas grises son los bordes de cada etiqueta.${warns.length ? ' Ojo: ' + warns.slice(0, 2).join(' ') : ''}`, warns.length ? 'bad' : 'ok');
 }
 
 // ---------------- pestañas y fuentes ----------------
-function showTab(t, vista) { if (t === 'movil') { vista = vista || S.vista || 'validar'; S.vista = vista; } document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t && (!b.dataset.vista || b.dataset.vista === vista))); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : ''; document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
+function showTab(t, vista) { if (!/…$/.test($('msg').textContent)) $('msg').classList.remove('on'); if (t === 'movil') { vista = vista || S.vista || 'validar'; S.vista = vista; } document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t && (!b.dataset.vista || b.dataset.vista === vista))); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : ''; document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
   if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });

@@ -621,7 +621,8 @@ html.en-pc .card,html.en-pc .scan,html.en-pc .lastcard{border-radius:12px;box-sh
 html.en-pc button,html.en-pc select,html.en-pc input:not([type=checkbox]):not([type=radio]){min-height:40px}
 html.en-pc .scanbig{min-height:48px;font-size:16px}
 html.en-pc .code{font-size:24px}
-html.en-pc #status{position:sticky;top:0;z-index:5}
+html.en-pc #status{position:fixed;top:12px;right:16px;left:auto;z-index:50;max-width:min(520px,80vw);display:none;background:#fff;border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.16);padding:10px 14px;font-size:14px;text-align:left}
+html.en-pc #status.on{display:block}html.en-pc #status[data-k=ok]{border-left-color:var(--ok)}html.en-pc #status[data-k=bad]{border-left-color:var(--bad)}
 html.en-pc table{font-size:14px}
 html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:table-row}html.en-pc .stack td{display:table-cell;padding-inline-start:10px}html.en-pc .stack td::before{display:none}
 .bqAct:not(.hide){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
@@ -764,6 +765,7 @@ window.__app={S};
 
 /* ---------- utilidades ---------- */
 function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':'var(--mute)';
+  if(document.documentElement.classList.contains('en-pc')){ clearTimeout(S.stT); el.classList.toggle('on',!!msg); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?12000:6000); }
   if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); } }
 // Pantalla de carga: se va cuando la base está lista, si no hay base, si hay un error, o a los 25 s
 function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('splash'); if(!sp) return; sp.classList.add('out'); setTimeout(()=>sp.remove(),400); }
@@ -2472,6 +2474,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.0','En la PC, los avisos aparecen arriba a la derecha y se quitan solos'],
   ['8.9','Menú de abajo ordenado otra vez (5 botones) y Reportes más compacto en pantallas chicas'],
   ['8.8','En la PC: botones de Buscar ordenados, indicadores del Registro en una fila y Reportes a lo ancho'],
   ['8.7','En la PC la pestaña del inventario se ve siempre en tema claro, aunque Windows esté en modo oscuro'],
