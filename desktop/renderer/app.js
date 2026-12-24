@@ -189,6 +189,7 @@ function drawEl(g, e, x, y, it, c, opt, warns) {
     if (e.fillBox) g.fillRect(x, y, w, h); else { g.lineWidth = lw; if (e.rad) { const rr = Math.round(e.rad * dpm); g.beginPath(); g.roundRect(x + lw / 2, y + lw / 2, w - lw, h - lw, rr); g.stroke(); } else g.strokeRect(x + lw / 2, y + lw / 2, w - lw, h - lw); }
     return [w, h];
   }
+  if (e.t === 'ell') { const lw = Math.max(1, Math.round((e.lw || 0.3) * dpm)); g.beginPath(); g.ellipse(x + w / 2, y + h / 2, Math.max(1, w / 2 - (e.fillBox ? 0 : lw / 2)), Math.max(1, h / 2 - (e.fillBox ? 0 : lw / 2)), 0, 0, Math.PI * 2); if (e.fillBox) g.fill(); else { g.lineWidth = lw; g.stroke(); } return [w, h]; }
   return [w, h];
 }
 let tmpCv;
@@ -303,6 +304,7 @@ function zplNative(d, it, c, ox) {
       continue;
     }
     if (e.t === 'line' && !rot) { const lw = Math.max(1, Math.round((e.lw || 0.3) * dpm)); z += e.vert ? `^FO${x},${y}^GB${lw},${h},${lw}^FS` : `^FO${x},${y}^GB${w},${lw},${lw}^FS`; continue; }
+    if (e.t === 'ell' && !rot) { const lw = Math.max(1, Math.round((e.lw || 0.3) * dpm)); z += `^FO${x},${y}^GE${w},${h},${e.fillBox ? Math.min(w, h) : lw},B^FS`; continue; }
     if (e.t === 'box' && !rot) { const lw = Math.max(1, Math.round((e.lw || 0.3) * dpm)); z += `^FO${x},${y}^GB${w},${h},${e.fillBox ? Math.min(w, h) : lw},B,${clamp(Math.round((e.rad || 0) * 2), 0, 8)}^FS`; continue; }
     bitmap();
   }
@@ -312,7 +314,7 @@ function zplRow(row, c) {
   const dpm = c.dpi / 25.4, PW = Math.round((c.head || 104) * dpm), LL = Math.round(c.h * dpm);
   // El corrimiento vertical va con ^LT (mueve toda la etiqueta sin recortar el dibujo)
   const LT = clamp(Math.round((+c.dy || 0) * dpm), -120, 120);
-  let z = `^XA^CI28^PW${PW}^LL${LL}^LH0,0^LT${LT}^MD${clamp(Math.round(+c.md || 0), -30, 30)}^PR${clamp(Math.round(+c.pr || 4), 2, 14)}`;
+  let z = `^XA^CI28^PW${PW}^LL${LL}^LH0,0^LT${LT}^MD${clamp(Math.round(+c.md || 0), -30, 30)}^PR${clamp(Math.round(+c.pr || 4), 2, 14)}` + (c.xMN ? `^MN${c.xMN}` : '') + (c.xMT ? `^MT${c.xMT}` : '') + (c.xMM ? `^MM${c.xMM}` : '') + (c.xTA ? `^TA${clamp(Math.round(+c.xTA * dpm), -120, 120)}` : '') + (c.xPO ? '^POI' : '^PON');
   row.forEach((it, i) => { const ox = Math.max(0, Math.round(((+c.ml || 0) + i * ((+c.w) + (+c.gap || 0)) + (+c.dx || 0)) * dpm));
     if (c.modo === 'rapido') z += zplNative(designFor(it), it, c, ox);
     else { const cv = render(designFor(it), it, c); z += `^FO${ox},0${toGF(cv)}^FS`; } });
@@ -650,6 +652,15 @@ async function pcRecvRun() {
 }
 $('pcRecv').onchange = () => { S.cfg.pcRecv = $('pcRecv').checked; save(); S.cfg.pcRecv ? pcRecvStart() : pcRecvStop(); };
 
+
+// Ajustes avanzados de la impresora (solo se mandan si se eligen)
+['xMN', 'xMT', 'xMM', 'xTA'].forEach(id => $(id).onchange = $(id).oninput = () => { S.cfg[id] = $(id).value; save(); });
+$('xPO').onchange = () => { S.cfg.xPO = $('xPO').checked; save(); };
+const rawCmd = async (z, ok) => { try { await send(z); msg(ok, 'ok'); } catch (e) { msg('No se pudo: ' + (e.message || e), 'bad'); } };
+$('xCal').onclick = () => rawCmd((S.cfg.xMN ? `^XA^MN${S.cfg.xMN}^XZ` : '') + '~JC', 'Calibrando: la impresora va a sacar algunas etiquetas en blanco.');
+$('xCfg').onclick = () => rawCmd('~WC', 'Imprimiendo la configuración de la impresora.');
+$('xFeed').onclick = () => rawCmd(`^XA^LL${Math.round(S.cfg.h * S.cfg.dpi / 25.4)}^FS^XZ`, 'Avanzó una etiqueta.');
+
 // ---------------- pestañas y fuentes ----------------
 function showTab(t) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
   if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
@@ -669,6 +680,7 @@ function cfgToUI() { const c = S.cfg;
   document.querySelectorAll('input[name=con]').forEach(r => r.checked = r.value === c.con);
   $('pIp').value = c.ip; $('pPort').value = c.port; $('eW').value = c.w; $('eH').value = c.h; $('eA').value = c.across; $('eG').value = c.gap; $('eML').value = c.ml; $('eHead').value = c.head;
   $('eDpi').value = c.dpi; $('eDx').value = c.dx; $('eDy').value = c.dy; $('eMD').value = c.md; $('ePR').value = c.pr; $('eFill').checked = !!c.fill; $('porFila').value = c.porFila;
+  ['xMN', 'xMT', 'xMM', 'xTA'].forEach(id => $(id).value = c[id] || ''); $('xPO').checked = !!c.xPO;
   $('qMax').value = c.qMax || ''; $('qZero').checked = c.qZero !== false; $('fSort').value = c.sort || ''; $('fDup').checked = !!c.dedupe; $('rFrom').value = c.rFrom || ''; $('rTo').value = c.rTo || ''; document.querySelectorAll('input[name=modo]').forEach(r => r.checked = r.value === (c.modo || 'exacto'));
   $('fbTeam').value = c.team || ''; $('fbCfg').value = c.fbCfg || ''; $('fbMark').checked = c.fbMark !== false; $('fbBase').checked = c.fbBase !== false;
   conUI(); chip(); }
@@ -720,7 +732,7 @@ async function dDraw() {
     else { g.strokeStyle = '#94a3b855'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, w, h); } });
   dLayers(); dProps(); const w = lab._warns || []; if (w.length) msg('⚠ ' + w[0], 'bad');
 }
-function elName(e) { return e.t === 'text' ? (e.txt === '{c}' ? 'Código' : e.txt === '{d}' ? 'Descripción' : e.txt === '{loc}' ? 'Ubicación' : e.txt === '{q}' ? 'Cantidad' : e.txt === '{fecha}' ? 'Fecha' : 'Texto') : e.t === 'bar' ? bcName(e.bcid) : e.t === 'img' ? 'Imagen' : e.t === 'line' ? 'Línea' : 'Recuadro'; }
+function elName(e) { return e.t === 'text' ? (e.txt === '{c}' ? 'Código' : e.txt === '{d}' ? 'Descripción' : e.txt === '{loc}' ? 'Ubicación' : e.txt === '{q}' ? 'Cantidad' : e.txt === '{fecha}' ? 'Fecha' : 'Texto') : e.t === 'bar' ? bcName(e.bcid) : e.t === 'img' ? 'Imagen' : e.t === 'line' ? 'Línea' : e.t === 'ell' ? 'Círculo / óvalo' : 'Recuadro'; }
 function dLayers() { const d = cur(); $('dLayers').innerHTML = `<b>Elementos</b><div class="layers">${d.els.map((e, i) => `<button type="button" data-l="${i}" class="${i === S.sel || S.msel.has(i) ? 'on' : ''}">${e.rot ? '⟳ ' : ''}${e.cond && e.cond.op ? '◐ ' : ''}${esc(elName(e))}<span>${esc(e.t === 'text' || e.t === 'bar' ? e.txt : '')}</span></button>`).join('') || '<span class="muted small">Sin elementos: agrega uno abajo.</span>'}</div>`; }
 $('dLayers').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { S.sel = +b.dataset.l; dDraw(); } };
 const FIELDS = [['{c}', 'Código'], ['{d}', 'Descripción'], ['{loc}', 'Ubicación / Área'], ['{q}', 'Cantidad'], ['{sku}', 'SKU'], ['{fecha}', 'Fecha'], ['{serie}', 'Serie'], ['{pedir:Lote}', 'Pedir al imprimir'], ['{hora}', 'Hora'], ['{by}', 'Quién'], ['{n}', 'Número de etiqueta'], ['{total}', 'Total']];
@@ -737,6 +749,7 @@ function dProps() {
     + (BC_2D.has(e.bcid) ? (e.bcid.includes('qr') ? `<label>Corrección de errores<select data-k="ecl">${['L', 'M', 'Q', 'H'].map(v => `<option ${(e.ecl || 'M') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : '') : `<label>Texto legible<select data-k="hr">${[['none', 'No'], ['below', 'Abajo'], ['above', 'Arriba']].map(([v, t]) => `<option value="${v}" ${(e.hr || 'none') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` + n('hrPt', 'Tamaño texto (pt)', 1, 4, 30));
   if (e.t === 'img') h += n('h', 'Alto (mm)') + n('th', 'Contraste (40–220)', 5, 40, 220) + ck('dith', 'Foto (tramado)') + ck('inv', 'Invertir') + `<button type="button" class="full" id="dImgRep">Cambiar imagen…</button>`;
   if (e.t === 'line') h += n('lw', 'Grosor (mm)', 0.1, 0.1, 10) + ck('vert', 'Vertical') + (e.vert ? n('h', 'Largo (mm)') : '');
+  if (e.t === 'ell') h += n('h', 'Alto (mm)') + n('lw', 'Grosor (mm)', 0.1, 0.1, 10) + ck('fillBox', 'Relleno negro');
   if (e.t === 'box') h += n('h', 'Alto (mm)') + n('lw', 'Grosor (mm)', 0.1, 0.1, 10) + n('rad', 'Esquinas redondas (mm)', 0.5, 0, 10) + ck('fillBox', 'Relleno negro');
   h += `<label>Girar<select data-k="rot">${[0, 90, 180, 270].map(v => `<option value="${v}" ${(+e.rot || 0) === v ? 'selected' : ''}>${v ? v + '°' : 'Sin girar'}</option>`).join('')}</select></label>`;
   const cd = e.cond || {}; h += `<div class="full"><b class="small">Mostrar solo si</b><div class="row" style="flex-wrap:nowrap"><select data-c="f" style="flex:1">${[['', '— siempre —'], ...FIELDS.slice(0, 5)].map(([v, t]) => `<option value="${v}" ${(cd.op ? cd.f : '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select data-c="op" style="flex:1">${[['dato', 'tiene dato'], ['vacio', 'está vacío'], ['=', 'es igual a'], ['!=', 'no es'], ['>', 'mayor que'], ['<', 'menor que'], ['contiene', 'contiene']].map(([v, t]) => `<option value="${v}" ${(cd.op || 'dato') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-c="v" value="${esc(cd.v ?? '')}" placeholder="valor" style="width:80px"></div></div>`;
@@ -765,6 +778,7 @@ $('dAdd').onclick = ev => { const b = ev.target.closest('[data-add]'); if (!b) r
   if (t === 'bar') e = BC_2D.has(v) ? { t, bcid: v, txt: '{c}', x: 1, y: 1, w: Math.min(H - 2, 20), h: Math.min(H - 2, 20), al: 'l', ecl: 'M' } : { t, bcid: v, txt: v === 'ean13' ? '7501234567893' : '{c}', x: 1, y: 6, w: W - 2, h: 10, al: 'c', hr: 'none', hrPt: 8 };
   if (t === 'line') e = { t, x: 1, y: H / 2, w: W - 2, h: H - 2, lw: 0.3 };
   if (t === 'box') e = { t, x: 0.5, y: 0.5, w: W - 1, h: H - 1, lw: 0.3 };
+  if (t === 'ell') e = { t, x: 2, y: 2, w: Math.min(W, H) - 4, h: Math.min(W, H) - 4, lw: 0.3 };
   d.els.push(e); S.sel = d.els.length - 1; save(); dDraw(); };
 $('dImg').onchange = ev => { const f = ev.target.files[0]; ev.target.value = ''; if (!f) return; const rd = new FileReader(); rd.onload = async () => { const src = await shrinkImg(rd.result); await loadImg(src); const d = cur();
   if (S.imgReplace >= 0 && d.els[S.imgReplace]) d.els[S.imgReplace].src = src; else { d.els.push({ t: 'img', src, x: 1, y: 1, w: 15, h: 12, th: 140, dith: 0 }); S.sel = d.els.length - 1; }

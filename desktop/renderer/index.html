@@ -154,6 +154,7 @@
         <button type="button" data-add="img">Imagen / logo</button><input type="file" id="dImg" accept="image/*" class="hide">
         <button type="button" data-add="line">Línea</button>
         <button type="button" data-add="box">Recuadro</button>
+        <button type="button" data-add="ell">Círculo / óvalo</button>
       </div>
     </div>
   </section>
@@ -213,6 +214,17 @@
       </div>
       <div class="row"><button type="button" id="eLM">Igual que LabelMatrix (50 × 25 mm, 2 por fila)</button><button type="button" class="pri" id="eTest">Imprimir prueba de alineación</button></div>
       <p class="muted small">Si sale corrida, ajusta “Corrimiento” (negativo = izquierda / arriba) e imprime la prueba otra vez.</p>
+      <details class="help"><summary style="font-weight:600">Ajustes avanzados de la impresora</summary>
+        <p class="muted small">“Como está” no cambia nada en la impresora. Solo cambia lo que elijas.</p>
+        <div class="grid4">
+          <label>Tipo de papel <select id="xMN"><option value="">Como está</option><option value="Y">Etiquetas con espacio</option><option value="M">Con marca negra</option><option value="N">Continuo (sin espacios)</option></select></label>
+          <label>Método <select id="xMT"><option value="">Como está</option><option value="T">Con cinta (transferencia)</option><option value="D">Térmico directo (sin cinta)</option></select></label>
+          <label>Al terminar <select id="xMM"><option value="">Como está</option><option value="T">Para cortar a mano</option><option value="P">Despegar (peel)</option><option value="C">Cortador</option><option value="R">Rebobinar</option></select></label>
+          <label>Ajuste del corte (mm) <input type="number" step="0.1" min="-15" max="15" id="xTA" placeholder="0"></label>
+          <label class="chk"><input type="checkbox" id="xPO"> Imprimir de cabeza (180°)</label>
+        </div>
+        <div class="row"><button type="button" id="xCal">Calibrar el sensor de papel</button><button type="button" id="xCfg">Imprimir la configuración de la impresora</button><button type="button" id="xFeed">Avanzar una etiqueta</button></div>
+      </details>
     </div>
   </section>
 </main>
