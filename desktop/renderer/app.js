@@ -384,7 +384,8 @@ async function doPrint() {
 
 // ---------------- vista previa ----------------
 let prevT;
-function refreshTotals() {
+function moreBadge() { const n = (S.cfg.sort ? 1 : 0) + (S.cfg.dedupe ? 1 : 0) + (S.cfg.rFrom || S.cfg.rTo ? 1 : 0); const b = $('moreBadge'); b.textContent = n; b.classList.toggle('hide', !n); }
+function refreshTotals() { moreBadge();
   const list = labelsList(), rows = rowsOf(list, S.cfg);
   $('totN').textContent = list.length.toLocaleString('es'); $('totF').textContent = rows.length.toLocaleString('es');
   $('goPrint').textContent = list.length ? `Imprimir ${list.length.toLocaleString('es')} ${list.length === 1 ? 'etiqueta' : 'etiquetas'}` : 'Imprimir'; $('goPrint').disabled = !list.length; $('goTest').disabled = !list.length;
@@ -449,7 +450,7 @@ let faT; $('fArea').oninput = () => { clearTimeout(faT); faT = setTimeout(() => 
 $('apList').onchange = () => { const on = [...$('apList').querySelectorAll('input:checked')].map(x => x.value), all = $('apList').querySelectorAll('input').length; $('fArea').value = on.length === all ? '' : areaText(on); renderTable(); };
 $('apAll').onclick = () => { $('fArea').value = ''; renderTable(); areaList(); };
 $('apNone').onclick = () => { $('fArea').value = '-'; $('apList').querySelectorAll('input').forEach(x => x.checked = false); renderTable(); };
-document.addEventListener('click', e => { const d = document.querySelector('.apick'); if (d && d.open && !d.contains(e.target)) d.open = false; });
+document.addEventListener('click', e => { document.querySelectorAll('.apick').forEach(d => { if (d.open && !d.contains(e.target)) d.open = false; }); });
 $('fSel').onchange = () => { const v = $('fSel').checked; S.items.forEach(i => { if (!i.hidden) i.sel = v; }); renderTable(); };
 $('porFila').onchange = () => { S.cfg.porFila = $('porFila').value; save(); $('qOpts').classList.toggle('hide', S.cfg.porFila === '1'); applyQty(); };
 $('qMax').oninput = () => { S.cfg.qMax = $('qMax').value; save(); applyQty(); }; $('qZero').onchange = () => { S.cfg.qZero = $('qZero').checked; save(); applyQty(); };
@@ -622,7 +623,7 @@ $('shSend').onclick = shareDesign; $('dShare').onclick = shareDesign; $('shRefre
 S.jobs = []; S.jobBusy = false; S.jobSeen = new Set();
 function pcRecvUI() { const on = !!S.cfg.pcRecv; $('pcRecv').checked = on; $('pcSt').textContent = on ? (S.unsubJobs ? '● Esperando impresiones…' : 'Conectando…') : 'Apagado'; $('pcSt').style.color = on && S.unsubJobs ? 'var(--ok)' : '';
   $('pcJobs').innerHTML = S.jobs.slice(0, 15).map(j => `<tr><td>${new Date(j.t || 0).toLocaleTimeString('es-SV', { timeStyle: 'short' })}</td><td>${esc(j.by || 'Teléfono')}</td><td>${(j.items || []).reduce((a, b) => a + (+b.n || 1), 0)}</td><td style="color:${j.estado === 'impreso' ? 'var(--ok)' : j.estado === 'error' ? 'var(--bad)' : ''}">${esc(j.estado === 'impreso' ? '✓ Impreso' : j.estado === 'error' ? '⚠ ' + (j.err || 'error') : j.estado === 'imprimiendo' ? 'Imprimiendo…' : 'En espera')}</td></tr>`).join('') || '<tr><td class="muted" colspan="4">Nada todavía.</td></tr>';
-  document.body.classList.toggle('recv', on && !!S.unsubJobs); }
+  $('pcJobsT').classList.toggle('hide', !on && !S.jobs.length); document.body.classList.toggle('recv', on && !!S.unsubJobs); }
 async function pcRecvStart() { if (S.unsubJobs) return; if (!(await fbReady())) { pcRecvUI(); return; }
   const old = Date.now() - 3 * 864e5;
   S.unsubJobs = S.app.db.collection(shPath('/trabajos')).onSnapshot(sn => {
@@ -725,7 +726,7 @@ $('dLayers').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { S
 const FIELDS = [['{c}', 'Código'], ['{d}', 'Descripción'], ['{loc}', 'Ubicación / Área'], ['{q}', 'Cantidad'], ['{sku}', 'SKU'], ['{fecha}', 'Fecha'], ['{serie}', 'Serie'], ['{pedir:Lote}', 'Pedir al imprimir'], ['{hora}', 'Hora'], ['{by}', 'Quién'], ['{n}', 'Número de etiqueta'], ['{total}', 'Total']];
 function dProps() {
   const d = cur(), e = d.els[S.sel], P = $('dProps');
-  if (!e) { P.innerHTML = `<b>Propiedades</b><p class="muted small">Toca un elemento en la etiqueta o en la lista para cambiarlo.</p><p class="muted small">Campos que puedes usar en textos, barras y QR: ${FIELDS.map(f => `<code>${f[0]}</code> ${f[1]}`).join(' · ')}<br><br><b>Fechas:</b> <code>{fecha:dd-MMM-aa}</code> · <code>{fecha+30}</code> (dentro de 30 días)<br><b>Cambiar el texto:</b> <code>{d|upper}</code> mayúsculas · <code>{c|left:6}</code> primeros 6 · <code>{c|right:4}</code> últimos 4 · <code>{c|sin0}</code> sin ceros al inicio · <code>{n|pad:4}</code> 0001<br><b>Unir:</b> escribe varios, ej. <code>{c} · {loc}</code>${S.xls ? ` · y cualquier columna del Excel: ${S.xls.head.slice(0, 8).map(h => `<code>{col:${esc(h)}}</code>`).join(' ')}` : ''}</p>`; return; }
+  if (!e) { P.innerHTML = `<b>Propiedades</b><p class="muted small">Toca un elemento en la etiqueta o en la lista para cambiarlo.</p><details class="help"><summary class="small">Campos y fórmulas que puedes usar</summary><p class="muted small">En textos, barras y QR: ${FIELDS.map(f => `<code>${f[0]}</code> ${f[1]}`).join(' · ')}<br><br><b>Fechas:</b> <code>{fecha:dd-MMM-aa}</code> · <code>{fecha+30}</code> (dentro de 30 días)<br><b>Cambiar el texto:</b> <code>{d|upper}</code> mayúsculas · <code>{c|left:6}</code> primeros 6 · <code>{c|right:4}</code> últimos 4 · <code>{c|sin0}</code> sin ceros al inicio · <code>{n|pad:4}</code> 0001<br><b>Unir:</b> escribe varios, ej. <code>{c} · {loc}</code>${S.xls ? ` · y cualquier columna del Excel: ${S.xls.head.slice(0, 8).map(h => `<code>{col:${esc(h)}}</code>`).join(' ')}` : ''}</p></details>`; return; }
   const n = (k, lab, step = 0.5, min = 0, max = 999) => `<label>${lab}<input type="number" data-k="${k}" step="${step}" min="${min}" max="${max}" value="${e[k] ?? ''}"></label>`;
   const ck = (k, lab) => `<label class="chk"><input type="checkbox" data-k="${k}" ${e[k] ? 'checked' : ''}> ${lab}</label>`;
   const al = `<label>Alinear<select data-k="al">${[['l', 'Izquierda'], ['c', 'Centro'], ['r', 'Derecha']].map(([v, t]) => `<option value="${v}" ${(e.al || 'l') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -890,3 +891,4 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();
+document.querySelectorAll('#t-diseno details.apick .apbox button').forEach(b => b.addEventListener('click', () => b.closest('details').open = false));

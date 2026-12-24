@@ -89,3 +89,8 @@ dialog::backdrop{background:#0f172a66}
 
 .mini{border-collapse:collapse}.mini th,.mini td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
 body.recv .tabs::after{content:'● Recibiendo del teléfono';margin-left:auto;align-self:center;color:var(--ok);font-size:12px;font-weight:600;padding-right:8px}
+
+.badge{background:var(--pri,#1d4ed8);color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:4px}
+
+#dTools button{min-width:38px;padding:6px 9px}
+details.help summary{cursor:pointer;color:var(--muted,#64748b);margin-top:6px}

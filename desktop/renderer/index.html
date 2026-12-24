@@ -80,12 +80,15 @@
           <details class="apick"><summary>Elegir áreas</summary><div class="apbox"><div class="row"><button type="button" id="apAll">Todas</button><button type="button" id="apNone">Ninguna</button></div><div id="apList"></div></div></details>
           <label class="chk"><input type="checkbox" id="fSel" checked> Todas</label>
         </div>
-        <div class="row">
-          <label>Ordenar <select id="fSort"><option value="">Como viene</option><option value="loc">Por área</option><option value="c">Por código</option><option value="d">Por descripción</option></select></label>
-          <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="fDup"> Quitar repetidos</label>
+        <div class="row" style="align-items:flex-end">
           <label>Etiquetas de cada código <select id="porFila"><option value="1">1 de cada código</option><option value="q">Según la columna Cantidad</option></select></label>
-          <span id="qOpts" class="row hide" style="gap:8px;align-items:flex-end"><label>Máximo por código <input type="number" id="qMax" min="1" placeholder="sin límite" style="width:96px"></label><label class="chk" style="margin-bottom:8px"><input type="checkbox" id="qZero" checked> Saltar los de cantidad 0</label></span>
-          <label>Imprimir de la <input type="number" id="rFrom" min="1" placeholder="1" style="width:76px"></label><label>a la <input type="number" id="rTo" min="1" placeholder="fin" style="width:76px"></label>
+          <span id="qOpts" class="row hide" style="gap:8px;align-items:flex-end"><label>Máximo <input type="number" id="qMax" min="1" placeholder="sin límite" style="width:96px"></label><label class="chk" style="margin-bottom:8px"><input type="checkbox" id="qZero" checked> Saltar cantidad 0</label></span>
+          <details class="apick" id="moreOpts"><summary>Más opciones <b id="moreBadge" class="badge hide"></b></summary><div class="apbox" style="display:grid;gap:10px;min-width:260px">
+            <label>Ordenar <select id="fSort"><option value="">Como viene</option><option value="loc">Por área</option><option value="c">Por código</option><option value="d">Por descripción</option></select></label>
+            <label class="chk"><input type="checkbox" id="fDup"> Quitar repetidos</label>
+            <div class="row" style="flex-wrap:nowrap"><label>Imprimir de la <input type="number" id="rFrom" min="1" placeholder="1" style="width:76px"></label><label>a la <input type="number" id="rTo" min="1" placeholder="fin" style="width:76px"></label></div>
+            <p class="muted small" style="margin:0">El rango cuenta etiquetas, después de ordenar.</p>
+          </div></details>
         </div>
       </div>
       <div class="tblwrap"><table id="tbl"><thead><tr><th style="width:36px"></th><th>Código a imprimir</th><th>Descripción</th><th>Área</th><th style="width:80px">Cant.</th><th style="width:90px">Etiquetas</th></tr></thead><tbody></tbody></table></div>
@@ -116,20 +119,20 @@
       <div class="row">
         <label>Diseño <select id="dSel"></select></label>
         <button type="button" id="dNew">Nuevo</button><button type="button" id="dDup">Duplicar</button><button type="button" id="dRen">Renombrar</button><button type="button" id="dDel">Eliminar</button>
+      <details class="apick"><summary>Más ▾</summary><div class="apbox" style="display:grid;gap:8px;min-width:240px"><button type="button" id="dShare">Compartir con los teléfonos</button><button type="button" id="dExp">Exportar a un archivo…</button><button type="button" id="dImpBtn">Importar de un archivo…</button></div></details><input type="file" id="dImp" accept=".json" class="hide">
       </div>
-      <div class="row"><button type="button" id="dExp">Exportar…</button><button type="button" id="dImpBtn">Importar…</button><button type="button" id="dShare">Compartir con los teléfonos</button><input type="file" id="dImp" accept=".json" class="hide"></div>
     </div></div>
     <div class="card canvasbox">
       <div class="row" id="dTools" style="gap:6px">
-        <button type="button" data-tool="undo" title="Deshacer (Ctrl+Z)">↶ Deshacer</button><button type="button" data-tool="redo" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
-        <span class="muted small" style="margin-left:8px">Alinear:</span>
+        <button type="button" data-tool="undo" title="Deshacer (Ctrl+Z)">↶</button><button type="button" data-tool="redo" title="Rehacer (Ctrl+Y)">↷</button>
+        <span class="muted small" style="margin-left:8px" title="Mayús+clic para elegir varios elementos">Alinear:</span>
         <button type="button" data-tool="al-l" title="Izquierda">⇤</button><button type="button" data-tool="al-c" title="Centro horizontal">↔</button><button type="button" data-tool="al-r" title="Derecha">⇥</button>
         <button type="button" data-tool="al-t" title="Arriba">⤒</button><button type="button" data-tool="al-m" title="Centro vertical">↕</button><button type="button" data-tool="al-b" title="Abajo">⤓</button>
-        <button type="button" data-tool="dist-h" title="Repartir a lo ancho">⇹ ancho</button><button type="button" data-tool="dist-v" title="Repartir a lo alto">⇳ alto</button>
-        <button type="button" data-tool="center-l" title="Centrar en la etiqueta">◎ centrar</button>
+        <button type="button" data-tool="dist-h" title="Repartir a lo ancho">⇹</button><button type="button" data-tool="dist-v" title="Repartir a lo alto">⇳</button>
+        <button type="button" data-tool="center-l" title="Centrar en la etiqueta">◎</button>
         <label class="chk" style="margin-left:auto">Imán <select id="dSnap"><option value="0">No</option><option value="0.5">0.5 mm</option><option value="1" selected>1 mm</option></select></label>
       </div>
-      <div class="row between"><div class="row"><span class="muted small">Probar con:</span><select id="dTry"></select><span class="muted small">Mayús+clic: elegir varios</span></div><div class="row"><label class="chk"><input type="checkbox" id="dGrid" checked> Cuadrícula 1 mm</label><label>Zoom <input type="range" id="dZoom" min="3" max="12" value="7"></label></div></div>
+      <div class="row between"><div class="row"><span class="muted small">Probar con:</span><select id="dTry"></select></div><div class="row"><label class="chk"><input type="checkbox" id="dGrid" checked> Cuadrícula 1 mm</label><label>Zoom <input type="range" id="dZoom" min="3" max="12" value="7"></label></div></div>
       <div class="stage"><canvas id="dCv" tabindex="0" aria-label="Etiqueta: arrastra para mover, flechas para ajustar"></canvas></div>
       <p class="muted small">Arrastra para mover · Esquina azul para cambiar tamaño · Flechas mueven 0.5 mm (Mayús: 2 mm) · Supr quita · Ctrl+D duplica. Lo que ves es lo que sale (blanco y negro, a {dpi} dpi).</p>
     </div>
@@ -228,12 +231,13 @@
     <div class="card">
       <h2>Vínculo con los teléfonos</h2>
       <label class="chk" style="font-size:15px"><input type="checkbox" id="pcRecv"> <b>Recibir impresiones de los teléfonos</b></label>
-      <p class="muted small">Con esto encendido, en el teléfono aparece “Mandar a la PC” al imprimir: lo que manden sale en la impresora de esta PC, con el diseño elegido aquí (o el del teléfono si lo piden así). Deja este programa abierto. Estado: <b id="pcSt">Apagado</b></p>
-      <table class="mini small" style="width:100%"><thead><tr><th>Hora</th><th>De</th><th>Etiq.</th><th>Estado</th></tr></thead><tbody id="pcJobs"></tbody></table>
+      <p class="muted small">Estado: <b id="pcSt">Apagado</b>. Deja este programa abierto.</p>
+      <details class="help"><summary class="small">¿Cómo se usa en el teléfono?</summary><p class="muted small">En la app: Más › Impresora directa › Conexión › <b>La PC con la impresora</b>, con el mismo código de equipo. Lo que impriman sale aquí, con el diseño elegido en esta PC (o con el del teléfono si allá usan “Imprimir con mi diseño”).</p></details>
+      <table class="mini small hide" id="pcJobsT" style="width:100%"><thead><tr><th>Hora</th><th>De</th><th>Etiq.</th><th>Estado</th></tr></thead><tbody id="pcJobs"></tbody></table>
     </div>
     <div class="card">
       <h2>Diseños compartidos</h2>
-      <p class="muted small">Los diseños que mandes aquí aparecen en el teléfono (Imprimir › Diseño de etiqueta › Diseños compartidos), y los que se compartan desde el teléfono los puedes traer a la PC.</p>
+      <p class="muted small">Pasa diseños entre esta PC y los teléfonos (en la app: Diseño de etiqueta › Diseños compartidos).</p>
       <div class="row"><button type="button" class="pri" id="shSend">Compartir el diseño que estoy editando</button><button type="button" id="shRefresh">Actualizar lista</button></div>
       <div id="shList"><p class="muted">Conecta primero.</p></div>
     </div>
