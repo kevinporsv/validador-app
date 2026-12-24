@@ -388,7 +388,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <p class="small" style="margin:0">Cualquier código o texto, con barra o sin ella. No se guarda en el registro.</p>
     <div><label for="cusTxt">Código o texto</label><input id="cusTxt" autocomplete="off" autocapitalize="characters" placeholder="Ej. 64711H37200 o FRÁGIL" style="font-size:18px"></div>
     <div class="row" style="align-items:flex-end">
-      <label style="flex:1 1 160px;display:flex;align-items:center;gap:10px;min-height:44px"><input type="checkbox" id="cusBar" checked> Con código de barras</label>
+      <div style="flex:1 1 160px"><label for="cusType">Tipo de código</label><select id="cusType"><option value="code128">Code 128 (barra normal)</option><option value="qrcode">QR</option><option value="qrt">QR + texto</option><option value="code39">Code 39</option><option value="datamatrix">DataMatrix</option><option value="pdf417">PDF417</option><option value="ean13">EAN-13</option><option value="upca">UPC-A</option><option value="itf14">ITF-14</option><option value="codabar">Codabar</option><option value="none">Sin código (solo texto)</option></select><input type="checkbox" id="cusBar" checked class="hide" aria-hidden="true" tabindex="-1"></div>
       <div style="flex:0 0 110px"><label for="cusN">Cantidad</label><input id="cusN" type="number" min="1" max="500" value="1" inputmode="numeric"></div>
     </div>
     <p class="small" id="cusInfo" style="margin:0"></p>
@@ -614,7 +614,7 @@ mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
       <div style="flex:1 1 160px"><label for="dsTpl">Empezar de una plantilla</label><select id="dsTpl"><option value="">Elegir…</option><option value="lm">Como LabelMatrix</option><option value="desc">Con descripción</option><option value="loc">Con ubicación</option><option value="big">Código grande</option></select></div></div>
     <div class="card" id="dsProps" style="margin:0;display:grid;gap:10px"></div>
     <div><b>Agregar</b><div class="row" id="dsAddBtns" style="margin-top:6px">
-      <button type="button" data-add="text:c">Código</button><button type="button" data-add="bar">Barra</button><button type="button" data-add="text:d">Descripción</button><button type="button" data-add="text:loc">Ubicación</button>
+      <button type="button" data-add="text:c">Código</button><button type="button" data-add="bar">Barra</button><button type="button" data-add="bar:qrcode">QR</button><button type="button" data-add="text:d">Descripción</button><button type="button" data-add="text:loc">Ubicación</button>
       <button type="button" data-add="text:q">Existencia</button><button type="button" data-add="text:date">Fecha</button><button type="button" data-add="text:by">Quién</button><button type="button" data-add="text">Texto fijo</button>
       <button type="button" data-add="img">Imagen / logo</button><button type="button" data-add="line">Línea</button><button type="button" data-add="box">Recuadro</button></div>
       <input type="file" id="dsImgIn" accept="image/*" class="hide"></div>
@@ -644,6 +644,7 @@ mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
 <script src="native.js"></script>
 <script src="engine.js"></script>
 <script src="vendor/JsBarcode.all.min.js"></script>
+<script src="vendor/bwip-js-min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -2028,6 +2029,7 @@ function zplLabel(it,c,ox=0){
     let y=Math.max(0,Math.round((H-best.th)/2+(+c.dy||0)*dpm));
     for(const g of best.gs){ z+=`^FO${Math.max(0,Math.round((W-g.w)/2))},${y}${g.gf}^FS`; y+=g.h+Math.round(dpm*0.6); }
     return z; }
+  if(it.bc) return z+`^FO0,0${dsGF(it,c,bcEls(it.bc,c))}^FS`;
   if(c.opt==='design'&&!it.isLoc) return z+`^FO0,0${dsGF(it,c)}^FS`;
   if(it.isLoc){ const fs=Math.round(H*0.3), bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
     return z+`^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
@@ -2138,21 +2140,21 @@ function pqUI(){ const n=S.pq.length;
   b.classList.toggle('hide',!n||!NATIVE); if(!n) return;
   $('pqTxt').textContent=`${n} ${n===1?'etiqueta':'etiquetas'} en la lista`; $('pqGo').textContent='Imprimir'; }
 async function pqPrint(slots){ if(!slots.length) return true;
-  const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1,noBar:!!x.noBar,img:x.img||null})));
+  const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1,noBar:!!x.noBar,img:x.img||null,bc:x.bc||''})));
   if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now()}); } }
   return ok; }
 // Lista de impresión: se van añadiendo etiquetas y salen todas al tocar Imprimir.
 // Si la última fila queda incompleta (rollo de 2), se repite la última etiqueta para no dejar una en blanco.
 async function queueAdd(items,auto){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
-  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null});
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null,bc:it.bc||''});
   const across=Math.max(1,+prCfg().across||1);
   if(auto){ const full=Math.floor(S.pq.length/across)*across; if(full){ const send=S.pq.slice(0,full); S.pq=S.pq.slice(full); pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } return; } }
   pqSave(); status(`${S.pq.length} ${S.pq.length===1?'etiqueta':'etiquetas'} en la lista. Añade más o toca Imprimir.`,'ok');
 }
 async function printNow(items=[]){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
-  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null});
+  for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null,bc:it.bc||''});
   const orig=S.pq.slice(), send=orig.slice(); if(!send.length) return; const across=Math.max(1,+prCfg().across||1);
   while(send.length%across){ const l=send[send.length-1]; send.push({...l,id:null}); }
   S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=orig; pqSave(); }
@@ -2163,15 +2165,15 @@ function cusItem(){
   if(S.cusGF){ if(prCfg().lang!=='zpl'){ status('Las imágenes solo se imprimen en impresoras ZPL (como la Honeywell).','bad'); return null; }
     return {c:'IMAGEN',d:'',n:Math.max(1,Math.min(500,parseInt($('cusN').value,10)||1)),img:S.cusGF}; }
   const t=$('cusTxt').value.trim(); if(!t){ status('Escribe el código o texto a imprimir.','bad'); $('cusTxt').focus(); return null; }
-  const bar=$('cusBar').checked;
+  const ty=$('cusType').value; $('cusBar').checked=ty!=='none'; const bar=ty==='code128';
   if(bar&&/[^\x20-\x7E]/.test(t)){ status('La barra no admite tildes ni ñ: quítalas o imprime sin barra.','bad'); return null; }
   if(bar&&t.length>30){ status('Para barra usa máximo 30 caracteres.','bad'); return null; }
-  return {c:t,d:'',n:Math.max(1,Math.min(500,parseInt($('cusN').value,10)||1)),noBar:!bar}; }
+  return {c:t,d:'',n:Math.max(1,Math.min(500,parseInt($('cusN').value,10)||1)),noBar:ty==='none',bc:ty!=='none'&&ty!=='code128'?ty:''}; }
 function cusInfo(){ const t=$('cusTxt').value.trim(); let h='';
   if(t&&S.ix&&$('cusBar').checked){ const r=E.validate(S.ix,t,S.rules,S.learn); const m=r&&r.matches&&r.matches[0];
     h=m?(r.status==='ok'?`✓ Está en la base: ${esc(m.row.d||'')} · exist. ${esc(m.row.q??'')}`:`En la base aparece como <code>${esc(m.row.c)}</code> (${esc(m.row.d||'')}). Se imprimirá tal como lo escribiste.`):'No está en la base: se imprime tal cual.'; }
   $('cusInfo').innerHTML=h; }
-$('cusTxt').oninput=cusInfo; $('cusBar').onchange=cusInfo;
+$('cusTxt').oninput=cusInfo; $('cusType').onchange=()=>{ $('cusBar').checked=$('cusType').value!=='none'; cusInfo(); };
 // Imagen: se ajusta a la etiqueta y se pasa a blanco y negro (umbral o tramado para fotos)
 function cusImgRender(){ const im=S.cusImg; if(!im) return; const c=prCfg(), dpm=c.dpi/25.4, m=Math.round(1*dpm);
   const W=Math.round(c.w*dpm)-2*m, H=Math.round(c.h*dpm)-2*m-Math.round(Math.abs(+c.dy||0)*dpm), k=Math.min(W/im.naturalWidth,H/im.naturalHeight);
@@ -2190,14 +2192,14 @@ function cusImgRender(){ const im=S.cusImg; if(!im) return; const c=prCfg(), dpm
   $('cusInfo').textContent=`Imagen lista: ${(w/dpm).toFixed(1)} × ${(h/dpm).toFixed(1)} mm, centrada en la etiqueta.`; }
 $('cusImgBtn').onclick=()=>$('cusImgIn').click();
 $('cusImgIn').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const im=new Image();
-  im.onload=()=>{ S.cusImg=im; $('cusImgBox').classList.remove('hide'); $('cusTxt').disabled=true; $('cusBar').disabled=true;
+  im.onload=()=>{ S.cusImg=im; $('cusImgBox').classList.remove('hide'); $('cusTxt').disabled=true; $('cusType').disabled=true;
     // Fotos (muchos tonos) con tramado; logos y dibujos con umbral
     const t=document.createElement('canvas'); t.width=t.height=32; const tg=t.getContext('2d'); tg.drawImage(im,0,0,32,32); const px=tg.getImageData(0,0,32,32).data; let mid=0; for(let i=0;i<px.length;i+=4){ const v=(px[i]+px[i+1]+px[i+2])/3; if(v>40&&v<215) mid++; }
     $('cusDither').checked=mid>32*32*0.35; cusImgRender(); };
   im.onerror=()=>status('No se pudo abrir la imagen.','bad'); im.src=URL.createObjectURL(f); e.target.value=''; };
 for(const id of ['cusDither','cusInv','cusTh']) $(id).addEventListener('input',cusImgRender);
-$('cusImgX').onclick=()=>{ S.cusImg=null; S.cusGF=null; $('cusImgBox').classList.add('hide'); $('cusTxt').disabled=false; $('cusBar').disabled=false; cusInfo(); };
-$('cusAdd').onclick=async()=>{ const it=cusItem(); if(!it) return; if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad'); const n=it.n; for(let i=0;i<n;i++) S.pq.push({c:it.c,d:'',loc:'',id:null,noBar:it.noBar,img:it.img||null}); pqSave(); status(`${n} ${n===1?'etiqueta añadida':'etiquetas añadidas'} a la lista (${S.pq.length} en total).`,'ok'); };
+$('cusImgX').onclick=()=>{ S.cusImg=null; S.cusGF=null; $('cusImgBox').classList.add('hide'); $('cusTxt').disabled=false; $('cusType').disabled=false; cusInfo(); };
+$('cusAdd').onclick=async()=>{ const it=cusItem(); if(!it) return; if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad'); const n=it.n; for(let i=0;i<n;i++) S.pq.push({c:it.c,d:'',loc:'',id:null,noBar:it.noBar,img:it.img||null,bc:it.bc||''}); pqSave(); status(`${n} ${n===1?'etiqueta añadida':'etiquetas añadidas'} a la lista (${S.pq.length} en total).`,'ok'); };
 $('cusPrint').onclick=()=>{ const it=cusItem(); if(it) printNow([it]); };
 function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
@@ -2320,6 +2322,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.2','Tipos de código: en Impresión personalizada y en Diseño de etiqueta ahora eliges QR, Code 39, DataMatrix, PDF417, EAN-13, UPC-A y más'],
   ['7.1','Buscar con parte del código y parte de la descripción juntos (ej. “M79F tijera”, “52R00 amort”)'],
   ['7.0','Buscar: “+ Añadir a la lista” en cada resultado para juntar varios y luego imprimirlos todos de una vez'],
   ['6.9','Con el teclado abierto se esconde la barra de abajo y lo que escribes queda a la vista; en Buscar el buscador queda fijo arriba con los resultados debajo'],
@@ -2570,11 +2573,24 @@ function dsVal(e,it){ if(e.f==='fix') return e.txt||'';
   if(e.f==='by') return reg?.by||$('who').value||''; if(e.f==='date'){ const d=new Date(); return d.toLocaleDateString('es-SV',{day:'2-digit',month:'2-digit',year:'numeric'}); }
   return ''; }
 // Dibuja la etiqueta a la resolución de la impresora. off = corrimiento de la impresora (mm), solo al imprimir
-function dsRender(it,c,off={x:0,y:0}){
+// Tipos de código (QR y los demás con bwip-js; Code 128 sigue igual que antes)
+const BC_LIST=[['code128','Code 128'],['qrcode','QR'],['code39','Code 39'],['datamatrix','DataMatrix'],['pdf417','PDF417'],['ean13','EAN-13'],['ean8','EAN-8'],['upca','UPC-A'],['itf14','ITF-14'],['code93','Code 93'],['codabar','Codabar'],['azteccode','Aztec']];
+const BC2D=new Set(['qrcode','datamatrix','pdf417','azteccode']);
+const bcName=id=>(BC_LIST.find(x=>x[0]===id)||[id,id])[1];
+const bwipCache=new Map();
+function bwipBar(bcid,text){ const k=bcid+'\u0001'+text; if(bwipCache.has(k)) return bwipCache.get(k); const cv=document.createElement('canvas'); let r;
+  try{ const o={bcid,text,scale:1,includetext:false,paddingwidth:0,paddingheight:0,backgroundcolor:'FFFFFF'}; if(!BC2D.has(bcid)) o.height=4; if(bcid==='qrcode') o.eclevel='M'; bwipjs.toCanvas(cv,o); r={cv}; }catch(e){ r={err:String(e.message||e)}; }
+  if(bwipCache.size>500) bwipCache.clear(); bwipCache.set(k,r); return r; }
+// Etiqueta personalizada con otro tipo de código: se arma un diseño al vuelo del tamaño de la etiqueta
+function bcEls(type,c){ const W=+c.w||50, H=+c.h||25;
+  if(type==='qrt') return [{t:'bar',bcid:'qrcode',f:'c',x:1,y:1,w:H-2,h:H-2,al:'l'},{t:'text',f:'c',x:H,y:1,w:W-H-1,pt:14,b:1,al:'l',lines:4,fit:1}];
+  if(BC2D.has(type)) return [{t:'bar',bcid:type,f:'c',x:1,y:1,w:W-2,h:H-2,al:'c'}];
+  return [{t:'text',f:'c',x:1,y:1.5,w:W-2,pt:12,al:'c',lines:1,fit:1},{t:'bar',bcid:type,f:'c',x:1,y:7,w:W-2,h:H-9,al:'c'}]; }
+function dsRender(it,c,off={x:0,y:0},els=S.ds){
   const dpm=c.dpi/25.4, W=Math.round(c.w*dpm), H=Math.round(c.h*dpm), cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   const g=cv.getContext('2d',{willReadFrequently:true}); g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.fillStyle='#000'; g.strokeStyle='#000'; g.imageSmoothingEnabled=false;
   g.save(); g.translate(Math.round(off.x*dpm),Math.round(off.y*dpm));
-  for(const e of S.ds){ const x=Math.round(e.x*dpm), y=Math.round(e.y*dpm), w=Math.max(4,Math.round((e.w||20)*dpm)), h=Math.max(1,Math.round((e.h||3)*dpm));
+  for(const e of els){ const x=Math.round(e.x*dpm), y=Math.round(e.y*dpm), w=Math.max(4,Math.round((e.w||20)*dpm)), h=Math.max(1,Math.round((e.h||3)*dpm));
     if(e.t==='text'){ const v=dsVal(e,it); let px=Math.max(6,Math.round((e.pt||10)/72*c.dpi)); const fnt=p=>`${e.b?700:400} ${p}px Arial, Inter, sans-serif`;
       const wrap=p=>{ g.font=fnt(p); const out=[]; let cur=''; for(const word of String(v).split(/\s+/)){ const t=cur?cur+' '+word:word; if(g.measureText(t).width<=w||!cur) cur=t; else { out.push(cur); cur=word; } } if(cur) out.push(cur); return out; };
       let L=wrap(px); const maxL=Math.max(1,e.lines||1);
@@ -2583,6 +2599,9 @@ function dsRender(it,c,off={x:0,y:0}){
       const tx=e.al==='r'?x+w:e.al==='c'?x+w/2:x; L.forEach((l,i)=>g.fillText(l,tx,y+i*Math.round(px*1.08),w));
       e._bb=[x,y,w,Math.max(px,L.length*Math.round(px*1.08))]; }
     else if(e.t==='bar'){ const code=dsVal(e,it); e._bb=[x,y,w,h]; if(!code) continue;
+      if(e.bcid&&e.bcid!=='code128'&&window.bwipjs){ const bc=bwipBar(e.bcid,code); if(bc.err){ g.font=`${Math.max(12,Math.round(h/6))}px Arial`; g.textBaseline='top'; g.fillText('No válido para '+bcName(e.bcid),x,y,w); continue; }
+        const cv2=bc.cv, two=BC2D.has(e.bcid); let f,dw,dh; if(two){ f=Math.max(1,Math.floor(Math.min(w/cv2.width,h/cv2.height))); dw=cv2.width*f; dh=cv2.height*f; } else { f=Math.max(1,Math.floor(w/cv2.width)); dw=cv2.width*f; dh=h; }
+        const bx=e.al==='r'?x+w-dw:e.al==='l'?x:x+Math.round((w-dw)/2), by=two?y+Math.round((h-dh)/2):y; g.drawImage(cv2,0,0,cv2.width,cv2.height,bx,by,dw,dh); continue; }
       try{ const mods=bcMods(code), mod=Math.max(1,Math.floor(w/mods)), bc=document.createElement('canvas');
         JsBarcode(bc,code,{format:'CODE128',width:mod,height:h,displayValue:false,margin:0,background:'#fff',lineColor:'#000'});
         const bx=e.al==='r'?x+w-bc.width:e.al==='l'?x:x+Math.round((w-bc.width)/2); g.drawImage(bc,bx,y); }catch{ g.font=`${Math.round(h/3)}px Arial`; g.fillText('código no válido para barra',x,y); } }
@@ -2593,7 +2612,7 @@ function dsRender(it,c,off={x:0,y:0}){
   // Blanco y negro puro, igual que la impresora
   const id=g.getImageData(0,0,W,H), d=id.data; for(let i=0;i<d.length;i+=4){ const k=(d[i]+d[i+1]+d[i+2])/3<150?0:255; d[i]=d[i+1]=d[i+2]=k; d[i+3]=255; } g.putImageData(id,0,0);
   return cv; }
-function dsGF(it,c){ const cv=dsRender(it,c,{x:0,y:+c.dy||0}), W=cv.width, H=cv.height, d=cv.getContext('2d').getImageData(0,0,W,H).data, bpr=Math.ceil(W/8); let hex='';
+function dsGF(it,c,els){ const cv=dsRender(it,c,{x:0,y:+c.dy||0},els||S.ds), W=cv.width, H=cv.height, d=cv.getContext('2d').getImageData(0,0,W,H).data, bpr=Math.ceil(W/8); let hex='';
   for(let y=0;y<H;y++) for(let b=0;b<bpr;b++){ let v=0; for(let i=0;i<8;i++){ const x=b*8+i; if(x<W&&d[(y*W+x)*4]===0) v|=128>>i; } hex+=(v<16?'0':'')+v.toString(16).toUpperCase(); }
   return `^GFA,${bpr*H},${bpr*H},${bpr},${hex}`; }
 // --- Editor ---
@@ -2604,11 +2623,12 @@ function dsDraw(){ const c=prCfg(), cv=dsRender(dsSample(),c), out=$('dsCv'), k=
   const e=S.ds[S.dsSel]; if(e&&e._bb){ const [x,y,w,h]=e._bb; g.strokeStyle='#1d4ed8'; g.lineWidth=Math.max(2,k); g.setLineDash([6,4]); g.strokeRect(x*k,y*k,w*k,h*k); g.setLineDash([]); }
   out._k=k; dsProps(); }
 function dsProps(){ const e=S.ds[S.dsSel], P=$('dsProps'); if(!e){ P.innerHTML='<p class="small" style="margin:0">Toca un elemento de la etiqueta para moverlo o cambiarlo, o agrega uno abajo.</p>'; return; }
-  const kind={text:'Texto',bar:'Código de barras',img:'Imagen',line:'Línea',box:'Recuadro'}[e.t];
-  const fld=(e.t==='text'||e.t==='bar')?`<div><label for="dsF">Contenido</label><select id="dsF">${Object.entries(DS_FIELDS).filter(([k])=>e.t==='text'||k==='c'||k==='loc'||k==='fix').map(([k,l])=>`<option value="${k}" ${e.f===k?'selected':''}>${l}</option>`).join('')}</select></div>`:'';
+  const kind={text:'Texto',bar:'Código: '+bcName(e.bcid||'code128'),img:'Imagen',line:'Línea',box:'Recuadro'}[e.t];
+  const fld=(e.t==='text'||e.t==='bar')?`<div><label for="dsF">Contenido</label><select id="dsF">${Object.entries(DS_FIELDS).filter(([k])=>e.t==='text'||BC2D.has(e.bcid)||k==='c'||k==='loc'||k==='fix').map(([k,l])=>`<option value="${k}" ${e.f===k?'selected':''}>${l}</option>`).join('')}</select></div>`:'';
+  const bct=e.t==='bar'?`<div><label for="dsBc">Tipo de código</label><select id="dsBc">${BC_LIST.map(([v,l])=>`<option value="${v}" ${(e.bcid||'code128')===v?'selected':''}>${l}</option>`).join('')}</select></div>`:'';
   const fix=e.f==='fix'?`<div><label for="dsTxt">Texto</label><input id="dsTxt" value="${esc(e.txt||'')}"></div>`:'';
   const rng=(id,lab,v,min,max,st)=>`<div><label for="${id}">${lab}: <b id="${id}V">${v}</b></label><input type="range" id="${id}" min="${min}" max="${max}" step="${st}" value="${v}" style="width:100%"></div>`;
-  P.innerHTML=`<b>${kind}</b>${fld}${fix}
+  P.innerHTML=`<b>${kind}</b>${bct}${fld}${fix}
     ${e.t==='text'?rng('dsPt','Tamaño (pt)',e.pt||10,6,40,1)+`<div class="row"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dsB" ${e.b?'checked':''}> Negrita</label><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dsFit" ${e.fit?'checked':''}> Achicar si no cabe</label></div>`+rng('dsLines','Líneas',e.lines||1,1,4,1):''}
     ${e.t!=='line'||1?rng('dsW','Ancho (mm)',e.w||20,2,+prCfg().w||50,0.5):''}
     ${['bar','img','box'].includes(e.t)?rng('dsH','Alto (mm)',e.h||5,1,+prCfg().h||25,0.5):''}
@@ -2618,6 +2638,7 @@ function dsProps(){ const e=S.ds[S.dsSel], P=$('dsProps'); if(!e){ P.innerHTML='
     <p class="small" style="margin:0;text-align:center">Posición ${(+e.x).toFixed(1)} × ${(+e.y).toFixed(1)} mm · también puedes arrastrarlo</p>
     <div class="row"><button type="button" id="dsDup" style="flex:1">Duplicar</button><button type="button" id="dsDel" style="flex:1">Quitar</button></div>`;
   const on=(id,fn)=>{ const el=$(id); if(el) el.oninput=el.onchange=()=>{ fn(el); const vv=$(id+'V'); if(vv) vv.textContent=el.value; dsSave(); dsDraw(); }; };
+  on('dsBc',el=>{ const was=BC2D.has(e.bcid); e.bcid=el.value; if(BC2D.has(e.bcid)&&!was){ const s2=Math.min((+prCfg().h||25)-2,20); e.w=e.h=s2; e.al='l'; } if(!BC2D.has(e.bcid)&&was){ e.w=(+prCfg().w||50)-2; e.h=9; e.al='c'; } setTimeout(dsProps,0); });
   on('dsF',el=>{ e.f=el.value; }); on('dsTxt',el=>{ e.txt=el.value; }); on('dsPt',el=>{ e.pt=+el.value; }); on('dsB',el=>{ e.b=el.checked?1:0; }); on('dsFit',el=>{ e.fit=el.checked?1:0; });
   on('dsLines',el=>{ e.lines=+el.value; }); on('dsW',el=>{ e.w=+el.value; }); on('dsH',el=>{ e.h=+el.value; }); on('dsLw',el=>{ e.lw=+el.value; });
   P.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{ e.al=b.dataset.al; dsSave(); dsDraw(); });
@@ -2627,7 +2648,7 @@ function dsProps(){ const e=S.ds[S.dsSel], P=$('dsProps'); if(!e){ P.innerHTML='
 }
 function dsAdd(t,f){ const c=prCfg(), W=+c.w||50; let e;
   if(t==='text') e={t,f:f||'fix',txt:f?'':'TEXTO',x:1,y:1,w:W-2,pt:f==='d'?8:11,al:'c',lines:f==='d'?2:1,fit:1};
-  if(t==='bar') e={t,f:'c',x:1,y:6,w:W-2,h:9,al:'c'};
+  if(t==='bar') e=BC2D.has(f)?{t,f:'c',bcid:f,x:1,y:1,w:Math.min((+c.h||25)-2,20),h:Math.min((+c.h||25)-2,20),al:'l'}:{t,f:'c',bcid:f||'code128',x:1,y:6,w:W-2,h:9,al:'c'};
   if(t==='line') e={t,x:1,y:+c.h/2||12,w:W-2,lw:0.3};
   if(t==='box') e={t,x:0.5,y:0.5,w:W-1,h:(+c.h||25)-1,lw:0.3};
   S.ds.push(e); S.dsSel=S.ds.length-1; dsSave(); dsDraw(); }

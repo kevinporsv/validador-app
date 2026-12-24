@@ -13,6 +13,7 @@ def sub(pat, rep):
 sub(r'<link rel="preconnect" href="https://fonts\.googleapis\.com">\s*', '')
 sub(r'<link href="https://fonts\.googleapis\.com/css2[^"]*" rel="stylesheet">', '<link rel="stylesheet" href="fonts/fonts.css">')
 sub(r'<script src="https://cdnjs\.cloudflare\.com/ajax/libs/jsbarcode/[^"]*"></script>', '<script src="vendor/JsBarcode.all.min.js"></script>')
+sub(r'<script src="https://cdn\.jsdelivr\.net/npm/bwip-js@[^"]*"></script>', '<script src="vendor/bwip-js-min.js"></script>')
 sub(r'<script src="engine\.js"></script>',
     '<script src="firebase-config.js"></script>\n<script src="vendor/firebase-app-compat.js"></script>\n'
     '<script src="vendor/firebase-auth-compat.js"></script>\n<script src="vendor/firebase-firestore-compat.js"></script>\n'
