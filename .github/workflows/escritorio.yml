@@ -42,7 +42,7 @@ jobs:
       - name: Instalar
         if: steps.v.outputs.existe != '1'
         shell: bash
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --omit=optional
 
       - name: Compilar .exe
         if: steps.v.outputs.existe != '1'
