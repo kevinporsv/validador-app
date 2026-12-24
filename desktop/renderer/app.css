@@ -86,3 +86,6 @@ dialog::backdrop{background:#0f172a66}
 #apList{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #apList label{flex-direction:row;align-items:center;gap:6px;font-weight:500;font-size:13px}
 #apList small{color:var(--mute)}
+
+.mini{border-collapse:collapse}.mini th,.mini td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+body.recv .tabs::after{content:'● Recibiendo del teléfono';margin-left:auto;align-self:center;color:var(--ok);font-size:12px;font-weight:600;padding-right:8px}

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('escritorio', {
   imprimirUsb: (impresora, datos) => ipcRenderer.invoke('imprimirUsb', { impresora, datos }),
   imprimirRed: (ip, puerto, datos, consulta) => ipcRenderer.invoke('imprimirRed', { ip, puerto, datos, consulta }),
   imprimirDriver: (impresora, paginas, anchoMm, altoMm) => ipcRenderer.invoke('imprimirDriver', { impresora, paginas, anchoMm, altoMm }),
+  guardarPdf: (paginas, anchoMm, altoMm, nombre) => ipcRenderer.invoke('guardarPdf', { paginas, anchoMm, altoMm, nombre }),
   leer: n => ipcRenderer.invoke('leer', n),
   guardar: (n, v) => ipcRenderer.invoke('guardar', n, v),
   exportar: (nombre, texto) => ipcRenderer.invoke('exportar', { nombre, texto }),

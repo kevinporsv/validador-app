@@ -448,7 +448,8 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <p class="small" style="margin:0">Imprime desde el teléfono sin pasar por la PC. Funciona con impresoras de etiquetas ZPL (Zebra y compatibles) o TSPL (TSC, Xprinter, 3nStar…) por red o Bluetooth.</p>
     <div class="map">
       <div><label for="prLang">Lenguaje</label><select id="prLang"><option value="zpl">ZPL (Zebra y compatibles)</option><option value="tspl">TSPL (TSC, Xprinter, 3nStar…)</option></select></div>
-      <div><label for="prConn">Conexión</label><select id="prConn"><option value="tcp">Red (Wi-Fi o cable)</option><option value="bt">Bluetooth</option></select></div>
+      <div><label for="prConn">Conexión</label><select id="prConn"><option value="tcp">Red (Wi-Fi o cable)</option><option value="bt">Bluetooth</option><option value="pc">La PC con la impresora (por internet)</option></select></div>
+      <p id="prPcBox" class="small hide" style="margin:0">Las etiquetas se mandan al programa <b>Etiquetas TRADER</b> de la PC, que las imprime en su impresora USB. En la PC: pestaña “Conexión con la app” › encender <b>Recibir impresiones de los teléfonos</b>, con el mismo código de equipo. Si en el teléfono eliges “Imprimir con mi diseño”, la PC usa ese diseño; si no, usa el que esté elegido en la PC.</p>
       <div id="prIpBox"><label for="prIp">IP de la impresora</label><input id="prIp" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"></div>
       <div id="prPortBox"><label for="prPort">Puerto</label><input id="prPort" type="number" value="9100" inputmode="numeric"></div>
       <div id="prBtBox" class="hide"><label for="prBt">Impresora Bluetooth (emparejada)</label><select id="prBt"><option value="">Toca “Buscar Bluetooth”</option></select></div>
@@ -619,6 +620,9 @@ mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
       <button type="button" data-add="text:q">Existencia</button><button type="button" data-add="text:date">Fecha</button><button type="button" data-add="text:by">Quién</button><button type="button" data-add="text">Texto fijo</button>
       <button type="button" data-add="img">Imagen / logo</button><button type="button" data-add="line">Línea</button><button type="button" data-add="box">Recuadro</button></div>
       <input type="file" id="dsImgIn" accept="image/*" class="hide"></div>
+    <details class="card" style="margin:0" id="dsShBox"><summary style="font-weight:600;min-height:40px;display:flex;align-items:center">Diseños compartidos con la PC</summary>
+      <p class="small">Los diseños hechos en el programa de la PC aparecen aquí. También puedes mandar el tuyo a la PC y a los demás teléfonos del equipo.</p>
+      <div id="dsShList"></div><div class="row" style="margin-top:8px"><button type="button" id="dsShLoad" style="flex:1">Actualizar</button><button type="button" class="pri" id="dsShare" style="flex:1">Compartir este diseño</button></div></details>
     <label style="display:flex;gap:10px;align-items:center;min-height:48px;font-weight:600"><input type="checkbox" id="dsUse"> Imprimir todas las etiquetas con este diseño</label>
     <button type="button" id="dsTest">Imprimir una de prueba</button>
   </div>
@@ -1995,7 +1999,8 @@ $('luPrint').onclick=async()=>{ const {list,err}=luList(); if(err||!list.length)
 /* ---------- impresora directa (app Android) ---------- */
 const PR_DEF={lang:'zpl',conn:'tcp',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50,h:25,opt:'desc',across:1,gap:2.5,ml:2};
 const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
-const prReady=()=>{ const c=prCfg(); return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
+const prReady=()=>{ const c=prCfg(); if(c.conn==='pc') return !!S.db; return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
+const prAcrossN=()=>prCfg().conn==='pc'?1:Math.max(1,+prCfg().across||1);
 const ascii=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?');
 // Módulos de un Code 128 en modo automático (como ^BC…A): tramos de 4+ dígitos van de 2 en 2 (subconjunto C)
 const bcMods=code=>{ const t=String(code); let i=0, n=1, set=''; // n = inicio
@@ -2112,6 +2117,7 @@ window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window
 async function printItems(items){
   if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
   const c=prCfg(), total=items.reduce((a,b)=>a+Math.max(1,b.n||1),0);
+  if(c.conn==='pc') return pcSend(items,total);
   try{ await document.fonts?.load(`400 34px Inter`); await document.fonts?.load(`700 34px Inter`); }catch{}
   if(c.opt==='design'){ if(c.lang!=='zpl'){ status('Tu diseño solo se imprime en impresoras ZPL (como la Honeywell).','bad'); return false; } await dsPreload(); }
   const data=buildPrint(items,c);
@@ -2144,14 +2150,14 @@ async function pqPrint(slots){ if(!slots.length) return true;
 async function queueAdd(items,auto){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
   for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null,bc:it.bc||''});
-  const across=Math.max(1,+prCfg().across||1);
+  const across=prAcrossN();
   if(auto){ const full=Math.floor(S.pq.length/across)*across; if(full){ const send=S.pq.slice(0,full); S.pq=S.pq.slice(full); pqSave(); if(!await pqPrint(send)){ S.pq=[...send,...S.pq]; pqSave(); } return; } }
   pqSave(); status(`${S.pq.length} ${S.pq.length===1?'etiqueta':'etiquetas'} en la lista. Añade más o toca Imprimir.`,'ok');
 }
 async function printNow(items=[]){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
   for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null,bc:it.bc||''});
-  const orig=S.pq.slice(), send=orig.slice(); if(!send.length) return; const across=Math.max(1,+prCfg().across||1);
+  const orig=S.pq.slice(), send=orig.slice(); if(!send.length) return; const across=prAcrossN();
   while(send.length%across){ const l=send[send.length-1]; send.push({...l,id:null}); }
   S.pq=[]; pqSave(); if(!await pqPrint(send)){ S.pq=orig; pqSave(); }
 }
@@ -2199,7 +2205,7 @@ $('cusAdd').onclick=async()=>{ const it=cusItem(); if(!it) return; if(!prReady()
 $('cusPrint').onclick=()=>{ const it=cusItem(); if(it) printNow([it]); };
 function prLoad(){ const c=prCfg(); $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
-function prConnUI(){ const bt=$('prConn').value==='bt'; $('prIpBox').classList.toggle('hide',bt); $('prPortBox').classList.toggle('hide',bt); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); }
+function prConnUI(){ const v=$('prConn').value, bt=v==='bt', pc=v==='pc'; $('prIpBox').classList.toggle('hide',bt||pc); $('prPortBox').classList.toggle('hide',bt||pc); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); $('prPcBox').classList.toggle('hide',!pc); }
 function prVis(){ const r=prReady(); $('btnPrint').classList.toggle('hide',!r); $('luPrint').classList.toggle('hide',!r); }
 $('prConn').onchange=prConnUI;
 function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelectorAll('.prMulti').forEach(e=>e.classList.toggle('hide',!m)); const lm=$('prOpt').value==='lm'; document.querySelectorAll('.prLmBox').forEach(e=>e.classList.toggle('hide',!lm)); }
@@ -2318,6 +2324,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['7.3','Imprimir en la PC: en Impresora directa elige “La PC con la impresora” y las etiquetas salen en el programa Etiquetas TRADER. Diseños compartidos entre la PC y los teléfonos'],
   ['7.2','Tipos de código: en Impresión personalizada y en Diseño de etiqueta ahora eliges QR, Code 39, DataMatrix, PDF417, EAN-13, UPC-A y más'],
   ['7.1','Buscar con parte del código y parte de la descripción juntos (ej. “M79F tijera”, “52R00 amort”)'],
   ['7.0','Buscar: “+ Añadir a la lista” en cada resultado para juntar varios y luego imprimirlos todos de una vez'],
@@ -2533,6 +2540,39 @@ $('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!car
     if(kb){ const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)) setTimeout(()=>a.scrollIntoView({block:a.id==='bq'?'start':'center'}),60); } };
   vv.addEventListener('resize',chk); addEventListener('orientationchange',()=>{ base=0; setTimeout(chk,300); }); })();
 $('bq').addEventListener('focus',()=>window.scrollTo(0,0));
+
+// ===== Vínculo con la PC (programa Etiquetas TRADER): mandar a imprimir y diseños compartidos =====
+const PC_PATH='inventarios/_pc';
+async function pcSend(items,total){
+  if(!S.db){ status('Sin conexión a la nube: no se puede mandar a la PC.','bad'); return false; }
+  const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),q:(()=>{ const ks=S.ix?S.ix.byKey.get(E.key(i.c)):null; const r=ks&&ks.length?S.ix.rows[ks[0]]:null; return r?.q??''; })()}));
+  if(!lst.length){ status('Las imágenes se imprimen solo con impresora directa, no por la PC.','bad'); return false; }
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6), c=prCfg();
+  const job={id,t:Date.now(),by:$('who').value||'',estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null};
+  try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set(job); }catch(e){ status('No se pudo mandar a la PC: '+(e.message||e),'bad'); return false; }
+  status(`${total} etiquetas mandadas a la PC. Esperando que las imprima…`,'ok'); prSound('sent'); pcWatch(id,total); return true; }
+async function pcWatch(id,total){ const t0=Date.now(); let last='';
+  while(Date.now()-t0<120000){ await new Promise(r=>setTimeout(r,2500));
+    try{ const sn=await S.db.doc(`${PC_PATH}/trabajos/${id}`).get(); if(!sn.exists) return; const j=sn.data();
+      if(j.estado==='impreso'){ status(`✓ La PC imprimió las ${total} etiquetas.`,'ok'); prSound('done'); return; }
+      if(j.estado==='error'){ status('La PC no pudo imprimir: '+(j.err||'error'),'bad'); prSound('err'); return; }
+      if(j.estado==='imprimiendo'&&last!=='imp'){ last='imp'; status(`La PC está imprimiendo ${total} etiquetas…`,'ok'); } }catch{} }
+  status('La PC no ha respondido. Revisa que el programa esté abierto con “Recibir impresiones de los teléfonos” encendido; se imprimirán cuando se abra.','bad'); }
+// Diseños compartidos entre la PC y los teléfonos
+async function dsShList(){ const box=$('dsShList'); if(!S.db){ box.innerHTML='<p class="small">Sin conexión a la nube.</p>'; return; }
+  box.innerHTML='<p class="small">Cargando…</p>';
+  try{ const sn=await S.db.collection(`${PC_PATH}/disenos`).get(); S.dsSh=sn.docs.map(d=>d.data()).sort((a,b)=>(b.t||0)-(a.t||0));
+    box.innerHTML=S.dsSh.length?S.dsSh.map((x,i)=>`<div class="row" style="align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><div style="flex:1"><b>${esc(x.nombre||'Diseño')}</b><div class="small">${esc(x.de||'')} · ${esc(x.w||'?')}×${esc(x.h||'?')} mm</div></div><button type="button" data-dsh="${i}">Usar</button></div>`).join(''):'<p class="small">Todavía no hay diseños compartidos.</p>';
+  }catch(e){ box.innerHTML=`<p class="small">No se pudo leer: ${esc(e.message||e)}</p>`; } }
+$('dsShList').onclick=e=>{ const b=e.target.closest('[data-dsh]'); if(!b) return; const x=S.dsSh[+b.dataset.dsh]; if(!x) return;
+  try{ S.ds=JSON.parse(x.els).map(e=>{ const o={...e}; delete o.rot; delete o.cond; return o; }); }catch{ return status('El diseño compartido está dañado.','bad'); }
+  S.dsSel=-1; dsSave(); dsPreload().then(dsDraw); dsDraw(); const c=prCfg();
+  status(`Diseño “${x.nombre}” listo.${x.w&&(+x.w!==+c.w||+x.h!==+c.h)?` Se hizo para ${x.w}×${x.h} mm y tu etiqueta es ${c.w}×${c.h} mm.`:''}`,'ok'); };
+$('dsShare').onclick=async()=>{ if(!S.db) return status('Sin conexión a la nube.','bad');
+  const nm=await askText('Compartir diseño','Nombre para este diseño','Diseño de '+($('who').value||'teléfono')); if(!nm) return; const c=prCfg();
+  const id='tel_'+nm.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w]+/g,'_').slice(0,40);
+  try{ await S.db.doc(`${PC_PATH}/disenos/${id}`).set({id,nombre:nm,w:c.w,h:c.h,els:JSON.stringify(S.ds.map(({_bb,...e})=>e)),t:Date.now(),de:$('who').value||'Teléfono'}); status(`✓ “${nm}” compartido con la PC y los demás teléfonos.`,'ok'); dsShList(); }catch(e){ status('No se pudo compartir: '+(e.message||e),'bad'); } };
+$('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if($('dsShBox').open) dsShList(); });
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
@@ -2550,7 +2590,7 @@ status('Conectando…');
 })();
 
 // ===== Diseño de etiqueta: el usuario arma la etiqueta y todas se imprimen así (lo que ve es lo que sale) =====
-const DS_FIELDS={c:'Código',d:'Descripción',loc:'Ubicación',q:'Existencia',date:'Fecha',by:'Quién',fix:'Texto fijo'};
+const DS_FIELDS={c:'Código',d:'Descripción',loc:'Ubicación',q:'Existencia',date:'Fecha',by:'Quién',fix:'Texto fijo',tpl:'Texto con campos'};
 const DS_TPL={
   lm:{name:'Como LabelMatrix',els:[{t:'text',f:'c',x:1,y:2.5,w:48,pt:12,al:'c',lines:1,fit:1},{t:'bar',f:'c',x:1,y:8,w:48,h:10.9,al:'c'}]},
   desc:{name:'Con descripción',els:[{t:'text',f:'c',x:1,y:1,w:48,pt:11,b:1,al:'c',lines:1,fit:1},{t:'bar',f:'c',x:1,y:5.5,w:48,h:9,al:'c'},{t:'text',f:'d',x:1,y:15.5,w:48,pt:8,al:'c',lines:2}]},
@@ -2562,6 +2602,7 @@ const dsSave=()=>lsSet('design',S.ds);
 function dsLoadImg(src){ return new Promise(r=>{ if(S.dsImg.has(src)&&S.dsImg.get(src).complete) return r(); const im=new Image(); im.onload=()=>r(); im.onerror=()=>r(); im.src=src; S.dsImg.set(src,im); }); }
 async function dsPreload(){ await Promise.all(S.ds.filter(e=>e.t==='img'&&e.src).map(e=>dsLoadImg(e.src))); }
 function dsVal(e,it){ if(e.f==='fix') return e.txt||'';
+  if(e.f==='tpl') return String(e.txt||'').replace(/\{(\w+)(?::([^}|]*))?(?:\|[^}]*)?\}/g,(m,k,fmt)=>{ const kk={c:'c',d:'d',loc:'loc',q:'q',by:'by',fecha:'date'}[k]; if(!kk) return ''; if(kk==='q'){ const v=dsVal({f:'q'},it); return v.replace(/^Exist\. /,''); } return dsVal({f:kk},it); });
   const row=S.ix?((S.ix.byKey.get(E.key(it.c))||[]).map(i=>S.ix.rows[i]).find(r=>r.c===it.c)||S.ix.rows[(S.ix.byKey.get(E.key(it.c))||[])[0]]):null;
   const reg=it.id&&S.reg?S.reg.get(it.id):null;
   if(e.f==='c') return String(it.c||''); if(e.f==='d') return it.d||row?.d||'';
@@ -2622,7 +2663,7 @@ function dsProps(){ const e=S.ds[S.dsSel], P=$('dsProps'); if(!e){ P.innerHTML='
   const kind={text:'Texto',bar:'Código: '+bcName(e.bcid||'code128'),img:'Imagen',line:'Línea',box:'Recuadro'}[e.t];
   const fld=(e.t==='text'||e.t==='bar')?`<div><label for="dsF">Contenido</label><select id="dsF">${Object.entries(DS_FIELDS).filter(([k])=>e.t==='text'||BC2D.has(e.bcid)||k==='c'||k==='loc'||k==='fix').map(([k,l])=>`<option value="${k}" ${e.f===k?'selected':''}>${l}</option>`).join('')}</select></div>`:'';
   const bct=e.t==='bar'?`<div><label for="dsBc">Tipo de código</label><select id="dsBc">${BC_LIST.map(([v,l])=>`<option value="${v}" ${(e.bcid||'code128')===v?'selected':''}>${l}</option>`).join('')}</select></div>`:'';
-  const fix=e.f==='fix'?`<div><label for="dsTxt">Texto</label><input id="dsTxt" value="${esc(e.txt||'')}"></div>`:'';
+  const fix=e.f==='fix'||e.f==='tpl'?`<div><label for="dsTxt">${e.f==='tpl'?'Texto con campos {c} {d} {loc} {q} {fecha}':'Texto'}</label><input id="dsTxt" value="${esc(e.txt||'')}"></div>`:'';
   const rng=(id,lab,v,min,max,st)=>`<div><label for="${id}">${lab}: <b id="${id}V">${v}</b></label><input type="range" id="${id}" min="${min}" max="${max}" step="${st}" value="${v}" style="width:100%"></div>`;
   P.innerHTML=`<b>${kind}</b>${bct}${fld}${fix}
     ${e.t==='text'?rng('dsPt','Tamaño (pt)',e.pt||10,6,40,1)+`<div class="row"><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dsB" ${e.b?'checked':''}> Negrita</label><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="dsFit" ${e.fit?'checked':''}> Achicar si no cabe</label></div>`+rng('dsLines','Líneas',e.lines||1,1,4,1):''}

@@ -100,6 +100,15 @@ ipcMain.handle('imprimirDriver', async (e, { impresora, paginas, anchoMm, altoMm
   return new Promise((ok, mal) => w.webContents.print({ silent: true, deviceName: impresora, printBackground: true, margins: { marginType: 'none' }, pageSize: { width: Math.round(anchoMm * 1000), height: Math.round(altoMm * 1000) } }, (bien, err) => { w.destroy(); bien ? ok('OK') : mal(new Error(err || 'falló')); }));
 });
 
+// Guardar las etiquetas como PDF (cada fila es una página del tamaño de la tira)
+ipcMain.handle('guardarPdf', async (e, { paginas, anchoMm, altoMm, nombre }) => {
+  const r = await dialog.showSaveDialog({ defaultPath: nombre, filters: [{ name: 'PDF', extensions: ['pdf'] }] }); if (r.canceled) return false;
+  const w = new BrowserWindow({ show: false });
+  const html = `<!doctype html><html><head><style>@page{size:${anchoMm}mm ${altoMm}mm;margin:0}html,body{margin:0}img{display:block;width:${anchoMm}mm;height:${altoMm}mm;page-break-after:always;image-rendering:pixelated}</style></head><body>${paginas.map(p => `<img src="${p}">`).join('')}</body></html>`;
+  const tmp = path.join(os.tmpdir(), `etq_${Date.now()}.html`); fs.writeFileSync(tmp, html); await w.loadFile(tmp);
+  const pdf = await w.webContents.printToPDF({ pageSize: { width: anchoMm / 25.4, height: altoMm / 25.4 }, margins: { marginType: 'none' }, printBackground: true });
+  w.destroy(); try { fs.unlinkSync(tmp); } catch (x) { } fs.writeFileSync(r.filePath, pdf); shell.openPath(r.filePath); return true;
+});
 // Guardar y leer datos del programa (diseños, ajustes) en la carpeta del usuario
 ipcMain.handle('leer', (e, nombre) => { try { return JSON.parse(fs.readFileSync(archivo(nombre + '.json'), 'utf8')); } catch (x) { return null; } });
 ipcMain.handle('guardar', (e, nombre, valor) => { fs.mkdirSync(DATOS(), { recursive: true }); fs.writeFileSync(archivo(nombre + '.json'), JSON.stringify(valor, null, 1)); return true; });

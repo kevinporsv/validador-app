@@ -12,6 +12,7 @@
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="imprimir" class="on">Imprimir</button>
     <button type="button" role="tab" data-tab="diseno">Diseño</button>
+    <button type="button" role="tab" data-tab="historial">Historial</button>
     <button type="button" role="tab" data-tab="impresora">Impresora</button>
     <button type="button" role="tab" data-tab="app">Conexión con la app</button>
   </nav>
@@ -80,7 +81,11 @@
           <label class="chk"><input type="checkbox" id="fSel" checked> Todas</label>
         </div>
         <div class="row">
-          <label>Etiquetas por fila <select id="porFila"><option value="1">1 por fila</option><option value="q">Según cantidad</option></select></label>
+          <label>Ordenar <select id="fSort"><option value="">Como viene</option><option value="loc">Por área</option><option value="c">Por código</option><option value="d">Por descripción</option></select></label>
+          <label class="chk" style="margin-bottom:8px"><input type="checkbox" id="fDup"> Quitar repetidos</label>
+          <label>Etiquetas de cada código <select id="porFila"><option value="1">1 de cada código</option><option value="q">Según la columna Cantidad</option></select></label>
+          <span id="qOpts" class="row hide" style="gap:8px;align-items:flex-end"><label>Máximo por código <input type="number" id="qMax" min="1" placeholder="sin límite" style="width:96px"></label><label class="chk" style="margin-bottom:8px"><input type="checkbox" id="qZero" checked> Saltar los de cantidad 0</label></span>
+          <label>Imprimir de la <input type="number" id="rFrom" min="1" placeholder="1" style="width:76px"></label><label>a la <input type="number" id="rTo" min="1" placeholder="fin" style="width:76px"></label>
         </div>
       </div>
       <div class="tblwrap"><table id="tbl"><thead><tr><th style="width:36px"></th><th>Código a imprimir</th><th>Descripción</th><th>Área</th><th style="width:80px">Cant.</th><th style="width:90px">Etiquetas</th></tr></thead><tbody></tbody></table></div>
@@ -90,11 +95,15 @@
 
   <aside class="side">
     <div class="card">
-      <label>Diseño <select id="pDis"></select></label>
+      <div class="row"><label style="flex:1">Diseño <select id="pDis"></select></label><label style="flex:1">Etiqueta <select id="pStock"></select></label></div>
+      <details id="seBox"><summary>Contador / serie <span class="muted small" id="seNow"></span></summary>
+        <p class="muted small">Pon <code>{serie}</code> en un texto, barra o QR del diseño. Sigue donde quedó la última impresión.</p>
+        <div class="row"><label>Prefijo <input id="sePre" style="width:110px" placeholder="TRD-"></label><label>Próximo <input type="number" id="seNext" min="0" style="width:100px"></label><label>Dígitos <input type="number" id="seDig" min="0" max="12" style="width:70px"></label><label>Paso <input type="number" id="seStep" min="1" style="width:70px"></label></div>
+      </details>
       <div id="prev" class="prev"></div>
       <div class="tot"><b id="totN">0</b> etiquetas · <span id="totF">0</span> filas</div>
       <button type="button" class="big pri" id="goPrint">Imprimir</button>
-      <div class="row"><button type="button" id="goTest" style="flex:1">Imprimir la primera</button><button type="button" id="goZpl" style="flex:1">Ver ZPL</button></div>
+      <div class="row"><button type="button" id="goTest" style="flex:1">Imprimir la primera</button><button type="button" id="goPdf" style="flex:1">Guardar PDF</button><button type="button" id="goZpl" style="flex:1">Ver ZPL</button></div>
       <div id="prog" class="prog hide"><div></div></div>
     </div>
   </aside>
@@ -108,10 +117,19 @@
         <label>Diseño <select id="dSel"></select></label>
         <button type="button" id="dNew">Nuevo</button><button type="button" id="dDup">Duplicar</button><button type="button" id="dRen">Renombrar</button><button type="button" id="dDel">Eliminar</button>
       </div>
-      <div class="row"><button type="button" id="dExp">Exportar…</button><button type="button" id="dImpBtn">Importar…</button><input type="file" id="dImp" accept=".json" class="hide"></div>
+      <div class="row"><button type="button" id="dExp">Exportar…</button><button type="button" id="dImpBtn">Importar…</button><button type="button" id="dShare">Compartir con los teléfonos</button><input type="file" id="dImp" accept=".json" class="hide"></div>
     </div></div>
     <div class="card canvasbox">
-      <div class="row between"><div class="row"><span class="muted small">Probar con:</span><select id="dTry"></select></div><div class="row"><label class="chk"><input type="checkbox" id="dGrid" checked> Cuadrícula 1 mm</label><label>Zoom <input type="range" id="dZoom" min="3" max="12" value="7"></label></div></div>
+      <div class="row" id="dTools" style="gap:6px">
+        <button type="button" data-tool="undo" title="Deshacer (Ctrl+Z)">↶ Deshacer</button><button type="button" data-tool="redo" title="Rehacer (Ctrl+Y)">↷ Rehacer</button>
+        <span class="muted small" style="margin-left:8px">Alinear:</span>
+        <button type="button" data-tool="al-l" title="Izquierda">⇤</button><button type="button" data-tool="al-c" title="Centro horizontal">↔</button><button type="button" data-tool="al-r" title="Derecha">⇥</button>
+        <button type="button" data-tool="al-t" title="Arriba">⤒</button><button type="button" data-tool="al-m" title="Centro vertical">↕</button><button type="button" data-tool="al-b" title="Abajo">⤓</button>
+        <button type="button" data-tool="dist-h" title="Repartir a lo ancho">⇹ ancho</button><button type="button" data-tool="dist-v" title="Repartir a lo alto">⇳ alto</button>
+        <button type="button" data-tool="center-l" title="Centrar en la etiqueta">◎ centrar</button>
+        <label class="chk" style="margin-left:auto">Imán <select id="dSnap"><option value="0">No</option><option value="0.5">0.5 mm</option><option value="1" selected>1 mm</option></select></label>
+      </div>
+      <div class="row between"><div class="row"><span class="muted small">Probar con:</span><select id="dTry"></select><span class="muted small">Mayús+clic: elegir varios</span></div><div class="row"><label class="chk"><input type="checkbox" id="dGrid" checked> Cuadrícula 1 mm</label><label>Zoom <input type="range" id="dZoom" min="3" max="12" value="7"></label></div></div>
       <div class="stage"><canvas id="dCv" tabindex="0" aria-label="Etiqueta: arrastra para mover, flechas para ajustar"></canvas></div>
       <p class="muted small">Arrastra para mover · Esquina azul para cambiar tamaño · Flechas mueven 0.5 mm (Mayús: 2 mm) · Supr quita · Ctrl+D duplica. Lo que ves es lo que sale (blanco y negro, a {dpi} dpi).</p>
     </div>
@@ -142,6 +160,15 @@
   </aside>
 </main>
 
+<!-- ================= HISTORIAL ================= -->
+<main id="t-historial" class="tab hide">
+  <section class="col">
+    <div class="card"><div class="row between"><h2 style="margin:0">Historial de impresiones</h2><div class="row"><input type="search" id="hq" placeholder="Buscar código o archivo" style="width:240px"><button type="button" id="hClear">Borrar historial</button></div></div>
+      <p class="muted small">Cada impresión queda aquí con sus etiquetas. Puedes reimprimirla igual (con el diseño que tenía) o cargarla en Imprimir para elegir cuáles.</p></div>
+    <div class="card grow"><div class="tblwrap"><table id="hTbl"><thead><tr><th>Fecha</th><th>Origen</th><th>Diseño</th><th>Etiquetas</th><th>Estado</th><th style="width:260px"></th></tr></thead><tbody></tbody></table></div></div>
+  </section>
+</main>
+
 <!-- ================= IMPRESORA ================= -->
 <main id="t-impresora" class="tab hide">
   <section class="col narrow">
@@ -157,7 +184,16 @@
       <p class="muted small" id="cHelp">USB: se envían los comandos ZPL directo a la cola de Windows (modo RAW), sin pasar por LabelMatrix. Elige la Honeywell de la lista.</p>
     </div>
     <div class="card">
+      <h2>Modo de impresión</h2>
+      <div class="row wrap">
+        <label class="radio"><input type="radio" name="modo" value="exacto" checked> <span><b>Exacto</b> — sale igual a la vista previa (imagen)</span></label>
+        <label class="radio"><input type="radio" name="modo" value="rapido"> <span><b>Rápido</b> — letras y códigos de la impresora (trabajos grandes)</span></label>
+      </div>
+      <p class="muted small">Rápido manda textos, barras, QR, DataMatrix, líneas y recuadros como comandos de la impresora: el trabajo pesa hasta 20 veces menos. La letra cambia un poco respecto a la vista previa; imágenes y lo que no se puede así sale como imagen.</p>
+    </div>
+    <div class="card">
       <h2>Etiqueta</h2>
+      <div class="row"><label style="flex:1">Tamaños guardados <select id="stSel"></select></label><button type="button" id="stSave">Guardar este tamaño…</button><button type="button" id="stDel">Eliminar</button></div>
       <div class="grid4">
         <label>Ancho (mm) <input type="number" step="0.01" id="eW"></label>
         <label>Alto (mm) <input type="number" step="0.01" id="eH"></label>
@@ -188,6 +224,18 @@
       <label class="chk"><input type="checkbox" id="fbMark" checked> Al imprimir, marcar como impresas en la app</label>
       <label class="chk"><input type="checkbox" id="fbBase" checked> Usar la base del inventario para completar descripciones de los códigos escritos</label>
       <details><summary>Otra configuración de Firebase</summary><textarea id="fbCfg" rows="6" spellcheck="false" placeholder="Pega aquí el firebaseConfig si usan otro proyecto"></textarea></details>
+    </div>
+    <div class="card">
+      <h2>Vínculo con los teléfonos</h2>
+      <label class="chk" style="font-size:15px"><input type="checkbox" id="pcRecv"> <b>Recibir impresiones de los teléfonos</b></label>
+      <p class="muted small">Con esto encendido, en el teléfono aparece “Mandar a la PC” al imprimir: lo que manden sale en la impresora de esta PC, con el diseño elegido aquí (o el del teléfono si lo piden así). Deja este programa abierto. Estado: <b id="pcSt">Apagado</b></p>
+      <table class="mini small" style="width:100%"><thead><tr><th>Hora</th><th>De</th><th>Etiq.</th><th>Estado</th></tr></thead><tbody id="pcJobs"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Diseños compartidos</h2>
+      <p class="muted small">Los diseños que mandes aquí aparecen en el teléfono (Imprimir › Diseño de etiqueta › Diseños compartidos), y los que se compartan desde el teléfono los puedes traer a la PC.</p>
+      <div class="row"><button type="button" class="pri" id="shSend">Compartir el diseño que estoy editando</button><button type="button" id="shRefresh">Actualizar lista</button></div>
+      <div id="shList"><p class="muted">Conecta primero.</p></div>
     </div>
   </section>
 </main>
