@@ -645,7 +645,10 @@ html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:
 .bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;padding:6px 0;min-height:44px;border:0}
 .bnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
 .bnav a[aria-current]{color:var(--blue2);font-weight:700}
-#status{background:transparent}
+#status{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:40;display:none;margin:0 auto;max-width:520px;background:var(--bg);border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:12px;box-shadow:0 10px 30px #0f172a2e;padding:12px 14px;font-size:14px;line-height:1.4;text-align:left;cursor:pointer}
+#status.on{display:block;animation:stIn .18s ease-out}#status[data-k=ok]{border-left-color:var(--ok)}#status[data-k=bad]{border-left-color:var(--bad)}
+@keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+body.kb #status{bottom:12px}
 main section{padding:16px 0 32px}
 .card,.scan,.lastcard{background:var(--bg);border:0;border-radius:16px;box-shadow:var(--shadow)}
 .scan{padding:16px;gap:12px}
@@ -761,7 +764,8 @@ window.__app={S};
 
 /* ---------- utilidades ---------- */
 function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':'var(--mute)';
-  if(document.documentElement.classList.contains('en-pc')){ clearTimeout(S.stT); el.classList.toggle('on',!!msg); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?12000:6000); }
+  // Avisos flotantes (teléfono y PC): se quitan solos; tocarlos los cierra; los de “…” (en proceso) se quedan hasta el resultado
+  clearTimeout(S.stT); el.classList.toggle('on',!!msg); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?10000:5000);
   if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); } }
 // Pantalla de carga: se va cuando la base está lista, si no hay base, si hay un error, o a los 25 s
 function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('splash'); if(!sp) return; sp.classList.add('out'); setTimeout(()=>sp.remove(),400); }
@@ -2470,6 +2474,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.1','Avisos flotantes también en el teléfono: aparecen sobre el menú de abajo y se quitan solos (o tocándolos)'],
   ['9.0','En la PC, los avisos aparecen arriba a la derecha y se quitan solos'],
   ['8.9','Menú de abajo ordenado otra vez (5 botones) y Reportes más compacto en pantallas chicas'],
   ['8.8','En la PC: botones de Buscar ordenados, indicadores del Registro en una fila y Reportes a lo ancho'],
@@ -2795,6 +2800,7 @@ $('phList').onclick=async e=>{ const b=e.target.closest('[data-ph]'); if(!b) ret
   catch(err){ status('No se pudo mandar: '+(err.message||err),'bad'); } };
 window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/phist'&&!S.phHist.length) phLoad(); });
 if(EN_PC){ $('phCard').classList.add('hide'); const o=document.querySelector('#prConn option[value="pc"]'); if(o) o.textContent='Esta PC (la impresora de Validador Etiquetas)'; document.documentElement.classList.add('en-pc'); }
+$('status').addEventListener('click',()=>$('status').classList.remove('on'));
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
