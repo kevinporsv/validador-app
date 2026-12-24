@@ -1,6 +1,6 @@
 {
-  "versionCode": 64,
-  "versionName": "7.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.6/validador.apk",
-  "notas": "Aviso al iniciar sesión en un acceso sin inventarios (app 7.6, escritorio 1.5.1)"
+  "versionCode": 65,
+  "versionName": "7.7",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v7.7/validador.apk",
+  "notas": "App 7.7: Olvidé el PIN (con la clave del inventario) y quién puso el PIN"
 }
