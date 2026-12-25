@@ -1,6 +1,6 @@
 {
-  "versionCode": 81,
-  "versionName": "9.2.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.2.1/validador.apk",
-  "notas": "App 9.2.1: el selector de archivos acepta PDF"
+  "versionCode": 82,
+  "versionName": "9.2.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.2.2/validador.apk",
+  "notas": "App 9.2.2: sin avisos flotantes sobre la pantalla de carga"
 }
