@@ -175,14 +175,14 @@ main section{padding:20px 0 48px}
         </div>
         <div>
           <label for="q" id="qLabel">Código de la etiqueta (escribe, pega o usa el escáner de pistola)</label>
-          <input id="q" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. 17700M67P00-000" autofocus>
+          <input id="q" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Ej. 17700M67P00-000" autofocus>
         </div>
         <div class="row">
-          <div style="flex:1 1 160px"><label for="loc">Ubicación</label><input id="loc" autocomplete="off" placeholder="Ej. A02B0517"></div>
-          <div style="flex:0 1 110px"><label for="nlab" id="nlabLbl">Etiquetas</label><input id="nlab" type="number" min="1" value="1" inputmode="numeric"></div>
+          <div style="flex:1 1 160px"><label for="loc">Ubicación</label><input id="loc" autocomplete="off" enterkeyhint="go" placeholder="Ej. A02B0517"></div>
+          <div style="flex:0 1 110px"><label for="nlab" id="nlabLbl">Etiquetas</label><input id="nlab" type="number" min="1" value="1" inputmode="numeric" enterkeyhint="go"></div>
           <button class="pri" type="submit" style="flex:1 1 120px">Validar</button>
         </div>
-        <div class="row">
+        <div class="row" id="whoRow">
           <div style="flex:1 1 160px"><label for="who">Tu nombre (quién escanea en este equipo)</label><input id="who" autocomplete="off" placeholder="Ej. Kevin"></div>
         </div>
         <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="auto" checked style="width:22px;min-height:22px">Registrar automático lo que se valide sin dudas (correcto o convertido)</label>
@@ -1540,6 +1540,10 @@ window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',
     putReg({...e,n,imp:d>0?false:e.imp}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
 $('verify').onchange=()=>{ setVerifyUI(); $('result').innerHTML=''; focusQ(); };
 $('who').value=lsGet('who',''); $('who').onchange=()=>lsSet('who',$('who').value.trim());
+// El nombre ya se pone al iniciar sesión: aquí solo se pide si falta
+$('whoRow').classList.toggle('hide',!!lsGet('who','')); $('who').addEventListener('change',()=>{ if($('who').value.trim()) setTimeout(()=>$('whoRow').classList.add('hide'),1500); });
+// Enter en el código (o en ubicación/etiquetas) valida de una vez: la ubicación y la cantidad se usan solo si se escribieron
+for(const id of ['q','loc','nlab']) $(id).addEventListener('keydown',e=>{ if(e.key!=='Enter'||e.isComposing) return; e.preventDefault(); if(id==='loc') $('loc').dispatchEvent(new Event('change')); if($('q').value.trim()) $('scanForm').requestSubmit(); else if(id!=='q') $('q').focus(); });
 function runValidate(text,o={}){
   const t=String(text||'').trim(); if(!t) return; if(!S.ix){ nativeSay('Primero carga una base','bad'); return showResult({input:t}); }
   const f=o.focus??true;
@@ -2634,6 +2638,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.2','Enter en el código valida de una vez (ubicación y etiquetas solo si las escribiste). Ya no se pide el nombre en Validar: se toma del inicio de sesión.'],
   ['9.6.1','Los avisos flotantes ya no aparecen encima de las ventanas (actualización, PIN, sesión) ni tapan la barra de actualización, que ahora va con el diseño de la app y arriba del menú.'],
   ['9.6','Respaldo de configuración (Más › Respaldo): exporta e importa reglas, equivalencias, áreas, diseño, impresora y ajustes. En la PC: impresoras guardadas (una por bodega), cola de impresión de los teléfonos (pausar, ordenar, cancelar, reintentar), atajos de teclado y respaldo.'],
   ['9.5','Recuento: desde Conteo y variaciones se mandan a recontar los códigos con diferencia; se recuentan con el modo Recontar y se elige qué conteo queda. Equipo y áreas: asigna ubicaciones por persona, cada quien ve sus áreas y su avance y recibe aviso si registra fuera. Modo solo validar con PIN.'],
