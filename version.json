@@ -1,6 +1,6 @@
 {
-  "versionCode": 102,
-  "versionName": "9.6.10",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.10/validador.apk",
-  "notas": "App 9.6.10: pantalla de carga centrada; inicio de Android solo con el fondo"
+  "versionCode": 103,
+  "versionName": "9.6.11",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.11/validador.apk",
+  "notas": "App 9.6.11: la cámara avisa cuando lee algo que no es código o no está en la base"
 }
