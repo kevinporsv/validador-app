@@ -1807,6 +1807,20 @@ function confMatch(c){
   return null;
 }
 // Texto automático: solo actúa si encuentra un código que existe en la base (exacto o convertible)
+/* La cámara leyó texto, pero nada sirve: se avisa qué leyó (no es un código / no está en la base), sin registrar */
+function avisoNoCodigo(lines,cands){
+  const clean=x=>String(x).replace(/\s+/g,' ').trim();
+  const cand=(cands||[]).filter(c=>/\d/.test(c)).sort((a,b)=>b.length-a.length)[0];
+  const main=cand||(lines||[]).map(clean).filter(l=>l.length>=3&&l.length<=30).sort((a,b)=>b.length-a.length)[0];
+  if(!main) return;
+  const k='N'+main.toUpperCase().replace(/[^0-9A-Z]/g,''), now=Date.now();
+  // Se avisa cuando se lee igual dos veces seguidas, y no más de una vez cada 4 s por lo mismo
+  if(!S.noCod||S.noCod.k!==k||now-S.noCod.t>2500){ S.noCod={k,t:now,n:1}; return; }
+  S.noCod.t=now; if(++S.noCod.n!==2) return;
+  if(S.noCodShown&&S.noCodShown.k===k&&now-S.noCodShown.t<4000) return; S.noCodShown={k,t:now};
+  const r0=noCodigo(main); const why=cand?'no está en la base':('no es un código'+(r0&&r0!=='es un enlace'&&!/^es /.test(r0)?` (${r0})`:r0?` (${r0})`:''));
+  const m=`Leí «${main.slice(0,24)}»: ${why}`;
+  try{ if(NATIVE) Android.scanStatus(m,'info'); }catch{} }
 window.nativeTextAuto=lines=>{
   if(!S.ix||!S.live) return;
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean);
@@ -1832,7 +1846,7 @@ window.nativeTextAuto=lines=>{
     if(!sim){ const sc=c=>(c.replace(/[^0-9]/g,'').length)+(/^(?=[0-9A-Z]{3})(?=.{0,2}[A-Z])[0-9A-Z]{3}\d{7,}/i.test(c.replace(/[^0-9A-Z]/gi,''))?6:0)-(/[a-z]{3}/.test(c)?4:0);
       const c0=cands.filter(c=>(c.match(/\d/g)||[]).length>=8&&!/[A-Z]{1,2}\d{2}[A-Z]\d{3,4}/i.test(c.replace(/[\s-]+/g,''))).sort((a,b)=>sc(b)-sc(a))[0];
       if(c0){ const r=E.validate(S.ix,c0,S.rules,S.learn); sim={...r,input:c0,status:'none',matches:[],others:[],notes:[...(r.notes||[]),'Leído con la cámara: no está en la base']}; } }
-    if(!sim){ S.txtSim=null; return; }
+    if(!sim){ S.txtSim=null; avisoNoCodigo(lines,cands); return; }
     const k='S'+E.norm(sim.input);
     // Debe leerse igual dos veces seguidas, para no avisar por una mala lectura
     if(!S.txtSim||S.txtSim.k!==k||now-S.txtSim.t>2500){ S.txtSim={k,t:now,n:1}; return; }
@@ -2666,6 +2680,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.11','Con Barras+Texto, si la cámara lee algo que no es un código o no está en la base, ahora lo avisa en pantalla.'],
   ['9.6.10','Pantalla de carga centrada: el inicio de Android queda solo con el fondo y el logo, el nombre y la barra salen juntos al centro.'],
   ['9.6.9','Al escribir en cualquier casilla, la casilla y su nombre suben hasta arriba y lo demás queda debajo, igual en toda la app.'],
   ['9.6.8','Tocar la pantalla de carga ya no abre el teclado ni mueve el logo.'],
