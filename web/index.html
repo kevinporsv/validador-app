@@ -634,9 +634,12 @@ button{min-height:48px}
 body{background:var(--page);padding-bottom:84px}
 h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:light-dark(var(--navy),#2B3B5E);border-color:light-dark(var(--navy),#3B4D74);color:#fff}
+button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:var(--blue);border-color:var(--blue);color:#fff}
 h2{overflow-wrap:anywhere}
 html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
+/* Filas que solo tienen botones: columnas iguales (no quedan escalonados ni de anchos distintos) */
+html:not(.en-pc) .row.btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--bw,150px),100%),1fr));gap:8px}
+html:not(.en-pc) .row.btnrow>button{width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #themeSeg button,#fontSeg button{flex:1 1 0;padding:0 4px;min-width:0}
 .sub-h{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
 input,select,textarea{border-radius:var(--rf,12px)}
@@ -803,7 +806,7 @@ body:has(#updBar:not(.hide)) #reScan{bottom:calc(98px + var(--updH,130px) + env(
 body:has(#updBar:not(.hide)):has(#status.on) #reScan{display:none}
 mark{background:#fde68a;color:#111827;border-radius:3px;padding:0 1px}
 .lprint{width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px}.lprint svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
-.okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:48px;font-size:16px;font-weight:600;border-radius:var(--rb,12px)}
+.okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--blue);border-color:var(--blue);color:#fff;min-height:48px;font-size:16px;font-weight:600;border-radius:var(--rb,12px)}
 @media(min-width:900px){.bnav{left:50%;right:auto;transform:translateX(-50%);width:480px;bottom:12px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}}
 </style>
 
@@ -1756,6 +1759,15 @@ function ajustesInit(){
       $('gunTest').value=''; } });
   $('fontSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ lsSet('fontPct',+b.dataset.f); fontApply(); }); fontApply();
 }
+/* Filas de solo botones: mismo ancho para todos; dos (o más) columnas si los textos caben, si no, uno por línea */
+function equalRows(){ if(EN_PC) return; for(const r of document.querySelectorAll('.row')){ if(r.closest('td,#pqBar,.hide')) continue;
+    const kids=[...r.children].filter(c=>!c.classList.contains('hide')&&getComputedStyle(c).display!=='none'&&!(c.tagName==='INPUT'&&c.type==='file'));
+    const ok=kids.length>=1&&kids.every(c=>c.tagName==='BUTTON'); r.classList.toggle('btnrow',ok); if(!ok||!r.offsetParent) continue;
+    let mx=0; for(const b of kids){ const w0=b.style.width; b.style.width='max-content'; mx=Math.max(mx,b.getBoundingClientRect().width); b.style.width=w0; }
+    r.style.setProperty('--bw',Math.ceil(mx+2)+'px'); } }
+let eqT=0; const eqSoon=()=>{ clearTimeout(eqT); eqT=setTimeout(equalRows,60); };
+addEventListener('hashchange',eqSoon); addEventListener('resize',eqSoon);
+try{ new MutationObserver(eqSoon).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']}); }catch{}
 function avisoIgnorado(v,why){ const m=`Se ignoró «${String(v).slice(0,30)}»: ${why}.`; status(m,''); try{ if(NATIVE) Android.scanStatus(m,'info'); }catch{} }
 function ocrCands(lines,min,lotes){ if(FILTRO()) lines=lines.filter(l=>!URLISH.test(l)&&!/@[\w-]+\./.test(l)); const base=lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]);
   // Prefijo corto escrito a mano (70U, 20A…) aparte del número impreso: se prueban juntos
@@ -2648,6 +2660,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.5','Diseño parejo: los botones de una misma fila tienen el mismo ancho y el botón principal es siempre azul.'],
   ['9.6.4','Arreglo importante: desde la 9.5 el registro y el avance salían en cero al abrir un inventario con la nube (los datos nunca se borraron). Ya se ven de nuevo.'],
   ['9.6.3','Botón flotante de escanear con el mismo ícono que «Escanear etiqueta», bien centrado; ya no aparece fuera de Validar ni tapa avisos.'],
   ['9.6.2','Enter en el código valida de una vez (ubicación y etiquetas solo si las escribiste). Ya no se pide el nombre en Validar: se toma del inicio de sesión.'],

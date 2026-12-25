@@ -1,7 +1,7 @@
 {
   "name": "etiquetas-escritorio",
   "productName": "Validador Etiquetas",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Diseño e impresión de etiquetas (ZPL) para impresoras ZPL (como la Honeywell), desde Excel, códigos escritos o los registros del Validador",
   "main": "main.js",
   "author": "Torogoz Studio",
