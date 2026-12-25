@@ -211,6 +211,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // Sin foto en Recientes: al volver a abrir, Android no muestra la pantalla vieja antes de la de carga
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         hilo = Executors.newSingleThreadExecutor()
         tono = try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 90) } catch (e: Exception) { null }
 

@@ -78,7 +78,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <button type="button" id="sesOut" class="danger">Cerrar sesión</button>
   <button type="button" id="sesClose">Volver</button>
 </div></div>
-<div id="splash" role="status" aria-live="polite">
+<div id="splash" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff">
   <div class="sp-in">
     <svg class="sp-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
     <b class="sp-title">Validador Etiquetas</b>
@@ -2503,6 +2503,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.2.4','Al abrir la app ya no se ve la pantalla anterior por un momento antes de la de carga.'],
   ['9.2.3','Diseño parejo: botones y casillas con la misma altura y esquinas; «‹ Más» siempre arriba del título.'],
   ['9.2.2','La pantalla de carga ya no muestra avisos flotantes encima.'],
   ['9.2.1','El selector de archivos del teléfono ahora también muestra los PDF (Detallado de Área).'],
