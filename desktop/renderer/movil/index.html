@@ -3,7 +3,7 @@
 <head>
 <script>if(window.parent!==window&&/[?&]pc=1\b/.test(location.search))document.documentElement.classList.add('en-pc');</script>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1">
 <title>Validador Etiquetas</title>
 <meta name="claude:search" content="Herramienta para validar códigos de etiquetas contra bases de inventario cargadas desde Excel, reutilizable para cualquier inventario. Convierte códigos al formato del sistema con reglas editables por inventario y equivalencias que aprende del equipo, genera códigos de barras Code 128, registra lo validado con ubicación y muestra el avance. También busca por descripción e identifica piezas por foto.">
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -33,6 +33,7 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 /* Pantalla de carga: aquí arriba para que se vea bien desde el primer instante */
+html,body{overflow-x:hidden;max-width:100vw}
 #splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;display:grid;place-items:center;padding:24px;transition:opacity .35s}
 #splash.out{opacity:0;pointer-events:none}
 .sp-in{display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,100%)}
@@ -2504,6 +2505,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.2.6','La pantalla de carga sale centrada desde el inicio.'],
   ['9.2.5','La pantalla de carga sale con su tamaño correcto desde el inicio.'],
   ['9.2.4','Al abrir la app ya no se ve la pantalla anterior por un momento antes de la de carga.'],
   ['9.2.3','Diseño parejo: botones y casillas con la misma altura y esquinas; «‹ Más» siempre arriba del título.'],
