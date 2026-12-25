@@ -1,5 +1,5 @@
 /* Puente entre la página y la app Android: base de datos en Firebase, guardar archivos y librerías locales. */
-window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf: 'vendor/jspdf.umd.min.js' };
+window.LIBS = { xlsx: 'vendor/xlsx.full.min.js', zip: 'vendor/jszip.min.js', pdf: 'vendor/jspdf.umd.min.js', pdfjs: 'vendor/pdf.min.js', pdfjsWorker: 'vendor/pdf.worker.min.js' };
 // Dentro del programa de la PC: la sesión llega en la dirección (#ses=…) y se guarda antes de usarla
 try { const h = location.hash.match(/^#ses=(.+)$/); if (h) { const o = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(h[1]))))); for (const k of ['equipo', 'cliente', 'tienda', 'who', 'sinAcceso']) if (k in o) localStorage.setItem(k, JSON.stringify(o[k])); history.replaceState(null, '', location.pathname + location.search); } } catch (e) { }
 (function () {

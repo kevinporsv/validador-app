@@ -412,6 +412,22 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <p class="small" style="margin:0">Arma tu etiqueta (código, barra, descripción, ubicación, texto, logo, líneas) y todas se imprimen así.</p>
     <button type="button" class="dark" id="dsOpen">Abrir el editor de diseño</button>
   </div>
+  <div class="card" id="xpCard">
+    <h3 style="font-size:20px;margin:0">Imprimir desde Excel o PDF</h3>
+    <p class="small" style="margin:0">El archivo del sistema (Detallado de inventario en Excel) o el PDF <b>Detallado de Área</b>. Elige las áreas y se imprimen sus códigos.</p>
+    <div class="row"><button type="button" class="pri" id="xpPick" style="flex:1">Elegir Excel o PDF…</button><input type="file" id="xpFile" accept=".xlsx,.xls,.csv,.pdf,application/pdf" class="hide"></div>
+    <p class="small" id="xpInfo" style="margin:0"></p>
+    <div id="xpBox" class="hide" style="display:grid;gap:10px">
+      <label for="xpArea">Áreas (ej. 1-5, 8, 12-20; vacío = todas)</label>
+      <input id="xpArea" inputmode="text" autocomplete="off" placeholder="Todas las áreas">
+      <div id="xpAreas" class="xp-areas"></div>
+      <div class="row" style="align-items:flex-end"><label style="flex:1">Etiquetas de cada código<select id="xpQty"><option value="1">1 de cada código</option><option value="q">Según la columna Cantidad</option></select></label>
+        <label style="width:110px">Máximo<input id="xpMax" type="number" inputmode="numeric" min="1" placeholder="sin límite"></label></div>
+      <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="xpSort" checked> Ordenar por área</label>
+      <div id="xpList" class="xp-list"></div>
+      <button type="button" class="pri" id="xpGo">Imprimir</button>
+    </div>
+  </div>
   <div class="card" id="phCard">
     <h3 style="font-size:20px;margin:0">Historial de impresiones de la PC</h3>
     <p class="small" style="margin:0">Lo que se imprimió en el programa de la PC con esta sesión. Puedes mandarlo a imprimir otra vez en la PC.</p>
@@ -628,6 +644,10 @@ html.en-pc table{font-size:14px}
 html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:table-row}html.en-pc .stack td{display:table-cell;padding-inline-start:10px}html.en-pc .stack td::before{display:none}
 .bqAct:not(.hide){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 @media(max-width:420px){#repPer button,#subnav button{padding:6px 12px;font-size:14px;min-height:38px}#repPer{gap:6px;flex-wrap:nowrap;overflow-x:auto}}
+.xp-areas{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto}
+.xp-areas button{min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px;font-family:var(--mono)}.xp-areas button.on{background:var(--blue2);color:#fff;border-color:var(--blue2)}
+.xp-areas button small{opacity:.7;margin-left:4px;font-family:var(--sans)}
+.xp-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px}.xp-list div{display:flex;gap:10px;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}.xp-list div:last-child{border:0}.xp-list b{font-family:var(--mono)}.xp-list span{color:var(--mute);text-align:right}
 #login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2 label{margin-top:6px}
 #login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
 #login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
@@ -2474,6 +2494,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.2','Imprimir desde Excel o PDF por áreas (Más › Excel o PDF por áreas): el archivo del sistema o el PDF Detallado de Área, eliges las áreas y se imprimen'],
   ['9.1','Avisos flotantes también en el teléfono: aparecen sobre el menú de abajo y se quitan solos (o tocándolos)'],
   ['9.0','En la PC, los avisos aparecen arriba a la derecha y se quitan solos'],
   ['8.9','Menú de abajo ordenado otra vez (5 botones) y Reportes más compacto en pantallas chicas'],
@@ -2625,6 +2646,7 @@ const MAS_SEC=[
   ['Imprimir',[
     ['printer','Impresora directa','IP, formato, centrado y estado de la impresora','<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>'],
     ['design','Diseño de etiqueta','Arma tu etiqueta y todas se imprimen así','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M7 16h4"/>'],
+    ['xlsp','Excel o PDF por áreas','Detallado de Área o del sistema: imprime por áreas','<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'],
     ['phist','Historial de la PC','Lo que se imprimió en la PC y reimprimir','<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'],
     ['custom','Impresión personalizada','Cualquier código, texto o imagen','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
     ['locs','Etiquetas de ubicación','Barras para pegar en los estantes','<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>']]],
@@ -2640,7 +2662,7 @@ const MAS_SEC=[
     ['updates','Actualizaciones','Versión y actualización automática','<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'],
     ['news','Novedades','Lo nuevo de cada versión','<path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/>']]]
 ];
-const MAS_H3={'Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const MAS_H3={'Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');
@@ -2649,7 +2671,7 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
   if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
   // Menú: solo lo que este teléfono puede usar
-  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
 
@@ -2801,6 +2823,96 @@ $('phList').onclick=async e=>{ const b=e.target.closest('[data-ph]'); if(!b) ret
 window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/phist'&&!S.phHist.length) phLoad(); });
 if(EN_PC){ $('phCard').classList.add('hide'); const o=document.querySelector('#prConn option[value="pc"]'); if(o) o.textContent='Esta PC (la impresora de Validador Etiquetas)'; document.documentElement.classList.add('en-pc'); }
 $('status').addEventListener('click',()=>$('status').classList.remove('on'));
+
+// ===== Imprimir desde Excel o PDF por áreas (igual que en el programa de la PC) =====
+async function xpParsePdf(pdfjsLib, data) {
+  const doc = await pdfjsLib.getDocument({ data }).promise;
+  const rows = []; let area = '', cols = null;
+  const num = s => /^-?[\d,]+(\.\d+)?$/.test(String(s).trim());
+  for (let p = 1; p <= doc.numPages; p++) {
+    const tc = await (await doc.getPage(p)).getTextContent();
+    const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({ s: i.str.trim(), x: i.transform[4], y: i.transform[5], w: i.width }));
+    // encabezado de columnas de esta página
+    const hb = items.find(i => /^barcode$/i.test(i.s)), hs = items.find(i => /^sku$/i.test(i.s) && hb && Math.abs(i.y - hb.y) < 3);
+    if (hb && hs) {
+      const at = re => (items.find(i => re.test(i.s) && Math.abs(i.y - hb.y) < 3) || {}).x;
+      const dX = at(/^descripci/i) ?? hs.x + 25, prX = at(/^RGIS \$$|^precio|^\$$/i) ?? dX + 250, qX = at(/qty|cantidad|cant\.?$/i) ?? prX + 90, eX = at(/ext/i) ?? qX + 95;
+      cols = { b: hb.x, mid: (hb.x + dX) / 2, d: dX, pr: prX, q: qX, e: eX, hy: hb.y };
+    }
+    if (!cols) continue;
+    const lines = new Map();
+    for (const it of items) { if (it.y >= cols.hy - 2) continue; const k = [...lines.keys()].find(y => Math.abs(y - it.y) < 2.5); const key = k ?? it.y; if (!lines.has(key)) lines.set(key, []); lines.get(key).push(it); }
+    const ys = [...lines.keys()].sort((a, b) => b - a);
+    let skuPre = '';
+    for (const y of ys) {
+      const r = { area: '', b: '', sku: '', d: [], pr: '', q: '', e: '' };
+      for (const it of lines.get(y).sort((a, b) => a.x - b.x)) {
+        if (it.x < cols.b - 3) r.area += it.s;
+        else if (it.x < cols.mid) r.b += it.s;
+        else if (it.x < cols.d - 3) r.sku += it.s;
+        else if (it.x < cols.pr - 12) r.d.push(it.s);
+        else if (it.x < cols.q - 12) r.pr += it.s;
+        else if (it.x < cols.e - 12) r.q += it.s;
+        else r.e += it.s;
+      }
+      const txt = [r.area, r.b, r.sku, ...r.d].join(' ');
+      if (/^(subtotal|total)/i.test(r.area) || /subtotal|total área|total area/i.test(txt)) { skuPre = ''; continue; }
+      // SKU largo partido en dos renglones: el primero viene solo
+      if (r.sku && !r.b && !r.d.length && !r.q) { skuPre = r.sku; continue; }
+      if (!r.b && !r.sku) continue;
+      if (!num(r.q) && !num(r.pr)) continue;
+      if (/^\d{3,}$/.test(r.area)) area = r.area;
+      rows.push({ Area: r.area && /^\w+$/.test(r.area) ? r.area : area, barcode: r.b, SKU: skuPre + r.sku, Descripcion: r.d.join(' '), Cantidad: r.q, Precio: r.pr, Total: r.e });
+      skuPre = '';
+    }
+  }
+  return rows;
+}
+S.xp={rows:[],sel:new Set()};
+const xpK=v=>String(v??'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^0+/,'');
+const xpNum=v=>{ if(typeof v==='number') return v; const t=String(v??'').trim().replace(/\s/g,''); if(!t) return NaN; return parseFloat(/,\d{1,2}$/.test(t)&&!/\./.test(t)?t.replace(',','.'):t.replace(/,/g,'')); };
+function xpRows(objs){ // columnas por nombre, como el programa de la PC
+  const H={c:/^(barcode|codigo|código|code|cod|c[oó]digo de barras|part ?no|n[uú]mero de parte)$/i,c2:/^(sku|codigo sistema|item|articulo|artículo)$/i,d:/^(descripcion|descripción|description|desc|nombre)$/i,q:/^(cantidad|qty|cant|existencia|conteo|unidades|rgis qty)$/i,l:/^(area|área|ubicacion|ubicación|location|loc)$/i};
+  const keys=Object.keys(objs[0]||{}), pick=re=>keys.find(k=>re.test(String(k).trim()));
+  const kc=pick(H.c), k2=pick(H.c2), kd=pick(H.d), kq=pick(H.q), kl=pick(H.l); const out=[];
+  for(const r of objs){ const a=String(r[kc]??'').trim(), b=k2?String(r[k2]??'').trim():''; let c=a; if(b&&(!a||xpK(a)!==xpK(b))) c=b; if(!c) continue;
+    let d=kd?String(r[kd]??'').trim():''; if(!d&&S.ix){ const ks=S.ix.byKey.get(E.key(c)); if(ks&&ks.length) d=S.ix.rows[ks[0]].d||''; }
+    out.push({c,d,q:kq?r[kq]:'',loc:kl?String(r[kl]??'').trim():''}); }
+  return out; }
+$('xpPick').onclick=()=>$('xpFile').click();
+$('xpFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return; $('xpInfo').textContent='Leyendo '+f.name+'…';
+  try{ let rows;
+    if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){ if(!window.pdfjsLib){ await loadScript(LIBS.pdfjs||'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'); } pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.pdfjsWorker||'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      rows=xpRows(await xpParsePdf(pdfjsLib,new Uint8Array(await f.arrayBuffer()))); }
+    else { await loadScript(XLSX_URL); const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'}); const sh=wb.Sheets[wb.SheetNames[0]]; const aoa=XLSX.utils.sheet_to_json(sh,{header:1,defval:''});
+      const hi=Math.max(0,aoa.findIndex(r=>r.some(x=>/^(barcode|sku|codigo|código|code)$/i.test(String(x).trim())))); const head=aoa[hi].map(x=>String(x).trim());
+      rows=xpRows(aoa.slice(hi+1).map(r=>Object.fromEntries(head.map((h,i)=>[h,r[i]])))); }
+    if(!rows.length) throw new Error('no encontré códigos en el archivo');
+    S.xp={rows,sel:new Set(),name:f.name}; $('xpArea').value=''; $('xpBox').classList.remove('hide');
+    const na=new Set(rows.map(r=>r.loc).filter(Boolean)).size; $('xpInfo').textContent=`${f.name}: ${rows.length.toLocaleString('es')} códigos en ${na} áreas.`; xpRender();
+  }catch(err){ $('xpInfo').textContent='No se pudo leer: '+(err.message||err); } };
+function xpAreaFn(){ const t=$('xpArea').value.trim(); if(!t) return null; const parts=t.replace(/\s*-\s*/g,'-').split(/[,;\s]+/).filter(Boolean), fs=[];
+  for(const p of parts){ const m=p.match(/^(\d+)-(\d+)$/); if(m){ const a=+m[1], b=+m[2]; fs.push(v=>{ const n=+String(v).replace(/\D/g,''); return /\d/.test(v)&&n>=Math.min(a,b)&&n<=Math.max(a,b); }); }
+    else if(/^\d+$/.test(p)) fs.push(v=>+String(v).replace(/\D/g,'')===+p&&/\d/.test(v)); else fs.push(v=>String(v).toUpperCase()===p.toUpperCase()); }
+  return v=>v!==''&&fs.some(f=>f(String(v))); }
+function xpAreasText(list){ const nums=list.filter(a=>/^\d+$/.test(a)).sort((a,b)=>+a-+b), other=list.filter(a=>!/^\d+$/.test(a)), out=[];
+  for(let i=0;i<nums.length;i++){ let j=i; while(j+1<nums.length&&+nums[j+1]===+nums[j]+1) j++; out.push(j>i?`${nums[i]}-${nums[j]}`:nums[i]); i=j; } return [...out,...other].join(', '); }
+function xpItems(){ const f=xpAreaFn(), mx=+$('xpMax').value||0, byQ=$('xpQty').value==='q';
+  let l=S.xp.rows.filter(r=>!f||f(r.loc)).map(r=>{ let n=1; if(byQ){ const v=xpNum(r.q); n=isFinite(v)&&v>0?Math.ceil(v-1e-9):0; } if(mx&&n>mx) n=mx; return {...r,n}; }).filter(r=>r.n>0);
+  if($('xpSort').checked) l.sort((a,b)=>String(a.loc).localeCompare(String(b.loc),'es',{numeric:true}));
+  return l; }
+function xpRender(){ const cnt=new Map(); for(const r of S.xp.rows) if(r.loc) cnt.set(r.loc,(cnt.get(r.loc)||0)+1); const f=xpAreaFn();
+  $('xpAreas').innerHTML=[...cnt].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'es',{numeric:true})).map(([a,n])=>`<button type="button" data-a="${esc(a)}" class="${f&&f(a)?'on':''}">${esc(a)}<small>${n}</small></button>`).join('');
+  const it=xpItems(), tot=it.reduce((s,r)=>s+r.n,0);
+  $('xpList').innerHTML=it.slice(0,200).map(r=>`<div><b>${esc(r.c)}</b><span>${esc(r.d||'')}${r.loc?' · '+esc(r.loc):''}${r.n>1?' · ×'+r.n:''}</span></div>`).join('')+(it.length>200?`<div><span>… y ${(it.length-200).toLocaleString('es')} códigos más</span></div>`:'')||'<div><span>Ningún código con esas áreas.</span></div>';
+  $('xpGo').textContent=tot?`Imprimir ${tot.toLocaleString('es')} etiqueta${tot===1?'':'s'}`:'Imprimir'; $('xpGo').disabled=!tot; }
+$('xpAreas').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a, f=xpAreaFn(); const cur=new Set([...new Set(S.xp.rows.map(r=>r.loc).filter(Boolean))].filter(x=>f&&f(x)));
+  cur.has(a)?cur.delete(a):cur.add(a); $('xpArea').value=xpAreasText([...cur]); xpRender(); };
+['xpArea','xpMax'].forEach(id=>$(id).addEventListener('input',xpRender)); ['xpQty','xpSort'].forEach(id=>$(id).addEventListener('change',xpRender));
+$('xpGo').onclick=async()=>{ const it=xpItems(), tot=it.reduce((s,r)=>s+r.n,0); if(!tot) return;
+  if(!prReady()){ status('Configura la impresora en Más › Impresora directa (o elige “La PC con la impresora”).','bad'); return; }
+  if(tot>300&&!await ask(`¿Imprimir ${tot.toLocaleString('es')} etiquetas${$('xpArea').value?` de las áreas ${$('xpArea').value}`:''}?`)) return;
+  const ok=await printItems(it.map(r=>({c:r.c,d:r.d,loc:r.loc,n:r.n}))); if(ok) status(`✓ ${tot.toLocaleString('es')} etiquetas mandadas a imprimir.`,'ok'); };
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
 loadRules(); route();
