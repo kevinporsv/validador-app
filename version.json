@@ -1,6 +1,6 @@
 {
-  "versionCode": 101,
-  "versionName": "9.6.9",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.9/validador.apk",
-  "notas": "App 9.6.9: al escribir, la casilla sube hasta arriba en toda la app"
+  "versionCode": 102,
+  "versionName": "9.6.10",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.10/validador.apk",
+  "notas": "App 9.6.10: pantalla de carga centrada; inicio de Android solo con el fondo"
 }
