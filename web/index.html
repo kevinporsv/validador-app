@@ -1818,8 +1818,8 @@ function avisoNoCodigo(lines,cands){
   if(!S.noCod||S.noCod.k!==k||now-S.noCod.t>2500){ S.noCod={k,t:now,n:1}; return; }
   S.noCod.t=now; if(++S.noCod.n!==2) return;
   if(S.noCodShown&&S.noCodShown.k===k&&now-S.noCodShown.t<4000) return; S.noCodShown={k,t:now};
-  const r0=noCodigo(main); const why=cand?'no está en la base':('no es un código'+(r0&&r0!=='es un enlace'&&!/^es /.test(r0)?` (${r0})`:r0?` (${r0})`:''));
-  const m=`Leí «${main.slice(0,24)}»: ${why}`;
+  const why=cand?'no está en la base':'no es un código';
+  const m=`«${main.slice(0,20)}» ${why}`;
   try{ if(NATIVE) Android.scanStatus(m,'info'); }catch{} }
 window.nativeTextAuto=lines=>{
   if(!S.ix||!S.live) return;
@@ -2680,6 +2680,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.12','El aviso de la cámara se ve completo (hasta dos líneas y más corto).'],
   ['9.6.11','Con Barras+Texto, si la cámara lee algo que no es un código o no está en la base, ahora lo avisa en pantalla.'],
   ['9.6.10','Pantalla de carga centrada: el inicio de Android queda solo con el fondo y el logo, el nombre y la barra salen juntos al centro.'],
   ['9.6.9','Al escribir en cualquier casilla, la casilla y su nombre suben hasta arriba y lo demás queda debajo, igual en toda la app.'],
