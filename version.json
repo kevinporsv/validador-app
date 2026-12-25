@@ -1,6 +1,6 @@
 {
-  "versionCode": 100,
-  "versionName": "9.6.8",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.8/validador.apk",
-  "notas": "App 9.6.8: tocar la pantalla de carga no abre el teclado"
+  "versionCode": 101,
+  "versionName": "9.6.9",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.9/validador.apk",
+  "notas": "App 9.6.9: al escribir, la casilla sube hasta arriba en toda la app"
 }
