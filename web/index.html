@@ -48,6 +48,7 @@ html,body{overflow-x:hidden;max-width:100vw}
 @media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:100%;opacity:.6}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>/* Apariencia: se aplica antes de dibujar para que no parpadee */(function(){try{var t=JSON.parse(localStorage.getItem('tema')||'"auto"'),pc=/[?&]pc=1/.test(location.search),d=!pc&&(t==='dark'||(t==='auto'&&(window.Android&&Android.isDark?Android.isDark():matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})()</script>
 </head>
 <body>
 
@@ -482,6 +483,11 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <details style="margin-top:8px"><summary class="small">Reglas de Firestore (se pegan una vez en la consola de Firebase)</summary><pre id="teamRules" style="white-space:pre-wrap;font-size:13px"></pre><button type="button" id="teamRulesCopy">Compartir reglas</button></details></details>
     <p class="small" id="teamMsg" style="margin:0"></p>
   </div>
+  <div class="card">
+    <h3 style="font-size:20px">Apariencia</h3>
+    <p class="small" style="margin:0">Automático sigue el modo claro u oscuro del teléfono.</p>
+    <div class="seg" id="themeSeg" role="group" aria-label="Tema"><button type="button" data-t="auto">Automático</button><button type="button" data-t="light">Claro</button><button type="button" data-t="dark">Oscuro</button></div>
+  </div>
   <div class="card nat hide">
     <h3 style="font-size:20px">Novedades</h3>
     <div id="newsList" class="small"></div>
@@ -575,7 +581,9 @@ button{min-height:48px}
 body{background:var(--page);padding-bottom:84px}
 h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:var(--navy);border-color:var(--navy);color:#fff}
+button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:light-dark(var(--navy),#2B3B5E);border-color:light-dark(var(--navy),#3B4D74);color:#fff}
+h2{overflow-wrap:anywhere}
+#themeSeg button{flex:1 1 0;padding:0 4px;min-width:0}
 input,select,textarea{border-radius:var(--rf,12px)}
 input:not([type=checkbox]):not([type=radio]):not(#q):not(#invSel),select:not(#invSel){min-height:48px}
 header{background:var(--navy);color:#fff}
@@ -606,10 +614,10 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #sesBtn{flex:none;width:40px;height:40px;border-radius:999px;background:var(--navy2);border:0;display:grid;place-items:center;padding:0;margin-left:8px}
 #sesBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
 #sesSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sesSheet.hide{display:none}
-#sesSheet .ses-card{width:100%;max-width:520px;background:#fff;color:#0f172a;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
+#sesSheet .ses-card{width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #sesSheet h3{margin:0;font-size:20px}#sesInfo{display:grid;gap:4px;font-size:15px;margin-bottom:6px}#sesInfo b{font-weight:700}
 #sesSheet button{min-height:50px;font-size:16px}#sesSheet .danger{color:#b91c1c;border-color:#fecaca}
-.ses-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}.ses-row div{flex:1;min-width:0}.ses-row small{display:block;color:var(--muted)}
+.ses-row{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.ses-row div{flex:1;min-width:0}.ses-row small{display:block;color:var(--muted)}
 
 /* ===== Versión para PC (dentro de Validador Etiquetas) ===== */
 .pc-only{display:none}
@@ -722,7 +730,7 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 body.vb>header,body.vb #status:empty,body.vb #v-buscar>h2{display:none}
 body.vb #v-buscar .card{position:sticky;top:0;z-index:3;margin-top:4px;padding:10px 12px;gap:4px}
 body.kb .bnav,body.kb #reScan,body.kb #pqBar{display:none!important}
-mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
+mark{background:#fde68a;color:#111827;border-radius:3px;padding:0 1px}
 .lprint{width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px}.lprint svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:48px;font-size:16px;font-weight:600;border-radius:var(--rb,12px)}
 @media(min-width:900px){.bnav{left:50%;right:auto;transform:translateX(-50%);width:480px;bottom:12px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}}
@@ -2501,6 +2509,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.3','Apariencia (Más › Apariencia): automático, claro u oscuro, como en Documenta.'],
   ['9.2.6','La pantalla de carga sale centrada desde el inicio.'],
   ['9.2.5','La pantalla de carga sale con su tamaño correcto desde el inicio.'],
   ['9.2.4','Al abrir la app ya no se ve la pantalla anterior por un momento antes de la de carga.'],
@@ -2672,10 +2681,20 @@ const MAS_SEC=[
     ['sync','Sincronizar entre teléfonos','Firebase: los registros en todos los equipos','<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'],
     ['pin','PIN del encargado','Protege confirmar, quitar y borrar','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>']]],
   ['App',[
+    ['look','Apariencia','Automático, claro u oscuro','<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'],
     ['updates','Actualizaciones','Versión y actualización automática','<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'],
     ['news','Novedades','Lo nuevo de cada versión','<path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/>']]]
 ];
-const MAS_H3={'Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+/* Apariencia: automático, claro u oscuro (como en Documenta) */
+let THEME=lsGet('tema','auto');
+const sysDark=()=>{ try{ return window.Android&&Android.isDark?Android.isDark():matchMedia('(prefers-color-scheme: dark)').matches; }catch{ return false; } };
+function applyTheme(){ const dark=!EN_PC&&(THEME==='dark'||(THEME==='auto'&&sysDark())); document.documentElement.dataset.theme=dark?'dark':'light';
+  for(const b of $('themeSeg').children) b.setAttribute('aria-pressed',String(b.dataset.t===THEME)); }
+window.__sysTheme=()=>{ if(THEME==='auto') applyTheme(); };
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',window.__sysTheme); }catch{}
+for(const b of $('themeSeg').children) b.onclick=()=>{ THEME=b.dataset.t; lsSet('tema',THEME); applyTheme(); };
+applyTheme();
+const MAS_H3={'Apariencia':'look','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');
@@ -2684,7 +2703,7 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
   if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
   // Menú: solo lo que este teléfono puede usar
-  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'||k==='look'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
 

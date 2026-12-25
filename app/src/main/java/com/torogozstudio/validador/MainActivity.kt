@@ -357,6 +357,13 @@ class MainActivity : AppCompatActivity() {
         ) permisoAlmacen.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     }
 
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        js("window.__sysTheme && window.__sysTheme()")
+    }
+
+    private fun esOscuro() = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
     override fun onResume() {
         super.onResume()
         // Volvió de dar permiso para instalar apps: sigue con la actualización
@@ -823,6 +830,9 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- puente con la página ---------------- */
 
     inner class Puente {
+        /** Si el teléfono está en modo oscuro (para la Apariencia: Automático) */
+        @JavascriptInterface fun isDark(): Boolean = esOscuro()
+
         /** Leer una foto: fuente = "camara" | "galeria". Responde en window.nativePhoto({barcodes,lines}) */
         @JavascriptInterface fun photoRead(fuente: String) = runOnUiThread {
             try {
