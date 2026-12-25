@@ -1,6 +1,6 @@
 {
-  "versionCode": 99,
-  "versionName": "9.6.7",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.7/validador.apk",
-  "notas": "App 9.6.7: se oculta el encabezado al escanear con la cámara"
+  "versionCode": 100,
+  "versionName": "9.6.8",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.8/validador.apk",
+  "notas": "App 9.6.8: tocar la pantalla de carga no abre el teclado"
 }
