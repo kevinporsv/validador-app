@@ -1,6 +1,6 @@
 {
-  "versionCode": 88,
-  "versionName": "9.3.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.3.1/validador.apk",
-  "notas": "App 9.3.1: modo oscuro revisado (login, resultado, sesión) y campos del login"
+  "versionCode": 89,
+  "versionName": "9.3.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.3.2/validador.apk",
+  "notas": "Apariencia en el programa de la PC (claro/oscuro/automático) y en la app incrustada; app 9.3.2, escritorio 2.2.0"
 }
