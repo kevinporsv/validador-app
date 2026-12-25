@@ -1,6 +1,6 @@
 {
-  "versionCode": 93,
-  "versionName": "9.6.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.1/validador.apk",
-  "notas": "App 9.6.1: avisos nunca encima de ventanas; barra de actualización con el diseño de la app"
+  "versionCode": 94,
+  "versionName": "9.6.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.2/validador.apk",
+  "notas": "App 9.6.2: Enter valida de una vez; el nombre se toma del inicio de sesión"
 }
