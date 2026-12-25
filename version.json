@@ -1,6 +1,6 @@
 {
-  "versionCode": 83,
-  "versionName": "9.2.3",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.2.3/validador.apk",
-  "notas": "Diseño parejo: alturas, esquinas y letras iguales en botones y casillas (app 9.2.3, escritorio 2.1.4)"
+  "versionCode": 84,
+  "versionName": "9.2.4",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.2.4/validador.apk",
+  "notas": "App 9.2.4: sin la pantalla anterior antes de la de carga"
 }
