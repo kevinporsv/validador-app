@@ -1,6 +1,6 @@
 {
-  "versionCode": 86,
-  "versionName": "9.2.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.2.6/validador.apk",
-  "notas": "App 9.2.6: pantalla de carga centrada desde el inicio"
+  "versionCode": 87,
+  "versionName": "9.3",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.3/validador.apk",
+  "notas": "App 9.3: Apariencia automático, claro u oscuro (como Documenta) y ajustes del modo oscuro"
 }
