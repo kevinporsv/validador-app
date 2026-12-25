@@ -1,6 +1,6 @@
 {
-  "versionCode": 92,
-  "versionName": "9.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6/validador.apk",
-  "notas": "App 9.6 y escritorio 2.3.0: respaldo de configuración, impresoras guardadas, cola de impresión, atajos de teclado"
+  "versionCode": 93,
+  "versionName": "9.6.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.1/validador.apk",
+  "notas": "App 9.6.1: avisos nunca encima de ventanas; barra de actualización con el diseño de la app"
 }
