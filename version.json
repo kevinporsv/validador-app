@@ -1,6 +1,6 @@
 {
-  "versionCode": 80,
-  "versionName": "9.2",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.2/validador.apk",
-  "notas": "App 9.2: imprimir desde Excel o PDF (Detallado de Área) por áreas en el teléfono; escritorio 2.1.3"
+  "versionCode": 81,
+  "versionName": "9.2.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.2.1/validador.apk",
+  "notas": "App 9.2.1: el selector de archivos acepta PDF"
 }
