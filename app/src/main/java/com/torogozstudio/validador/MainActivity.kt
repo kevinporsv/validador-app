@@ -324,11 +324,11 @@ class MainActivity : AppCompatActivity() {
                         Intent.EXTRA_MIME_TYPES, arrayOf(
                             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                             "application/vnd.ms-excel", "text/csv", "text/comma-separated-values",
-                            "text/plain", "application/octet-stream"
+                            "text/plain", "application/pdf", "application/octet-stream"
                         )
                     )
                 }
-                return try { elegirArchivo.launch(Intent.createChooser(i, "Elige la base")); true }
+                return try { elegirArchivo.launch(Intent.createChooser(i, "Elige el archivo")); true }
                 catch (e: Exception) { callbackArchivo = null; false }
             }
         }
