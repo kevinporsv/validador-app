@@ -791,6 +791,15 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 body.vb>header,body.vb #status:empty,body.vb #v-buscar>h2{display:none}
 body.vb #v-buscar .card{position:sticky;top:0;z-index:3;margin-top:4px;padding:10px 12px;gap:4px}
 body.kb .bnav,body.kb #reScan,body.kb #pqBar{display:none!important}
+/* Botón flotante de escanear: mismo ícono que «Escanear etiqueta», centrado, arriba del menú */
+#reScan{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:8;width:60px;height:60px;min-height:60px;padding:0;border-radius:18px;display:grid;place-items:center;background:var(--blue);border:0;color:#fff;box-shadow:0 6px 18px rgba(29,78,216,.45),0 2px 6px rgba(15,23,42,.25)}
+#reScan.hide{display:none}
+#reScan svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+#reScan:active{transform:scale(.94)}
+/* Con avisos o barra de actualización abajo, el botón sube para no taparlos */
+body:has(#status.on) #reScan{bottom:calc(94px + var(--stH,56px) + env(safe-area-inset-bottom))}
+body:has(#updBar:not(.hide)) #reScan{bottom:calc(98px + var(--updH,130px) + env(safe-area-inset-bottom))}
+body:has(#updBar:not(.hide)):has(#status.on) #reScan{display:none}
 mark{background:#fde68a;color:#111827;border-radius:3px;padding:0 1px}
 .lprint{width:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px}.lprint svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 .okbtn{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;border-color:#15803D;color:#fff;min-height:48px;font-size:16px;font-weight:600;border-radius:var(--rb,12px)}
@@ -837,7 +846,7 @@ mark{background:#fde68a;color:#111827;border-radius:3px;padding:0 1px}
   <div class="row" style="justify-content:flex-end"><button type="button" id="bcCopy">Copiar código</button><button type="button" class="pri" id="bcClose">Cerrar</button></div>
 </div></div>
 <div id="pqBar" class="hide" role="status"><span id="pqTxt"></span><button type="button" id="pqGo" class="dark">Imprimir ya</button><button type="button" id="pqX" aria-label="Quitar de la cola">✕</button></div>
-<button type="button" id="reScan" class="pri hide" aria-label="Escanear con la cámara" style="position:fixed;right:16px;bottom:88px;z-index:8;width:64px;height:64px;min-height:64px;padding:0;border-radius:50%;font-size:28px;line-height:1;box-shadow:0 4px 14px #0006">📷</button>
+<button type="button" id="reScan" class="pri hide" aria-label="Escanear etiqueta con la cámara" title="Escanear etiqueta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg></button>
 <div id="txtDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="txtTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="txtForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
   <h3 id="txtTitle" style="font-size:20px;margin:0"></h3><p class="small" id="txtMsg" style="margin:0"></p>
   <input id="txtIn" autocomplete="off" autocapitalize="characters" style="font-size:22px;text-align:center" aria-labelledby="txtMsg">
@@ -867,7 +876,7 @@ function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.sty
   // Avisos flotantes (teléfono y PC): se quitan solos; tocarlos los cierra; los de “…” (en proceso) se quedan hasta el resultado
   // Mientras está la pantalla de carga, el mensaje va solo en ella (sin aviso flotante encima)
   if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); else { clearTimeout(S.stT); el.classList.remove('on'); return; } }
-  clearTimeout(S.stT); el.classList.toggle('on',!!msg); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?10000:5000); }
+  clearTimeout(S.stT); el.classList.toggle('on',!!msg); if(msg) requestAnimationFrame(()=>document.documentElement.style.setProperty('--stH',el.offsetHeight+'px')); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?10000:5000); }
 // Pantalla de carga: se va cuando la base está lista, si no hay base, si hay un error, o a los 25 s
 function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('splash'); if(!sp) return; sp.classList.add('out'); setTimeout(()=>sp.remove(),400); }
 setTimeout(()=>hideSplash(),25000);
@@ -1590,7 +1599,7 @@ function nativeResult(r){
 window.nativeScan=(v,fmt)=>{ const why=noCodigo(v); if(why){ avisoIgnorado(v,why); return; } $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
 window.nativeScanClosed=()=>{ S.live=false; syncReScan(); };
 // Botón flotante para volver a escanear: siempre visible en Validar mientras la cámara está cerrada
-function syncReScan(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; $('reScan').classList.toggle('hide',!(NATIVE&&!S.live&&v==='validar'&&!S.liveBtnVisible)); }
+function syncReScan(){ const h0=location.hash.slice(1).split('/')[0]; const v=h0?(VIEWS.includes(h0)?h0:''):'validar'; $('reScan').classList.toggle('hide',!(NATIVE&&!S.live&&v==='validar'&&!S.liveBtnVisible)); }
 // Solo aparece cuando el botón grande "Escanear con la cámara" ya no se ve en pantalla
 try{ new IntersectionObserver(es=>{ S.liveBtnVisible=es[0].isIntersecting; syncReScan(); }).observe($('btnLive')); }catch{}
 /* ---------- Leer desde foto (app Android) ---------- */
@@ -2638,6 +2647,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.3','Botón flotante de escanear con el mismo ícono que «Escanear etiqueta», bien centrado; ya no aparece fuera de Validar ni tapa avisos.'],
   ['9.6.2','Enter en el código valida de una vez (ubicación y etiquetas solo si las escribiste). Ya no se pide el nombre en Validar: se toma del inicio de sesión.'],
   ['9.6.1','Los avisos flotantes ya no aparecen encima de las ventanas (actualización, PIN, sesión) ni tapan la barra de actualización, que ahora va con el diseño de la app y arriba del menú.'],
   ['9.6','Respaldo de configuración (Más › Respaldo): exporta e importa reglas, equivalencias, áreas, diseño, impresora y ajustes. En la PC: impresoras guardadas (una por bodega), cola de impresión de los teléfonos (pausar, ordenar, cancelar, reintentar), atajos de teclado y respaldo.'],
