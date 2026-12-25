@@ -796,6 +796,8 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 body.vb>header,body.vb #status:empty,body.vb #v-buscar>h2{display:none}
 body.vb #v-buscar .card{position:sticky;top:0;z-index:3;margin-top:4px;padding:10px 12px;gap:4px}
 body.kb .bnav,body.kb #reScan,body.kb #pqBar{display:none!important}
+/* Con la cámara abierta se oculta el encabezado (inventario y avance): queda más espacio para el resultado */
+html.live body>header{display:none}
 /* Botón flotante de escanear: mismo ícono que «Escanear etiqueta», centrado, arriba del menú */
 #reScan{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:8;width:60px;height:60px;min-height:60px;padding:0;border-radius:18px;display:grid;place-items:center;background:var(--blue);border:0;color:#fff;box-shadow:0 6px 18px rgba(29,78,216,.45),0 2px 6px rgba(15,23,42,.25)}
 #reScan.hide{display:none}
@@ -1609,7 +1611,7 @@ function nativeResult(r){
 window.nativeScan=(v,fmt)=>{ const why=noCodigo(v); if(why){ avisoIgnorado(v,why); return; } $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
 window.nativeScanClosed=()=>{ S.live=false; syncReScan(); };
 // Botón flotante para volver a escanear: siempre visible en Validar mientras la cámara está cerrada
-function syncReScan(){ const h0=location.hash.slice(1).split('/')[0]; const v=h0?(VIEWS.includes(h0)?h0:''):'validar'; $('reScan').classList.toggle('hide',!(NATIVE&&!S.live&&v==='validar'&&!S.liveBtnVisible)); }
+function syncReScan(){ document.documentElement.classList.toggle('live',!!(NATIVE&&S.live)); const h0=location.hash.slice(1).split('/')[0]; const v=h0?(VIEWS.includes(h0)?h0:''):'validar'; $('reScan').classList.toggle('hide',!(NATIVE&&!S.live&&v==='validar'&&!S.liveBtnVisible)); }
 // Solo aparece cuando el botón grande "Escanear con la cámara" ya no se ve en pantalla
 try{ new IntersectionObserver(es=>{ S.liveBtnVisible=es[0].isIntersecting; syncReScan(); }).observe($('btnLive')); }catch{}
 /* ---------- Leer desde foto (app Android) ---------- */
@@ -2666,6 +2668,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.7','Al escanear con la cámara se oculta el encabezado del inventario y el avance; vuelve al cerrarla.'],
   ['9.6.6','El logo del inicio de Android se ve nítido y se queda en su lugar al pasar a la pantalla de carga (ya no salta).'],
   ['9.6.5','Diseño parejo: los botones de una misma fila tienen el mismo ancho y el botón principal es siempre azul.'],
   ['9.6.4','Arreglo importante: desde la 9.5 el registro y el avance salían en cero al abrir un inventario con la nube (los datos nunca se borraron). Ya se ven de nuevo.'],
