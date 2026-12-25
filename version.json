@@ -1,6 +1,6 @@
 {
-  "versionCode": 98,
-  "versionName": "9.6.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.6/validador.apk",
-  "notas": "App 9.6.6: logo de inicio de Android nítido y alineado con la pantalla de carga"
+  "versionCode": 99,
+  "versionName": "9.6.7",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.7/validador.apk",
+  "notas": "App 9.6.7: se oculta el encabezado al escanear con la cámara"
 }
