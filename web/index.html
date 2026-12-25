@@ -1044,18 +1044,23 @@ async function deleteInv(id){
 function subscribeReg(){
   S.unsubRec?.(); S.unsubAreas?.(); S.rec=new Map(); S.areas=[];
   S.unsubReg?.(); S.unsubLearn?.(); S.unsubCnt?.(); S.reg.clear(); S.cnt=new Map(); S.learn=new Map(); const id=S.cur; S.pend=null; S.lastDone=null;
-  loadPin(id);
-  if(S.db) S.unsubCnt=S.db.collection(`inventarios/${id}/conteo`).onSnapshot(snap=>{ if(S.cur!==id)return; S.cnt=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); },()=>{});
-  else IDB.get('cnt:'+id).then(o=>{ S.cnt=new Map(Object.entries(o||{})); render(); });
-  if(S.db) S.unsubRec=S.db.collection(`inventarios/${id}/recuento`).onSnapshot(snap=>{ if(S.cur!==id)return; S.rec=new Map(snap.docs.map(d=>[d.id,d.data()])); recUI(); render(); },()=>{});
-  else IDB.get('rec:'+id).then(o=>{ S.rec=new Map(Object.entries(o||{})); recUI(); render(); });
-  if(S.db) S.unsubAreas=S.db.doc(`inventarios/${id}/cfg/areas`).onSnapshot(sn=>{ if(S.cur!==id)return; S.areas=parseAreas(sn.exists?sn.data().txt||'':''); S.areasTxt=sn.exists?sn.data().txt||'':''; areasUI(); render(); },()=>{});
-  else { S.areasTxt=lsGet('areas:'+id,''); S.areas=parseAreas(S.areasTxt); setTimeout(areasUI,0); }
-  if(CLI) cliList('/aprend').then(a=>{ S.cliLearn=new Map(a.map(v=>[E.key(v.lab),v])); if(S.cur===id){ for(const [k,v] of S.cliLearn) if(!S.learn.has(k)) S.learn.set(k,v); } });
-  if(S.db) S.unsubLearn=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ if(S.cur!==id)return; S.learn=new Map([...S.cliLearn, ...snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})]); if(!$('v-reglas').classList.contains('hide')) renderRules(); },()=>{});
-  else S.learn=new Map(Object.values(lsGet('learn:'+id,{})).map(v=>[E.key(v.lab),v]));
-  if(S.db){ S.unsubReg=S.db.collection(`inventarios/${id}/reg`).onSnapshot(snap=>{ if(S.cur!==id)return; S.reg=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); }, err=>status('No se pudo leer el registro: '+(err?.message||err),'bad')); }
-  else IDB.get('reg:'+id).then(o=>{ S.reg=new Map(Object.entries(o||{})); render(); });
+  // Cada parte se carga por separado: si una falla, las demás (sobre todo el registro) siguen funcionando
+  const part=(name,fn)=>{ try{ fn(); }catch(e){ console.error('subscribeReg '+name,e); } };
+  part('reg',()=>{ if(S.db){ S.unsubReg=S.db.collection(`inventarios/${id}/reg`).onSnapshot(snap=>{ if(S.cur!==id)return; S.reg=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); }, err=>status('No se pudo leer el registro: '+(err?.message||err),'bad')); }
+    else IDB.get('reg:'+id).then(o=>{ S.reg=new Map(Object.entries(o||{})); render(); }); });
+  part('cnt',()=>{ if(S.db) S.unsubCnt=S.db.collection(`inventarios/${id}/conteo`).onSnapshot(snap=>{ if(S.cur!==id)return; S.cnt=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); },()=>{});
+    else IDB.get('cnt:'+id).then(o=>{ S.cnt=new Map(Object.entries(o||{})); render(); }); });
+  part('pin',()=>loadPin(id));
+  part('learn',()=>{ if(CLI) cliList('/aprend').then(a=>{ S.cliLearn=new Map(a.map(v=>[E.key(v.lab),v])); if(S.cur===id){ for(const [k,v] of S.cliLearn) if(!S.learn.has(k)) S.learn.set(k,v); } }).catch(()=>{});
+    if(S.db) S.unsubLearn=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ if(S.cur!==id)return; S.learn=new Map([...(S.cliLearn||new Map()), ...snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})]); if(!$('v-reglas').classList.contains('hide')) renderRules(); },()=>{});
+    else S.learn=new Map(Object.values(lsGet('learn:'+id,{})).map(v=>[E.key(v.lab),v])); });
+  part('rec',()=>{ if(S.db) S.unsubRec=S.db.collection(`inventarios/${id}/recuento`).onSnapshot(snap=>{ if(S.cur!==id)return; S.rec=new Map(snap.docs.map(d=>[d.id,d.data()])); recUI(); render(); },()=>{});
+    else IDB.get('rec:'+id).then(o=>{ S.rec=new Map(Object.entries(o||{})); recUI(); render(); }); });
+  part('areas',()=>{ const put=txt=>{ if(S.cur!==id) return; S.areasTxt=txt||''; S.areas=parseAreas(S.areasTxt); areasUI(); render(); };
+    if(S.db){ const ref=S.db.doc(`inventarios/${id}/cfg/areas`);
+      if(typeof ref.onSnapshot==='function') S.unsubAreas=ref.onSnapshot(sn=>put(sn.exists?sn.data().txt:''),()=>{});
+      else ref.get().then(sn=>put(sn.exists?sn.data().txt:'')).catch(()=>{}); }
+    else setTimeout(()=>put(lsGet('areas:'+id,'')),0); });
 }
 async function putReg(entry){
   const k=entry.id; S.reg.set(k,entry); render();
@@ -2643,6 +2648,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.4','Arreglo importante: desde la 9.5 el registro y el avance salían en cero al abrir un inventario con la nube (los datos nunca se borraron). Ya se ven de nuevo.'],
   ['9.6.3','Botón flotante de escanear con el mismo ícono que «Escanear etiqueta», bien centrado; ya no aparece fuera de Validar ni tapa avisos.'],
   ['9.6.2','Enter en el código valida de una vez (ubicación y etiquetas solo si las escribiste). Ya no se pide el nombre en Validar: se toma del inicio de sesión.'],
   ['9.6.1','Los avisos flotantes ya no aparecen encima de las ventanas (actualización, PIN, sesión) ni tapan la barra de actualización, que ahora va con el diseño de la app y arriba del menú.'],

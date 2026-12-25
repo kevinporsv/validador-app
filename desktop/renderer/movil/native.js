@@ -65,7 +65,7 @@ try { const h = location.hash.match(/^#ses=(.+)$/); if (h) { const o = JSON.pars
   const wrap = (fs, raw) => ({
     doc: path => {
       const d = fs.doc(pre(path, raw));
-      return { get: () => d.get().then(snapDoc), set: v => quick(d.set(enc(v))), delete: () => quick(d.delete()) };
+      return { get: () => d.get().then(snapDoc), set: v => quick(d.set(enc(v))), delete: () => quick(d.delete()), onSnapshot: (ok, err) => d.onSnapshot(x => ok(snapDoc(x)), err) };
     },
     collection: path => {
       const c = fs.collection(pre(path, raw));
