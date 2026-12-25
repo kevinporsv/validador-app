@@ -737,6 +737,13 @@ html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:
 #status.on{display:block;animation:stIn .18s ease-out}#status[data-k=ok]{border-left-color:var(--ok)}#status[data-k=bad]{border-left-color:var(--bad)}
 @keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 body.kb #status{bottom:12px}
+/* Ningún aviso flotante encima de una ventana (actualización, PIN, sesión, inicio de sesión…): espera a que se cierre */
+body:has(#dlg:not(.hide)) #status,body:has(#pinDlg:not(.hide)) #status,body:has(#sesSheet:not(.hide)) #status,body:has(#login:not(.hide)) #status,body:has(#bcDlg:not(.hide)) #status,body:has(#txtDlg:not(.hide)) #status,body:has(#dsDlg:not(.hide)) #status{display:none!important}
+/* Con la barra de actualización abajo, el aviso sube para no taparla */
+#updBar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:8;margin:0 auto;max-width:520px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:12px;padding:12px 14px;display:grid;gap:10px;box-shadow:0 10px 30px rgba(15,23,42,.18)}
+#updBar.hide{display:none}#updTxt{font-size:15px;line-height:1.4}
+#updBar .upd-acts{display:flex;gap:8px}#updBar .upd-acts button{flex:1 1 0;padding:0 8px;font-size:15px;white-space:nowrap}
+body:has(#updBar:not(.hide)) #status{bottom:calc(94px + var(--updH,130px) + env(safe-area-inset-bottom))}
 main section{padding:16px 0 32px}
 .card,.scan,.lastcard{background:var(--bg);border:0;border-radius:16px;box-shadow:var(--shadow)}
 .scan{padding:16px;gap:12px}
@@ -794,8 +801,8 @@ mark{background:#fde68a;color:#111827;border-radius:3px;padding:0 1px}
 #dlg{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:30}#dlgMsg{white-space:pre-line}
 #dlg .box{background:var(--bg);border-radius:12px;padding:20px;max-width:440px;width:100%;display:grid;gap:12px}
 </style>
-<div id="updBar" class="hide" role="status" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:8;background:#101418;color:#fff;border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 20px #0006">
-  <span id="updTxt" style="flex:1 1 200px"></span><button type="button" id="updLater" style="background:transparent;color:#fff;border-color:#fff6">Después</button><button type="button" class="pri" id="updNow">Actualizar ahora</button>
+<div id="updBar" class="hide" role="status">
+  <span id="updTxt"></span><div class="upd-acts"><button type="button" id="updLater">Después</button><button type="button" class="pri" id="updNow">Actualizar ahora</button></div>
 </div>
 <div id="pinDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="pinTitle" style="position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:10"><form class="box" id="pinForm" style="background:var(--bg);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px">
   <h3 id="pinTitle" style="font-size:20px;margin:0">PIN del encargado</h3><p class="small" id="pinMsg" style="margin:0">Esta acción la autoriza el encargado.</p>
@@ -2554,7 +2561,7 @@ let updT=null;
 window.nativeUpdateReady=()=>{ S.updDl=false; const j=S.upd||{};
   if(typeof Android.applyUpdate!=='function') return;
   const go=()=>{ clearInterval(updT); $('updBar').classList.add('hide'); status('Instalando la actualización: la app se cierra un momento; vuelve a abrirla.','ok'); setTimeout(()=>Android.applyUpdate(),600); };
-  let n=15; $('updTxt').textContent=`Versión ${j.versionName||''} lista. Se actualiza en ${n} s (tus datos quedan guardados).`; $('updBar').classList.remove('hide');
+  let n=15; $('updTxt').textContent=`Versión ${j.versionName||''} lista. Se actualiza en ${n} s (tus datos quedan guardados).`; $('updBar').classList.remove('hide'); requestAnimationFrame(()=>document.documentElement.style.setProperty('--updH',$('updBar').offsetHeight+'px'));
   $('updNow').onclick=go; $('updLater').onclick=()=>{ clearInterval(updT); $('updBar').classList.add('hide'); lsSet('updPostponed',true); status('Se actualizará la próxima vez que abras la app.','ok'); };
   if(lsGet('updPostponed',false)&&!S.updAtStart){ return; }
   clearInterval(updT); updT=setInterval(()=>{ if(S.live){ $('updTxt').textContent=`Versión ${j.versionName||''} lista: se instala al cerrar la cámara.`; return; } n--; $('updTxt').textContent=`Versión ${j.versionName||''} lista. Se actualiza en ${n} s (tus datos quedan guardados).`; if(n<=0) go(); },1000); };
@@ -2627,6 +2634,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.1','Los avisos flotantes ya no aparecen encima de las ventanas (actualización, PIN, sesión) ni tapan la barra de actualización, que ahora va con el diseño de la app y arriba del menú.'],
   ['9.6','Respaldo de configuración (Más › Respaldo): exporta e importa reglas, equivalencias, áreas, diseño, impresora y ajustes. En la PC: impresoras guardadas (una por bodega), cola de impresión de los teléfonos (pausar, ordenar, cancelar, reintentar), atajos de teclado y respaldo.'],
   ['9.5','Recuento: desde Conteo y variaciones se mandan a recontar los códigos con diferencia; se recuentan con el modo Recontar y se elige qué conteo queda. Equipo y áreas: asigna ubicaciones por persona, cada quien ve sus áreas y su avance y recibe aviso si registra fuera. Modo solo validar con PIN.'],
   ['9.4','Escaneo: se ignoran enlaces, correos, Wi-Fi, frases y textos sin números (lo que está en la base siempre vale). Nueva sección Más › Escaneo, pistola y sonido: escaneo continuo, pantalla encendida, pistola (Enter/Tab, quitar prefijo o sufijo y prueba), volumen, tonos por resultado y vibración. Apariencia: tamaño de letra.'],
