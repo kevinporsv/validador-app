@@ -164,8 +164,9 @@ main section{padding:20px 0 48px}
 <section id="v-validar">
   <div class="grid">
     <div style="display:grid;gap:16px">
+      <p class="small hide" id="myAreas" style="margin:0 0 8px;padding:8px 12px;border-radius:10px;background:var(--zone)"></p>
       <form class="scan" id="scanForm">
-        <div class="seg" id="modeSeg" role="group" aria-label="Modo de trabajo"><button type="button" data-mode="label" aria-pressed="true">Etiquetar</button><button type="button" data-mode="count" aria-pressed="false">Contar piezas</button></div>
+        <div class="seg" id="modeSeg" role="group" aria-label="Modo de trabajo"><button type="button" data-mode="label" aria-pressed="true">Etiquetar</button><button type="button" data-mode="count" aria-pressed="false">Contar piezas</button><button type="button" data-mode="rec" aria-pressed="false" class="hide" id="modeRec">Recontar</button></div>
         <button type="button" id="btnLive" class="pri scanbig hide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>Escanear etiqueta</button>
         <div class="quick hide" id="quickRow">
           <button type="button" id="btnFotoCam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Foto</button>
@@ -222,6 +223,8 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
     <button type="button" data-sub="locs" aria-pressed="false">Ubicaciones</button>
     <button type="button" data-sub="map" aria-pressed="false">Mapa por pasillo</button>
     <button type="button" data-sub="cnt" aria-pressed="false">Conteo y variaciones</button>
+    <button type="button" data-sub="rec" aria-pressed="false">Recuento <span id="recCount"></span></button>
+    <button type="button" data-sub="team" aria-pressed="false">Equipo y áreas</button>
   </div>
   <div id="sub-prod" class="hide" style="display:grid;gap:16px">
     <div class="card">
@@ -268,9 +271,27 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
       <div style="flex:2 1 200px"><label for="vq">Buscar</label><input id="vq" placeholder="Código, descripción o persona"></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="vUncounted" style="width:22px;min-height:22px">Contar como faltante todo lo que tiene existencia y no se contó (solo al cerrar el inventario)</label>
-    <div class="row"><button type="button" class="pri" id="btnVarPdf">Reporte de Variaciones (PDF)</button><button type="button" id="btnVarXlsx">Variaciones en Excel</button></div>
+    <div class="row"><button type="button" class="pri" id="btnVarPdf">Reporte de Variaciones (PDF)</button><button type="button" id="btnVarXlsx">Variaciones en Excel</button><button type="button" id="btnRecSend">Mandar a recontar</button></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Descripción</th><th>Sistema</th><th>Contado</th><th>Diferencia</th><th>Contado por</th></tr></thead><tbody id="varBody"></tbody></table></div>
     <p class="small" id="varMore" style="margin:0"></p>
+  </div>
+  <div id="sub-rec" class="hide" style="display:grid;gap:12px">
+    <p class="small" style="margin:0">Los códigos con diferencia se mandan aquí desde <b>Conteo y variaciones</b>. Otra persona los recuenta en Validar con el modo <b>Recontar</b>; después eliges qué conteo queda.</p>
+    <div class="kpis" id="recKpis" style="margin:0"></div>
+    <div class="row"><div style="flex:1 1 170px"><label for="recF">Mostrar</label><select id="recF"><option value="pend">Sin recontar</option><option value="done">Recontados</option><option value="dif">Recuento distinto al conteo 1</option><option value="all">Todos</option></select></div>
+      <div style="flex:2 1 200px"><label for="recQ">Buscar</label><input id="recQ" placeholder="Código o descripción"></div></div>
+    <div class="row"><button type="button" class="pri" id="recUseAll">Usar todos los recuentos terminados</button><button type="button" id="recClear">Vaciar la lista</button></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Código</th><th>Descripción</th><th>Sistema</th><th>Conteo 1</th><th>Recuento</th><th>Estado</th><th></th></tr></thead><tbody id="recBody"></tbody></table></div>
+  </div>
+  <div id="sub-team" class="hide" style="display:grid;gap:12px">
+    <div class="card" style="display:grid;gap:8px">
+      <h3 style="font-size:18px;margin:0">Asignar áreas</h3>
+      <p class="small" style="margin:0">Una persona por línea, con su nombre como lo escribe en la app y sus ubicaciones: <code>Ana: A01-A05, B02</code>. Un rango compara el inicio de la ubicación (<code>A01-A05</code> toma A01…, A02…, hasta A05…).</p>
+      <textarea id="areasTxt" rows="4" spellcheck="false" placeholder="Ana: A01-A05&#10;Luis: A06-A10, B01"></textarea>
+      <div class="row"><button type="button" class="pri" id="areasSave">Guardar áreas</button></div>
+    </div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Persona</th><th>Áreas</th><th>Etiquetados en sus áreas</th><th>Hoy</th><th>Avance</th><th>Última lectura</th></tr></thead><tbody id="teamBody"></tbody></table></div>
+    <p class="small" id="teamInfo" style="margin:0"></p>
   </div>
   <div id="sub-reg">
   <div class="rfilt">
@@ -570,6 +591,8 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <p class="small" style="margin:0">Con PIN, solo el encargado puede confirmar o descartar en “Por confirmar”, quitar registros, olvidar equivalencias, guardar reglas y borrar bases. Se pide una vez cada 10 minutos. Aplica al inventario en uso.</p>
     <div class="row"><div style="flex:1 1 160px"><label for="pinNew">PIN nuevo (4 a 12 números)</label><input id="pinNew" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></div><button type="button" class="pri" id="pinSet">Guardar PIN</button><button type="button" id="pinOff">Quitar PIN</button></div>
     <p class="small" id="pinState" style="margin:0"></p>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="soloVal" style="width:22px;min-height:22px">Modo solo validar en este teléfono: oculta Bases, Reglas, Reportes y los ajustes del inventario</label>
+    <p class="small" style="margin:0">Para quitarlo se pide el PIN. Si no hay PIN, cualquiera puede quitarlo.</p>
   </div>
   <div class="card nat">
     <h3 style="font-size:20px">Sincronizar entre teléfonos (Firebase)</h3>
@@ -606,6 +629,7 @@ h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spac
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:light-dark(var(--navy),#2B3B5E);border-color:light-dark(var(--navy),#3B4D74);color:#fff}
 h2{overflow-wrap:anywhere}
+html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
 #themeSeg button,#fontSeg button{flex:1 1 0;padding:0 4px;min-width:0}
 .sub-h{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
 input,select,textarea{border-radius:var(--rf,12px)}
@@ -826,7 +850,7 @@ const S = { learn:new Map(), unsubLearn:null, sug:[], db:null, dl:null, sample:n
 window.__app={S};
 
 /* ---------- utilidades ---------- */
-function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':'var(--mute)';
+function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':kind==='warn'?'var(--warn)':'var(--mute)';
   // Avisos flotantes (teléfono y PC): se quitan solos; tocarlos los cierra; los de “…” (en proceso) se quedan hasta el resultado
   // Mientras está la pantalla de carga, el mensaje va solo en ella (sin aviso flotante encima)
   if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); else { clearTimeout(S.stT); el.classList.remove('on'); return; } }
@@ -1000,10 +1024,15 @@ async function deleteInv(id){
 
 /* ---------- registro ---------- */
 function subscribeReg(){
+  S.unsubRec?.(); S.unsubAreas?.(); S.rec=new Map(); S.areas=[];
   S.unsubReg?.(); S.unsubLearn?.(); S.unsubCnt?.(); S.reg.clear(); S.cnt=new Map(); S.learn=new Map(); const id=S.cur; S.pend=null; S.lastDone=null;
   loadPin(id);
   if(S.db) S.unsubCnt=S.db.collection(`inventarios/${id}/conteo`).onSnapshot(snap=>{ if(S.cur!==id)return; S.cnt=new Map(snap.docs.map(d=>[d.id,d.data()])); render(); },()=>{});
   else IDB.get('cnt:'+id).then(o=>{ S.cnt=new Map(Object.entries(o||{})); render(); });
+  if(S.db) S.unsubRec=S.db.collection(`inventarios/${id}/recuento`).onSnapshot(snap=>{ if(S.cur!==id)return; S.rec=new Map(snap.docs.map(d=>[d.id,d.data()])); recUI(); render(); },()=>{});
+  else IDB.get('rec:'+id).then(o=>{ S.rec=new Map(Object.entries(o||{})); recUI(); render(); });
+  if(S.db) S.unsubAreas=S.db.doc(`inventarios/${id}/cfg/areas`).onSnapshot(sn=>{ if(S.cur!==id)return; S.areas=parseAreas(sn.exists?sn.data().txt||'':''); S.areasTxt=sn.exists?sn.data().txt||'':''; areasUI(); render(); },()=>{});
+  else { S.areasTxt=lsGet('areas:'+id,''); S.areas=parseAreas(S.areasTxt); setTimeout(areasUI,0); }
   if(CLI) cliList('/aprend').then(a=>{ S.cliLearn=new Map(a.map(v=>[E.key(v.lab),v])); if(S.cur===id){ for(const [k,v] of S.cliLearn) if(!S.learn.has(k)) S.learn.set(k,v); } });
   if(S.db) S.unsubLearn=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ if(S.cur!==id)return; S.learn=new Map([...S.cliLearn, ...snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})]); if(!$('v-reglas').classList.contains('hide')) renderRules(); },()=>{});
   else S.learn=new Map(Object.values(lsGet('learn:'+id,{})).map(v=>[E.key(v.lab),v]));
@@ -1057,6 +1086,7 @@ function flushPend(){
   if(p.opts?.r) nativeResult(p.opts.r);
 }
 function countReg(row,how,label,opts={}){
+  if(S.recMode) return recReg(row,how,label,opts);
   // En el conteo de inventario no cuenta la ubicación: un solo total por código
   const code=row?row.c:label; const id=(row?'':'NC_')+docId(code);
   const prev=S.cnt.get(id); const add=Math.max(1,+$('nlab').value||1);
@@ -1088,6 +1118,7 @@ function register(row, how, label, opts={}){
   if(NATIVE&&!prev&&lsGet('prAuto',false)&&prReady()) queueAdd([{c:entry.c,d:entry.d,loc:entry.loc,n:entry.n,id}],true);
   if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   status(prev?`Ya estaba registrado: se actualizó ${entry.c}${entry.loc?' en '+entry.loc:''}`:`Registrado: ${entry.c}${entry.loc?' en '+entry.loc:''}`,'ok');
+  { const m=myAreas(); if(m&&entry.loc&&!inArea(entry.loc,m.toks)){ const o=areaOwner(entry.loc); status(`Registrado ${entry.c} en ${entry.loc}, que no es de tus áreas (${m.txt})${o?' · es de '+o.who:''}.`,'warn'); } }
   $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
   if(opts.r){ opts.r.done={id,prev:prev||null,entry,otherLocs,auto:!!opts.auto}; showResult(opts.r); }
   else if(otherLocs.length) status(`Registrado ${entry.c} en ${entry.loc||'sin ubicación'} · también está en ${[...new Set(otherLocs)].join(', ')}`,'ok'); else { S.last=null; $('result').innerHTML=''; }
@@ -1130,6 +1161,7 @@ function stats(){
 }
 function render(){
   const s=stats(); const pct=s.total?s.done/s.total*100:0;
+  try{ myAreasLine(); }catch{}
   $('pBar').style.width=pct.toFixed(1)+'%'; $('pTxt').innerHTML=`${s.done.toLocaleString('es')}<small> / ${s.total.toLocaleString('es')}</small>`; $('pPct').textContent=s.total?pct.toLocaleString('es',{maximumFractionDigits:1})+' %':'';
   { const tk=dayKey(Date.now()); const ppl=new Set([...S.reg.values()].filter(e=>dayKey(e.t)===tk).map(e=>e.by||'Sin nombre')); $('pSub').textContent=`Códigos con existencia etiquetados${ppl.size?` · ${ppl.size} ${ppl.size===1?'persona':'personas'} hoy`:''}`; }
   const regs=[...S.reg.values()].sort((a,b)=>b.t-a.t).slice(0,12);
@@ -1154,7 +1186,7 @@ function renderReg(){
   ].map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(b)}</span><span class="small">${esc(c)}</span></div>`).join('');
   $('qCount').textContent=s.queue?`(${s.queue})`:'';
   const sub=S.sub||'reg';
-  ['reg','prod','queue','pend','locs','map','cnt'].forEach(x=>$('sub-'+x).classList.toggle('hide',x!==sub));
+  ['reg','prod','queue','pend','locs','map','cnt','rec','team'].forEach(x=>$('sub-'+x).classList.toggle('hide',x!==sub));
   document.querySelectorAll('#subnav [data-sub]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sub===sub));
   if(sub==='prod') return renderProd(s);
   if(sub==='queue') return renderQueue();
@@ -1162,6 +1194,8 @@ function renderReg(){
   if(sub==='locs') return renderLocs();
   if(sub==='map') return renderMap();
   if(sub==='cnt') return renderVar();
+  if(sub==='rec') return renderRec();
+  if(sub==='team') return renderTeam();
   const list=regView();
   regFill();
   const PG=50, pages=Math.max(1,Math.ceil(list.length/PG)); S.regPage=Math.min(Math.max(1,S.regPage||1),pages);
@@ -1481,8 +1515,8 @@ function verifyPrinted(t){
   }
   S.last=null; $('result').innerHTML=`<div class="card">${h}</div>`;
 }
-function setVerifyUI(){ const on=$('verify').checked; $('scanForm').classList.toggle('verify',on); $('qLabel').textContent=on?'Escanea la etiqueta ya impresa para verificarla':S.mode==='count'?'Escanea la pieza para contarla (o escribe el código)':'Código de la etiqueta (escribe, pega o usa el escáner de pistola)'; }
-function setMode(m){ S.mode=m==='count'?'count':'label'; lsSet('mode',S.mode); document.querySelectorAll('#modeSeg [data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode)); $('nlabLbl').textContent=S.mode==='count'?'Cantidad':'Etiquetas'; setVerifyUI(); S.pend=null; }
+function setVerifyUI(){ const on=$('verify').checked; $('scanForm').classList.toggle('verify',on); $('qLabel').textContent=on?'Escanea la etiqueta ya impresa para verificarla':S.recMode?'Escanea la pieza para recontarla (solo los códigos de la lista de recuento)':S.mode==='count'?'Escanea la pieza para contarla (o escribe el código)':'Código de la etiqueta (escribe, pega o usa el escáner de pistola)'; }
+function setMode(m){ S.recMode=m==='rec'&&S.rec&&S.rec.size>0; S.mode=(m==='count'||S.recMode)?'count':'label'; lsSet('mode',S.mode); document.querySelectorAll('#modeSeg [data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===(S.recMode?'rec':S.mode))); $('nlabLbl').textContent=S.mode==='count'?'Cantidad':'Etiquetas'; setVerifyUI(); S.pend=null; }
 $('modeSeg').onclick=e=>{ const b=e.target.closest('[data-mode]'); if(b){ setMode(b.dataset.mode); $('result').innerHTML=''; status(S.mode==='count'?'Modo contar: cada lectura suma la cantidad al total del código (sin ubicación).':'Modo etiquetar.','ok'); } };
 window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',title:'Primero escanea un código',count:false});
   if(L.kind==='cnt'){ const e=S.cnt.get(L.id); if(!e) return; const q=Math.max(0,(+e.qty||0)+d);
@@ -2586,6 +2620,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.5','Recuento: desde Conteo y variaciones se mandan a recontar los códigos con diferencia; se recuentan con el modo Recontar y se elige qué conteo queda. Equipo y áreas: asigna ubicaciones por persona, cada quien ve sus áreas y su avance y recibe aviso si registra fuera. Modo solo validar con PIN.'],
   ['9.4','Escaneo: se ignoran enlaces, correos, Wi-Fi, frases y textos sin números (lo que está en la base siempre vale). Nueva sección Más › Escaneo, pistola y sonido: escaneo continuo, pantalla encendida, pistola (Enter/Tab, quitar prefijo o sufijo y prueba), volumen, tonos por resultado y vibración. Apariencia: tamaño de letra.'],
   ['9.3.2','El programa de la PC también tiene Apariencia (Ajustes › Apariencia) y la app dentro de la PC la sigue.'],
   ['9.3.1','Modo oscuro revisado pantalla por pantalla: inicio de sesión, resultado de validación, Cerrar sesión y textos con buen contraste.'],
@@ -2744,6 +2779,89 @@ $('repSend').onclick=()=>{ if(!S.cur) return; const day=S.per==='ayer'?dayKey(Da
   if(NATIVE){ try{ Android.shareText(t); return; }catch{} } navigator.clipboard?.writeText(t).then(()=>status('Cierre copiado: pégalo en WhatsApp.','ok'),()=>status('No se pudo copiar.','bad')); };
 
 // ===== Más como menú: cada sección abre su propia pantalla (como Bases y Reglas) =====
+/* ---------- Recuento de diferencias ---------- */
+async function putRec(e){ S.rec.set(e.id,e); recUI(); render(); try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/recuento/${e.id}`).set(e); else await IDB.set('rec:'+S.cur,Object.fromEntries(S.rec)); }catch(err){ status('No se guardó el recuento: '+err.message,'bad'); } }
+async function delRec(k){ S.rec.delete(k); recUI(); render(); try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/recuento/${k}`).delete(); else await IDB.set('rec:'+S.cur,Object.fromEntries(S.rec)); }catch{} }
+function recUI(){ const n=S.rec?S.rec.size:0, pend=[...(S.rec?.values()||[])].filter(e=>e.st==='pend').length;
+  $('modeRec').classList.toggle('hide',!n); $('recCount').textContent=pend?`(${pend})`:'';
+  if(!n&&S.recMode){ setMode('count'); } }
+function recReg(row,how,label,opts={}){
+  const code=row?row.c:label; const k=docId(code); const e=S.rec.get(k);
+  if(!e){ status(`${code} no está en la lista de recuento: no se contó.`,'bad'); nativeSay('No está en la lista de recuento','warn'); $('q').value=''; focusQ(opts.focus); return false; }
+  const add=Math.max(1,+$('nlab').value||1); const people2={...(e.people2||{})}; people2[who()]=(people2[who()]||0)+add;
+  const n={...e,qty2:(+e.qty2||0)+add,people2,st:'done',t2:Date.now()}; putRec(n);
+  status(`Recontado ${n.c}: ${n.qty2} (conteo 1: ${n.c1}${n.q!=null?', sistema: '+n.q:''})`,'ok');
+  $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
+  if(opts.r){ opts.r.notes=[...(opts.r.notes||[]),`Recuento: ${n.qty2} · conteo 1: ${n.c1}`]; showResult(opts.r); } else { S.last=null; $('result').innerHTML=''; }
+  return true; }
+$('btnRecSend').onclick=async()=>{ const {list}=varView(); const dif=list.filter(o=>o.dif!==0&&!o.unc);
+  if(!dif.length){ status('No hay códigos con diferencia en la lista de abajo.',''); return; }
+  if(!await ask(`¿Mandar a recontar ${dif.length} código${dif.length===1?'':'s'} con diferencia (los de la lista de abajo)?`)) return;
+  if(!await needPin()) return; let n=0;
+  for(const o of dif){ const k=docId(o.c); if(S.rec.has(k)&&S.rec.get(k).st==='pend') continue; await putRec({id:k,c:o.c,d:o.d||'',q:o.q,c1:o.cnt,by1:o.locTxt,st:'pend',qty2:0,people2:{},t:Date.now(),by:who()}); n++; }
+  status(`${n} código${n===1?'':'s'} mandado${n===1?'':'s'} a recontar. En Validar usa el modo Recontar.`,'ok'); S.sub='rec'; renderReg(); };
+function recList(){ const f=$('recF').value, q=E.foldTxt($('recQ').value).trim(); const all=[...S.rec.values()];
+  const ok=e=>f==='all'||(f==='pend'&&e.st==='pend')||(f==='done'&&e.st!=='pend')||(f==='dif'&&e.st!=='pend'&&+e.qty2!==+e.c1);
+  return {all,list:all.filter(e=>ok(e)&&(!q||E.foldTxt(`${e.c} ${e.d}`).includes(q))).sort((a,b)=>a.c.localeCompare(b.c))}; }
+const REC_ST={pend:'Sin recontar',done:'Recontado',used:'Quedó el recuento',keep:'Quedó el conteo 1'};
+function renderRec(){ const {all,list}=recList(); const done=all.filter(e=>e.st!=='pend');
+  $('recKpis').innerHTML=[['En la lista',all.length,'códigos'],['Sin recontar',all.length-done.length,'pendientes'],['Recontados',done.length,'listos'],['Cambió',done.filter(e=>+e.qty2!==+e.c1).length,'distinto al conteo 1']]
+    .map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(String(b))}</span><span class="small">${esc(c)}</span></div>`).join('');
+  $('recBody').innerHTML=list.slice(0,300).map(e=>{ const ch=e.st!=='pend'&&+e.qty2!==+e.c1;
+    return `<tr><td><code>${esc(e.c)}</code></td><td>${esc(e.d)}</td><td>${e.q??'—'}</td><td>${e.c1}</td><td style="font-weight:700;color:${e.st==='pend'?'var(--mute)':ch?'var(--warn)':'var(--ok)'}">${e.st==='pend'?'—':e.qty2}</td><td>${esc(REC_ST[e.st]||e.st)}${e.people2&&Object.keys(e.people2).length?`<div class="small">${esc(Object.entries(e.people2).map(([p,n])=>p+' ('+n+')').join(', '))}</div>`:''}</td>
+      <td><div class="row" style="gap:6px;flex-wrap:nowrap">${e.st==='done'?`<button type="button" data-ruse="${esc(e.id)}">Usar recuento</button><button type="button" data-rkeep="${esc(e.id)}">Dejar conteo 1</button>`:''}<button type="button" data-rdel="${esc(e.id)}" aria-label="Quitar de la lista">Quitar</button></div></td></tr>`; }).join('')||'<tr><td colspan="7" class="small">Nada que mostrar con este filtro.</td></tr>'; }
+async function recUse(e){ const ents=[...S.cnt.values()].filter(x=>E.key(x.c)===E.key(e.c)); const main=ents[0];
+  if(main) await putCnt({...main,qty:+e.qty2,people:{...(e.people2||{})},recuento:{c1:e.c1,t:Date.now(),by:who()},t:Date.now()});
+  for(const x of ents.slice(1)) await delCnt(x.id);
+  await putRec({...e,st:'used'}); }
+$('recBody').onclick=async ev=>{ const b=ev.target.closest('button'); if(!b) return; const id=b.dataset.ruse||b.dataset.rkeep||b.dataset.rdel; const e=S.rec.get(id); if(!e) return;
+  if(!await needPin()) return;
+  if(b.dataset.ruse){ await recUse(e); status(`${e.c}: quedó el recuento (${e.qty2}).`,'ok'); }
+  else if(b.dataset.rkeep){ await putRec({...e,st:'keep'}); status(`${e.c}: quedó el conteo 1 (${e.c1}).`,'ok'); }
+  else { await delRec(id); status(`${e.c} se quitó de la lista de recuento.`,''); } };
+$('recUseAll').onclick=async()=>{ const d=[...S.rec.values()].filter(e=>e.st==='done'); if(!d.length){ status('No hay recuentos terminados por aplicar.',''); return; }
+  if(!await ask(`¿Usar el recuento en ${d.length} código${d.length===1?'':'s'}? El conteo de cada uno se reemplaza por lo recontado.`)||!await needPin()) return;
+  for(const e of d) await recUse(e); status(`Listo: ${d.length} código${d.length===1?'':'s'} con el recuento.`,'ok'); };
+$('recClear').onclick=async()=>{ if(!S.rec.size) return; if(!await ask('¿Vaciar la lista de recuento? No cambia los conteos.')||!await needPin()) return; for(const k of [...S.rec.keys()]) await delRec(k); status('Lista de recuento vacía.',''); };
+['recF','recQ'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
+
+/* ---------- Áreas por persona ---------- */
+function parseAreas(txt){ return String(txt||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{ const m=l.match(/^([^:]+):(.*)$/); if(!m) return null;
+  const toks=m[2].split(/[,;]+/).map(t=>t.trim().toUpperCase().replace(/\s+/g,'')).filter(Boolean).map(t=>{ const r=t.match(/^([0-9A-Z]+)-([0-9A-Z]+)$/); return r&&r[1].length===r[2].length?{a:r[1],b:r[2]}:{p:t}; });
+  return {who:m[1].trim(),txt:m[2].trim(),toks}; }).filter(x=>x&&x.toks.length); }
+function inArea(loc,toks){ const L=String(loc||'').toUpperCase().replace(/[\s-]+/g,''); if(!L) return false;
+  return toks.some(t=>t.p?L.startsWith(t.p):(L.length>=t.a.length&&L.slice(0,t.a.length)>=t.a&&L.slice(0,t.a.length)<=t.b)); }
+const normWho=x=>E.foldTxt(String(x||'')).trim();
+function myAreas(){ const w=normWho(who()); return (S.areas||[]).find(a=>normWho(a.who)===w)||null; }
+function areaOwner(loc){ return (S.areas||[]).find(a=>inArea(loc,a.toks))||null; }
+function areasUI(){ if($('areasTxt')&&document.activeElement!==$('areasTxt')) $('areasTxt').value=S.areasTxt||''; myAreasLine(); }
+function myAreasLine(){ const m=myAreas(); const el=$('myAreas'); if(!el) return; if(!m||EN_PC){ el.classList.add('hide'); return; }
+  let n=0, hoy=0; const d0=new Date(); d0.setHours(0,0,0,0);
+  for(const e of S.reg.values()) if(e.st!=='nc'&&inArea(e.loc,m.toks)){ n++; if(e.t>=d0) hoy++; }
+  const rows=S.ix?.rows||[]; const hasU=rows.some(r=>r.u); let tot=0; if(hasU){ const ks=new Set(); for(const r of rows) if(r.u&&inArea(r.u,m.toks)) ks.add(E.key(r.c)); tot=ks.size; }
+  el.innerHTML=`Tus áreas: <b>${esc(m.txt)}</b> · ${n.toLocaleString('es')}${tot?' de '+tot.toLocaleString('es'):''} etiquetados · ${hoy.toLocaleString('es')} hoy`; el.classList.remove('hide'); }
+$('areasSave').onclick=async()=>{ const txt=$('areasTxt').value.trim(); const list=parseAreas(txt);
+  const bad=txt.split('\n').map(l=>l.trim()).filter(l=>l&&!parseAreas(l).length); if(bad.length){ status('Revisa estas líneas (formato «Nombre: A01-A05»): '+bad.slice(0,3).join(' | '),'bad'); return; }
+  if(!S.cur){ status('Primero elige un inventario.','bad'); return; } if(!await needPin()) return;
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/areas`).set({txt,t:Date.now(),by:who()}); else lsSet('areas:'+S.cur,txt); }catch(e){ status('No se guardaron las áreas: '+e.message,'bad'); return; }
+  S.areasTxt=txt; S.areas=list; areasUI(); renderReg(); status(`Áreas guardadas para ${list.length} persona${list.length===1?'':'s'}.`,'ok'); };
+function renderTeam(){ const rows=S.ix?.rows||[]; const hasU=rows.some(r=>r.u); const d0=new Date(); d0.setHours(0,0,0,0);
+  const fmtT=t=>t?new Date(t).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'—';
+  const res=(S.areas||[]).map(a=>{ let n=0,hoy=0,last=0; for(const e of S.reg.values()) if(e.st!=='nc'&&inArea(e.loc,a.toks)){ n++; if(e.t>=d0) hoy++; } for(const e of S.reg.values()) if(normWho(e.by)===normWho(a.who)) last=Math.max(last,e.t||0);
+    let tot=0; if(hasU){ const ks=new Set(); for(const r of rows) if(r.u&&inArea(r.u,a.toks)&&!(rows.some(x=>x.q!=null&&x.q!=='')&&!(+r.q>0))) ks.add(E.key(r.c)); tot=ks.size; }
+    return {...a,n,hoy,last,tot}; });
+  let sinN=0; for(const e of S.reg.values()) if(e.st!=='nc'&&e.loc&&!areaOwner(e.loc)) sinN++;
+  $('teamBody').innerHTML=res.map(a=>`<tr><td><b>${esc(a.who)}</b></td><td><code>${esc(a.txt)}</code></td><td>${a.n.toLocaleString('es')}${a.tot?' de '+a.tot.toLocaleString('es'):''}</td><td>${a.hoy.toLocaleString('es')}</td><td>${a.tot?Math.min(100,a.n/a.tot*100).toFixed(0)+' %':'—'}</td><td>${fmtT(a.last)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Todavía no hay áreas asignadas.</td></tr>';
+  $('teamInfo').textContent=(res.length?(hasU?'El avance compara con los códigos que la base pone en cada área. ':'La base no trae ubicaciones: se cuenta lo etiquetado en cada área. '):'')+(sinN?`${sinN.toLocaleString('es')} etiquetados están en ubicaciones sin asignar.`:''); }
+
+/* ---------- Modo solo validar ---------- */
+const SOLO_OFF_MAS=['printer','design','custom','locs','floor','team','sync','xlsp','phist'];
+function soloOn(){ return !EN_PC&&lsGet('soloVal',false); }
+function soloApply(){ document.documentElement.classList.toggle('solo',soloOn()); $('soloVal').checked=lsGet('soloVal',false); }
+function soloGuard(){ if(!soloOn()) return false; const [h,sub]=location.hash.slice(1).split('/');
+  if(['bases','reglas','reportes'].includes(h)||(h==='mas'&&SOLO_OFF_MAS.includes(sub))){ status('Bloqueado en modo solo validar. El encargado lo quita en Más › PIN del encargado.','bad'); location.hash='#validar'; return true; } return false; }
+$('soloVal').onchange=async()=>{ const on=$('soloVal').checked; if(!on&&!await needPin()){ $('soloVal').checked=true; return; } lsSet('soloVal',on); soloApply(); status(on?'Modo solo validar activado en este teléfono.':'Modo solo validar desactivado.','ok'); setupMas&&setupMas(); };
+addEventListener('hashchange',soloGuard);
 const MAS_SEC=[
   ['Imprimir',[
     ['printer','Impresora directa','IP, formato, centrado y estado de la impresora','<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>'],
@@ -2787,7 +2905,7 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
   if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
   // Menú: solo lo que este teléfono puede usar
-  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:light-dark(#b91c1c,#f87171)">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'||k==='look'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:light-dark(#b91c1c,#f87171)">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'||k==='look'))).filter(([k])=>!(soloOn()&&(k==='@bases'||k==='@reglas'||SOLO_OFF_MAS.includes(k)))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
 
@@ -3031,7 +3149,7 @@ $('xpGo').onclick=async()=>{ const it=xpItems(), tot=it.reduce((s,r)=>s+r.n,0); 
   const ok=await printItems(it.map(r=>({c:r.c,d:r.d,loc:r.loc,n:r.n}))); if(ok) status(`✓ ${tot.toLocaleString('es')} etiquetas mandadas a imprimir.`,'ok'); };
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
-ajustesInit();
+ajustesInit(); soloApply(); soloGuard();
 loadRules(); route();
 status('Conectando…');
 (async()=>{
