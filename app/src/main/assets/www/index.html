@@ -102,7 +102,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <span class="sp-msg" id="spMsg">Preparando…</span>
   </div>
 </div>
-<script>/* El logo queda donde Android puso el de inicio, y entonces se quita el del sistema */(function(){try{if(window.Android&&Android.splashCenter){var y=Android.splashCenter();if(y>50)document.documentElement.style.setProperty('--spY',y+'px');}}catch(e){}requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.Android&&Android.splashReady&&Android.splashReady()}catch(e){}})})})()</script>
+<script>/* El logo queda donde Android puso el de inicio, y entonces se quita el del sistema */(function(){var sp=document.getElementById('splash');['pointerdown','touchstart','mousedown','click'].forEach(function(t){sp.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();try{document.activeElement&&document.activeElement.blur()}catch(x){}},{passive:false});});try{if(window.Android&&Android.splashCenter){var y=Android.splashCenter();if(y>50)document.documentElement.style.setProperty('--spY',y+'px');}}catch(e){}requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.Android&&Android.splashReady&&Android.splashReady()}catch(e){}})})})()</script>
 <header><div class="wrap hd">
   <h1 class="sr">Validador Etiquetas</h1>
   <div class="hd-top">
@@ -177,7 +177,7 @@ main section{padding:20px 0 48px}
         </div>
         <div>
           <label for="q" id="qLabel">Código de la etiqueta (escribe, pega o usa el escáner de pistola)</label>
-          <input id="q" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Ej. 17700M67P00-000" autofocus>
+          <input id="q" class="big" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Ej. 17700M67P00-000">
         </div>
         <div class="row">
           <div style="flex:1 1 160px"><label for="loc">Ubicación</label><input id="loc" autocomplete="off" enterkeyhint="go" placeholder="Ej. A02B0517"></div>
@@ -885,7 +885,9 @@ function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.sty
   if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); else { clearTimeout(S.stT); el.classList.remove('on'); return; } }
   clearTimeout(S.stT); el.classList.toggle('on',!!msg); if(msg) requestAnimationFrame(()=>document.documentElement.style.setProperty('--stH',el.offsetHeight+'px')); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?10000:5000); }
 // Pantalla de carga: se va cuando la base está lista, si no hay base, si hay un error, o a los 25 s
-function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('splash'); if(!sp) return; sp.classList.add('out'); setTimeout(()=>sp.remove(),400); }
+function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('splash'); if(!sp) return; sp.classList.add('out'); setTimeout(()=>sp.remove(),400);
+  // En la PC (con mouse) el cursor queda en el código; en el teléfono no se abre el teclado solo
+  if(matchMedia('(pointer:fine)').matches&&!location.hash.slice(1).split('/')[0].replace('validar','')) setTimeout(()=>{ try{ $('q').focus(); }catch{} },420); }
 setTimeout(()=>hideSplash(),25000);
 function ask(msg){ return new Promise(res=>{ $('dlgMsg').textContent=msg; $('dlg').classList.remove('hide'); const done=v=>{$('dlg').classList.add('hide');$('dlgYes').onclick=$('dlgNo').onclick=null;res(v)}; $('dlgYes').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); $('dlgYes').focus(); }); }
 function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch{ return d; } }
@@ -2668,6 +2670,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.8','Tocar la pantalla de carga ya no abre el teclado ni mueve el logo.'],
   ['9.6.7','Al escanear con la cámara se oculta el encabezado del inventario y el avance; vuelve al cerrarla.'],
   ['9.6.6','El logo del inicio de Android se ve nítido y se queda en su lugar al pasar a la pantalla de carga (ya no salta).'],
   ['9.6.5','Diseño parejo: los botones de una misma fila tienen el mismo ancho y el botón principal es siempre azul.'],
