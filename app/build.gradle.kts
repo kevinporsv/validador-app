@@ -11,8 +11,8 @@ android {
         applicationId = "com.torogozstudio.validadoretiquetas"
         minSdk = 26
         targetSdk = 35
-        versionCode = 82
-        versionName = "9.2.2"
+        versionCode = 83
+        versionName = "9.2.3"
         // Solo procesadores de celulares (quita los de emulador): el APK pesa mucho menos
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -12,14 +12,14 @@ h2{font-size:17px;margin:0 0 10px}
 .hide{display:none!important}
 .muted{color:var(--mute)}.small{font-size:13px}
 button,select,input,textarea{font:inherit;color:inherit}
-button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;cursor:pointer;min-height:36px;font-weight:600}
+button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:7px 14px;cursor:pointer;min-height:38px;font-size:14px;font-weight:600}
 button:hover{border-color:#94a3b8}
 button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
 button.pri:hover{background:#1e40af}
 button.big{width:100%;font-size:18px;min-height:52px;margin:10px 0 8px}
 button:disabled{opacity:.45;cursor:default}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:3px solid #93c5fd;outline-offset:1px}
-select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:#fff;min-height:36px}
+select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff;min-height:38px;font-size:14px;font-weight:400;color:var(--ink)}
 textarea{width:100%;font-family:'JetBrains Mono',monospace;font-size:14px;resize:vertical}
 label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;color:#334155}
 label.chk,label.radio{flex-direction:row;align-items:center;gap:8px;font-weight:500;font-size:14px;color:var(--ink)}
@@ -80,7 +80,7 @@ dialog::backdrop{background:#0f172a66}
 .drop{outline:3px dashed var(--blue);outline-offset:-6px}
 
 .apick{position:relative}
-.apick>summary{list-style:none;border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer;font-weight:600;min-height:36px;background:#fff}
+.apick>summary{list-style:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600;min-height:38px;background:#fff}
 .apick>summary::-webkit-details-marker{display:none}
 .apbox{position:absolute;z-index:5;top:42px;left:0;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #0003;padding:10px;width:340px;max-height:380px;overflow:auto;display:grid;gap:8px}
 #apList{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
@@ -92,7 +92,7 @@ body.recv .tabs::after{content:'● Recibiendo del teléfono';margin-left:auto;a
 
 .badge{background:var(--pri,#1d4ed8);color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:4px}
 
-#dTools button{min-width:38px;padding:6px 9px}
+#dTools button{min-width:34px;min-height:34px;padding:5px 9px}
 details.help summary{cursor:pointer;color:var(--muted,#64748b);margin-top:6px}
 details.adv{border-top:1px solid var(--line);padding-top:6px}details.adv summary{cursor:pointer;font-weight:600;padding:4px 0}details.adv .props{margin-top:8px}
 
@@ -186,7 +186,7 @@ main.tab{margin-left:var(--side)}
 #t-imprimir aside.side .row:first-child{flex-direction:column;gap:8px}#t-imprimir aside.side .row:first-child label{width:100%}
 #t-imprimir #goPrint{flex:none}
 
-.acts3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.acts3 button{font-size:13px;padding:6px 4px;min-height:36px;white-space:nowrap}
+.acts3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.acts3 button{font-size:13px;padding:6px 4px;min-height:34px;white-space:nowrap}
 .map{grid-template-columns:repeat(auto-fill,minmax(122px,1fr))}
 /* Diseño: panel derecho un poco más angosto para que la etiqueta tenga más espacio */
 #t-diseno>aside.side{width:320px;flex:none}
@@ -202,3 +202,5 @@ main.tab{margin-left:var(--side)}
 #msg.msg span{flex:1;line-height:1.4}
 #msg.msg button{flex:none;border:0;background:transparent;color:#64748b;font-size:14px;padding:0 4px;min-height:0;cursor:pointer}
 @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Medidas comunes: controles normales 38 px, pequeños 34 px; esquinas 10 px (tarjetas 12 px) */
