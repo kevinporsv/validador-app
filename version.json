@@ -1,6 +1,6 @@
 {
-  "versionCode": 94,
-  "versionName": "9.6.2",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.2/validador.apk",
-  "notas": "App 9.6.2: Enter valida de una vez; el nombre se toma del inicio de sesión"
+  "versionCode": 95,
+  "versionName": "9.6.3",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.3/validador.apk",
+  "notas": "App 9.6.3: botón flotante de escanear rediseñado y solo en Validar"
 }
