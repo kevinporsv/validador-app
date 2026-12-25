@@ -789,8 +789,9 @@ window.__app={S};
 /* ---------- utilidades ---------- */
 function status(msg, kind){ const el=$('status'); el.textContent=msg||''; el.style.color = kind==='bad'?'var(--bad)':kind==='ok'?'var(--ok)':'var(--mute)';
   // Avisos flotantes (teléfono y PC): se quitan solos; tocarlos los cierra; los de “…” (en proceso) se quedan hasta el resultado
-  clearTimeout(S.stT); el.classList.toggle('on',!!msg); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?10000:5000);
-  if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); } }
+  // Mientras está la pantalla de carga, el mensaje va solo en ella (sin aviso flotante encima)
+  if(!S.splashGone){ const m=$('spMsg'); if(m&&msg) m.textContent=msg; if(kind==='bad'||/Sube una base/.test(msg||'')) hideSplash(); else { clearTimeout(S.stT); el.classList.remove('on'); return; } }
+  clearTimeout(S.stT); el.classList.toggle('on',!!msg); el.dataset.k=kind||''; if(msg&&!/…$/.test(msg)) S.stT=setTimeout(()=>el.classList.remove('on'),kind==='bad'?10000:5000); }
 // Pantalla de carga: se va cuando la base está lista, si no hay base, si hay un error, o a los 25 s
 function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('splash'); if(!sp) return; sp.classList.add('out'); setTimeout(()=>sp.remove(),400); }
 setTimeout(()=>hideSplash(),25000);
@@ -2498,6 +2499,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.2.2','La pantalla de carga ya no muestra avisos flotantes encima.'],
   ['9.2.1','El selector de archivos del teléfono ahora también muestra los PDF (Detallado de Área).'],
   ['9.2','Imprimir desde Excel o PDF por áreas (Más › Excel o PDF por áreas): el archivo del sistema o el PDF Detallado de Área, eliges las áreas y se imprimen'],
   ['9.1','Avisos flotantes también en el teléfono: aparecen sobre el menú de abajo y se quitan solos (o tocándolos)'],
