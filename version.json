@@ -1,6 +1,6 @@
 {
-  "versionCode": 91,
-  "versionName": "9.5",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.5/validador.apk",
-  "notas": "App 9.5: recuento de diferencias, equipo y áreas por persona, modo solo validar"
+  "versionCode": 92,
+  "versionName": "9.6",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6/validador.apk",
+  "notas": "App 9.6 y escritorio 2.3.0: respaldo de configuración, impresoras guardadas, cola de impresión, atajos de teclado"
 }
