@@ -33,6 +33,18 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+/* Pantalla de carga: aquí arriba para que se vea bien desde el primer instante */
+#splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;display:grid;place-items:center;padding:24px;transition:opacity .35s}
+#splash.out{opacity:0;pointer-events:none}
+.sp-in{display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,100%)}
+.sp-logo{width:88px;height:88px;margin-bottom:6px}
+.sp-title{font-size:24px;font-weight:800;letter-spacing:-.01em}
+.sp-sub{font-size:13px;color:#9FB3CF;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.sp-bar{width:100%;height:6px;border-radius:99px;background:#1E3A5F;overflow:hidden;margin-top:18px}
+.sp-bar i{display:block;height:100%;width:35%;border-radius:99px;background:#F59E0B;animation:spmove 1.2s ease-in-out infinite}
+@keyframes spmove{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.sp-msg{font-size:14px;color:#DBE5F3;min-height:2.6em}
+@media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:100%;opacity:.6}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -79,7 +91,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <button type="button" id="sesOut" class="danger">Cerrar sesión</button>
   <button type="button" id="sesClose">Volver</button>
 </div></div>
-<div id="splash" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff">
+<div id="splash" role="status" aria-live="polite">
   <div class="sp-in">
     <svg class="sp-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
     <b class="sp-title">Validador Etiquetas</b>
@@ -579,8 +591,6 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #pPct{font-size:15px;font-weight:700;color:#F59E0B}
 .bar{height:8px;background:#1E3A5F;border-radius:99px}.bar i{background:#F59E0B;border-radius:99px}
 .hd-sub{font-size:13px;color:#9FB3CF}
-#splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;display:grid;place-items:center;padding:24px;transition:opacity .35s}
-#splash.out{opacity:0;pointer-events:none}
 #login{position:fixed;inset:0;z-index:25;background:#0B1F3A;overflow:auto;display:grid;place-items:center;padding:24px 18px}
 #login.hide{display:none}
 #login form{width:100%;max-width:380px;background:#fff;color:#0f172a;border-radius:22px;padding:24px 20px;display:grid;gap:6px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
@@ -656,15 +666,6 @@ html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:
 #login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
 #login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
 #login .lg-more{font-size:13px;color:#64748b;text-align:center}#login .lg-more button{margin-top:8px;font-size:13px}
-.sp-in{display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,100%)}
-.sp-logo{width:88px;height:88px;margin-bottom:6px}
-.sp-title{font-size:24px;font-weight:800;letter-spacing:-.01em}
-.sp-sub{font-size:13px;color:#9FB3CF;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
-.sp-bar{width:100%;height:6px;border-radius:99px;background:#1E3A5F;overflow:hidden;margin-top:18px}
-.sp-bar i{display:block;height:100%;width:35%;border-radius:99px;background:#F59E0B;animation:spmove 1.2s ease-in-out infinite}
-@keyframes spmove{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
-.sp-msg{font-size:14px;color:#DBE5F3;min-height:2.6em}
-@media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:100%;opacity:.6}}
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
 .bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;padding:6px 0;min-height:44px;border:0}
 .bnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
@@ -2499,6 +2500,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.2.5','La pantalla de carga sale con su tamaño correcto desde el inicio.'],
   ['9.2.4','Al abrir la app ya no se ve la pantalla anterior por un momento antes de la de carga.'],
   ['9.2.3','Diseño parejo: botones y casillas con la misma altura y esquinas; «‹ Más» siempre arriba del título.'],
   ['9.2.2','La pantalla de carga ya no muestra avisos flotantes encima.'],
