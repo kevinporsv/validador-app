@@ -647,8 +647,22 @@ $('shSend').onclick = shareDesign; $('dShare').onclick = shareDesign; $('shRefre
 // Impresiones que mandan los teléfonos: la PC las imprime y avisa al teléfono
 S.jobs = []; S.jobBusy = false; S.jobSeen = new Set();
 function pcRecvUI() { const on = !!S.cfg.pcRecv; $('pcRecv').checked = on; $('pcSt').textContent = on ? (S.unsubJobs ? '● Esperando impresiones…' : 'Conectando…') : 'Apagado'; $('pcSt').style.color = on && S.unsubJobs ? 'var(--ok)' : '';
-  $('pcJobs').innerHTML = S.jobs.slice(0, 15).map(j => `<tr><td>${new Date(j.t || 0).toLocaleTimeString('es-SV', { timeStyle: 'short' })}</td><td>${esc(j.by || 'Teléfono')}</td><td>${(j.items || []).reduce((a, b) => a + (+b.n || 1), 0)}</td><td style="color:${j.estado === 'impreso' ? 'var(--ok)' : j.estado === 'error' ? 'var(--bad)' : ''}">${esc(j.estado === 'impreso' ? '✓ Impreso' : j.estado === 'error' ? '⚠ ' + (j.err || 'error') : j.estado === 'imprimiendo' ? 'Imprimiendo…' : 'En espera')}</td></tr>`).join('') || '<tr><td class="muted" colspan="4">Nada todavía.</td></tr>';
+  const pend = jobPend(); const ST = { pendiente: 'En cola', imprimiendo: 'Imprimiendo…', impreso: 'Impreso', error: 'Error', cancelado: 'Cancelado' };
+  $('pcJobs').innerHTML = S.jobs.slice(0, 30).map(j => { const pi = pend.findIndex(x => x._id === j._id); const col = j.estado === 'impreso' ? 'var(--ok)' : j.estado === 'error' ? 'var(--bad)' : j.estado === 'cancelado' ? 'var(--mute)' : 'var(--ink)';
+    const acts = j.estado === 'pendiente' ? `${pi > 0 ? `<button type="button" data-jup="${esc(j._id)}" title="Subir">↑</button><button type="button" data-jnow="${esc(j._id)}">Primero</button>` : ''}<button type="button" data-jcan="${esc(j._id)}">Cancelar</button>`
+      : (j.estado === 'error' || j.estado === 'cancelado') ? `<button type="button" data-jre="${esc(j._id)}">${j.estado === 'error' ? 'Reintentar' : 'Volver a la cola'}</button>` : j.estado === 'impreso' ? `<button type="button" data-jre="${esc(j._id)}">Reimprimir</button>` : '';
+    return `<tr><td>${new Date(j.t || 0).toLocaleTimeString('es-SV', { timeStyle: 'short' })}</td><td>${esc(j.by || 'Teléfono')}</td><td>${(j.items || []).reduce((a, b) => a + (+b.n || 1), 0)}</td><td style="color:${col}">${ST[j.estado] || esc(j.estado || '')}${pi >= 0 ? ` · ${pi + 1}º` : ''}${j.err ? `<div class="small">${esc(j.err)}</div>` : ''}</td><td>${acts}</td></tr>`; }).join('');
+  $('qPause').checked = !!S.cfg.qPause; if (on && S.cfg.qPause && pend.length) $('pcSt').textContent = `En pausa · ${pend.length} en cola`;
   $('pcJobsT').classList.toggle('hide', !on && !S.jobs.length); document.body.classList.toggle('recv', on && !!S.unsubJobs); }
+const jobOrd = j => (j.orden ?? j.t ?? 0);
+function jobPend() { return (S.jobs || []).filter(x => x.estado === 'pendiente').sort((a, b) => jobOrd(a) - jobOrd(b)); }
+async function jobSet(id, o) { try { await S.app.db.doc(shPath(`/trabajos/${id}`)).set(o, { merge: true }); } catch (e) { msg('No se pudo cambiar el trabajo: ' + e.message, 'bad'); } }
+$('pcJobs').onclick = async ev => { const b = ev.target.closest('button'); if (!b) return; const pend = jobPend();
+  if (b.dataset.jcan) { if (await ask('¿Cancelar este trabajo? No se imprime.')) await jobSet(b.dataset.jcan, { estado: 'cancelado' }); return; }
+  if (b.dataset.jre) { S.jobSeen.delete(b.dataset.jre); await jobSet(b.dataset.jre, { estado: 'pendiente', err: null, orden: Date.now() }); return; }
+  if (b.dataset.jnow) { await jobSet(b.dataset.jnow, { orden: (pend[0] ? jobOrd(pend[0]) : Date.now()) - 1 }); return; }
+  if (b.dataset.jup) { const i = pend.findIndex(x => x._id === b.dataset.jup); if (i > 0) { const a2 = pend[i - 1], c2 = pend[i]; await jobSet(c2._id, { orden: jobOrd(a2) - 0.5 }); } } };
+$('qPause').onchange = () => { S.cfg.qPause = $('qPause').checked; save(); pcRecvUI(); if (!S.cfg.qPause) pcRecvRun(); };
 async function pcRecvStart() { if (S.unsubJobs) return; if (!(await fbReady())) { pcRecvUI(); return; }
   const old = Date.now() - 3 * 864e5;
   S.unsubJobs = S.app.db.collection(shPath('/trabajos')).onSnapshot(sn => {
@@ -659,7 +673,7 @@ async function pcRecvStart() { if (S.unsubJobs) return; if (!(await fbReady())) 
   pcRecvUI(); }
 function pcRecvStop() { if (S.unsubJobs) S.unsubJobs(); S.unsubJobs = null; pcRecvUI(); }
 async function pcRecvRun() {
-  if (S.jobBusy || !S.cfg.pcRecv) return; const j = S.jobs.filter(x => x.estado === 'pendiente' && !S.jobSeen.has(x._id)).sort((a, b) => (a.t || 0) - (b.t || 0))[0]; if (!j) return;
+  if (S.jobBusy || !S.cfg.pcRecv || S.cfg.qPause) return; const j = jobPend().filter(x => !S.jobSeen.has(x._id))[0]; if (!j) return;
   S.jobBusy = true; S.jobSeen.add(j._id); const ref = S.app.db.doc(shPath(`/trabajos/${j._id}`));
   try {
     await ref.set({ ...j, _id: undefined, estado: 'imprimiendo', pc: S.pcName || 'PC' }, { merge: true }).catch(() => { });
@@ -668,7 +682,7 @@ async function pcRecvRun() {
     const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
     if (!list.length) throw new Error('sin etiquetas');
     msg(`Imprimiendo lo que mandó ${j.by || 'un teléfono'} (${list.length})…`);
-    const r = await printList(list, { label: `Teléfono: ${j.by || 'sin nombre'}` });
+    const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: `Teléfono: ${j.by || 'sin nombre'}` }));
     await ref.set(r && r.ok ? { estado: 'impreso', impT: Date.now() } : { estado: 'error', err: (r && r.err) || 'no se imprimió' }, { merge: true });
   } catch (e) { try { await ref.set({ estado: 'error', err: e.message || String(e) }, { merge: true }); } catch (x) { } }
   S.jobBusy = false; setTimeout(pcRecvRun, 300);
@@ -802,6 +816,7 @@ function movilSync(d) { if (!d) return; const v = d.equipo || ''; if (v === (S.c
   if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; if (v) fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); baseUI(); }); else baseUI(); }
 window.addEventListener('message', async e => { const m = e.data || {}; if (m.app !== 'validador' || e.source !== $('movilF').contentWindow) return;
   if (m.tipo === 'sesion') return movilSync(m.datos);
+  if (m.tipo === 'tecla') { atajo(m.k, m.shift); return; }
   if (m.tipo === 'vista') { if ($('movilF').dataset.cargando) return; S.vista = m.datos; if (!$('t-movil').classList.contains('hide')) { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'movil' && b.dataset.vista === m.datos)); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : 'Validador'; } return; }
   if (m.tipo === 'imprimir') { let r, error; try { r = await window.pcLocalPrint(m.datos); } catch (x) { error = x.message || String(x); } e.source.postMessage({ id: m.id, r, error }, '*'); } });
 // La app de la pestaña Validador imprime directo en la impresora de esta PC
@@ -856,7 +871,7 @@ function cfgToUI() { const c = S.cfg;
   conUI(); chip(); }
 function conUI() { const c = S.cfg.con; $('cUsb').classList.toggle('hide', c === 'red' || c === 'pdf'); $('cRed').classList.toggle('hide', c !== 'red');
   $('cHelp').textContent = c === 'pdf' ? 'PDF de prueba: no imprime nada. Hace el mismo ZPL que iría a la impresora y lo dibuja en un PDF (una página por fila, del ancho del cabezal, con los bordes de cada etiqueta en gris) para revisar tamaño, márgenes y corrimiento antes de gastar etiquetas.' : c === 'usb' ? 'USB: los comandos ZPL van directo a la cola de Windows (modo RAW), sin pasar por LabelMatrix. Elige la Honeywell de la lista.' : c === 'red' ? 'Red: se conecta a la impresora por su IP en el puerto 9100.' : 'Driver: cada fila se manda como imagen al driver de Windows. Úsalo solo si el modo USB no imprime; configura en el driver el tamaño de la página igual al de la fila.'; }
-function chip() { try { sesRender(); } catch (e) { } const c = S.cfg; $('prnChip').title = 'Impresora elegida'; $('prnChip').textContent = c.con === 'pdf' ? 'PDF de prueba (no imprime)' : c.con === 'red' ? `Red · ${c.ip}` : (c.name ? (c.con === 'driver' ? 'Driver · ' : 'USB · ') + c.name : 'Sin impresora elegida'); }
+function chip() { try { sesRender(); } catch (e) { } try { printersUI(); } catch (e) { } const c = S.cfg; $('prnChip').title = 'Impresora elegida'; $('prnChip').textContent = c.con === 'pdf' ? 'PDF de prueba (no imprime)' : c.con === 'red' ? `Red · ${c.ip}` : (c.name ? (c.con === 'driver' ? 'Driver · ' : 'USB · ') + c.name : 'Sin impresora elegida'); }
 async function loadPrinters() {
   if (!X) { $('pName').innerHTML = '<option>(solo en Windows)</option>'; return; }
   $('pName').innerHTML = '<option>Buscando…</option>';
@@ -1063,6 +1078,22 @@ function useStock(name) { const s = S.cfg.stocks.find(x => x.name === name); if 
 $('stSel').onchange = () => useStock($('stSel').value); $('pStock').onchange = () => useStock($('pStock').value);
 $('stSave').onclick = async () => { const c = S.cfg, nm = await ask('Nombre para este tamaño', `${c.w} × ${c.h} mm · ${c.across} por fila`); if (!nm) return; S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); S.cfg.stocks.push({ name: nm, ...Object.fromEntries(STK.map(k => [k, +c[k]])) }); save(); stocksUI(); };
 $('stDel').onclick = async () => { const nm = $('stSel').value; if (!nm || S.cfg.stocks.length < 2) return; if (await ask(`¿Eliminar el tamaño “${nm}”?`)) { S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); save(); stocksUI(); } };
+// ---------------- impresoras guardadas ----------------
+const PRK = ['con', 'name', 'ip', 'port', 'modo', 'dx', 'dy', 'md', 'pr', 'fill', ...STK];
+const prMatch = p => PRK.every(k => String(p[k] ?? '') === String(S.cfg[k] ?? ''));
+function printersUI() { const ps = Array.isArray(S.cfg.printers) ? S.cfg.printers : []; const cur = (ps.find(prMatch) || {}).nombre || '';
+  const o = (cur ? '' : '<option value="">(sin guardar)</option>') + ps.map(p => `<option ${p.nombre === cur ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
+  $('prSel').innerHTML = o || '<option value="">(ninguna guardada)</option>'; $('prQuick').innerHTML = o; $('prQuickL').classList.toggle('hide', ps.length < 2);
+  $('pcPrn').innerHTML = '<option value="">La impresora elegida en esta PC</option>' + ps.map(p => `<option ${p.nombre === S.cfg.pcPrn ? 'selected' : ''}>${esc(p.nombre)}</option>`).join(''); $('prDel').disabled = !cur; }
+function usePrinter(name) { const p = (S.cfg.printers || []).find(x => x.nombre === name); if (!p) return; PRK.forEach(k => { if (p[k] !== undefined) S.cfg[k] = p[k]; }); save(); cfgToUI(); S.bcCache && S.bcCache.clear(); refreshTotals(); printersUI(); msg(`Impresora: ${name}`, 'ok'); }
+async function withPrinter(name, fn) { const p = name && (S.cfg.printers || []).find(x => x.nombre === name); if (!p || prMatch(p)) return fn();
+  const bak = Object.fromEntries(PRK.map(k => [k, S.cfg[k]])); PRK.forEach(k => { if (p[k] !== undefined) S.cfg[k] = p[k]; }); S.bcCache && S.bcCache.clear();
+  try { return await fn(); } finally { PRK.forEach(k => S.cfg[k] = bak[k]); S.bcCache && S.bcCache.clear(); } }
+$('prSel').onchange = () => usePrinter($('prSel').value); $('prQuick').onchange = () => usePrinter($('prQuick').value);
+$('pcPrn').onchange = () => { S.cfg.pcPrn = $('pcPrn').value; save(); };
+$('prSave').onclick = async () => { const c = S.cfg; const def = c.con === 'red' ? `Red ${c.ip}` : c.con === 'pdf' ? 'PDF de prueba' : (c.name || 'Impresora'); const nm = await ask('Nombre para esta impresora (por ejemplo, Bodega 1)', def); if (!nm) return;
+  S.cfg.printers = (S.cfg.printers || []).filter(p => p.nombre !== nm); S.cfg.printers.push({ ...Object.fromEntries(PRK.map(k => [k, c[k]])), nombre: nm }); save(); printersUI(); msg(`Impresora guardada: ${nm}`, 'ok'); };
+$('prDel').onclick = async () => { const nm = $('prSel').value; if (!nm) return; if (await ask(`¿Eliminar la impresora guardada “${nm}”? No borra nada de Windows.`)) { S.cfg.printers = (S.cfg.printers || []).filter(p => p.nombre !== nm); if (S.cfg.pcPrn === nm) S.cfg.pcPrn = ''; save(); printersUI(); } };
 // ---------------- modo de impresión ----------------
 document.querySelectorAll('input[name=modo]').forEach(r => r.onchange = () => { S.cfg.modo = r.value; save(); });
 // ---------------- historial ----------------
@@ -1102,3 +1133,33 @@ document.addEventListener('toggle', ev => { if (ev.target.classList && ev.target
 window.addEventListener('resize', () => { if (!S.zoomSet && !$('t-diseno').classList.contains('hide')) dDraw(); });
 // Al agregar un elemento se cierra el menú “Agregar”
 $('dAdd').addEventListener('click', e => { if (e.target.closest('[data-add]')) $('dAddBox').open = false; });
+
+/* ---------- atajos de teclado ---------- */
+function atajo(k, shift) { k = String(k).toLowerCase(); const vis = id => !$(id).classList.contains('hide');
+  const tabs = [['movil', 'validar'], ['movil', 'registro'], ['movil', 'buscar'], ['movil', 'reportes'], ['imprimir'], ['diseno'], ['historial'], ['impresora']];
+  if (/^[1-8]$/.test(k)) { const [t, v] = tabs[+k - 1]; showTab(t, v); return true; }
+  if (k === 'p') { if (!vis('t-imprimir')) { showTab('imprimir'); return true; } $(shift ? 'goTest' : 'goPrint').click(); return true; }
+  if (k === 'o') { showTab('imprimir'); try { setSrc('excel'); } catch (e) { } $('xlsIn').click(); return true; }
+  if (k === 'f') { if (vis('t-imprimir')) { $('fq').focus(); $('fq').select(); } else if (vis('t-historial')) { $('hq').focus(); } else showTab('movil', 'buscar'); return true; }
+  if (k === '/') { showTab('look'); $('kbCard').scrollIntoView({ block: 'nearest' }); return true; }
+  return false; }
+document.addEventListener('keydown', ev => { if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return; if (ev.key.toLowerCase() === 'z' || ev.key.toLowerCase() === 'y') return;
+  if (!$('login').classList.contains('hide')) return; if (atajo(ev.key, ev.shiftKey)) ev.preventDefault(); });
+
+/* ---------- respaldo de configuración ---------- */
+const BK_NO = ['team', 'fbCfg', 'sinAcceso', 'who', 'lastTeam', 'cliente', 'tienda', 'pcRecv', 'baseSel', 'baseBod'];
+$('bkExp').onclick = () => { const cfg = Object.fromEntries(Object.entries(S.cfg).filter(([k]) => !BK_NO.includes(k)));
+  const o = { app: 'Validador Etiquetas (PC)', tipo: 'configuracion-pc', v: 1, fecha: new Date().toISOString(), pc: S.pcName || '', cfg, disenos: S.designs, tema: TEMA };
+  const d = new Date(), f = `Configuracion PC ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })); a.download = f; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  $('bkInfo').textContent = `Exportado: ${S.designs.length} diseños, ${(S.cfg.stocks || []).length} tamaños y ${(S.cfg.printers || []).length} impresoras guardadas.`; };
+$('bkImpB').onclick = () => $('bkImp').click();
+$('bkImp').onchange = async () => { const f = $('bkImp').files[0]; $('bkImp').value = ''; if (!f) return; let o;
+  try { o = JSON.parse(await f.text()); } catch (e) { msg('El archivo no es una configuración válida.', 'bad'); return; }
+  if (!o || o.tipo !== 'configuracion-pc' || !o.cfg) { msg(o && o.tipo === 'configuracion' ? 'Ese respaldo es de la app del teléfono: impórtalo en Más opciones › Respaldo de configuración.' : 'Ese archivo no es una configuración del programa.', 'bad'); return; }
+  if (!(await ask(`¿Importar ${(o.disenos || []).length} diseños, ${(o.cfg.stocks || []).length} tamaños, ${(o.cfg.printers || []).length} impresoras y los ajustes? Reemplaza lo de esta PC (la sesión se queda igual).`))) return;
+  for (const [k, v] of Object.entries(o.cfg)) if (!BK_NO.includes(k)) S.cfg[k] = v;
+  if (Array.isArray(o.disenos) && o.disenos.length) S.designs = o.disenos;
+  if (o.tema) { TEMA = o.tema; localStorage.setItem('tema', JSON.stringify(TEMA)); aplicarTema(); }
+  await save(true); cfgToUI(); try { fillDesignSel(); stocksUI(); printersUI(); refreshTotals(); } catch (e) { }
+  msg('Configuración importada.', 'ok'); $('bkInfo').textContent = `Importado de ${o.pc || 'otra PC'} (${new Date(o.fecha || Date.now()).toLocaleDateString('es-SV')}).`; };

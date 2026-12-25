@@ -530,6 +530,12 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <div class="row"><button type="button" id="sndTest">Probar sonidos</button></div>
   </div>
   <div class="card">
+    <h3 style="font-size:20px">Respaldo de configuración</h3>
+    <p class="small" style="margin:0">Guarda en un archivo las reglas y equivalencias del inventario abierto, las áreas por persona, el diseño de etiqueta, la impresora directa y los ajustes de este teléfono. Sirve para llevarlos a otro evento u otro teléfono, o recuperarlos si algo se borra. No guarda la sesión ni la clave.</p>
+    <div class="row"><button type="button" class="pri" id="cfgExp">Exportar configuración</button><button type="button" id="cfgImpB">Importar…</button><input type="file" id="cfgImp" accept=".json,application/json" class="hide"></div>
+    <p class="small" id="cfgInfo" style="margin:0"></p>
+  </div>
+  <div class="card">
     <h3 style="font-size:20px">Apariencia</h3>
     <p class="small" style="margin:0">Automático sigue el modo claro u oscuro del teléfono.</p>
     <div class="seg" id="themeSeg" role="group" aria-label="Tema"><button type="button" data-t="auto">Automático</button><button type="button" data-t="light">Claro</button><button type="button" data-t="dark">Oscuro</button></div>
@@ -2269,6 +2275,7 @@ const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
 const EN_PC=window.parent!==window&&/[?&]pc=1\b/.test(location.search);
 // Con el programa de la PC se habla por mensajes (funciona aunque Windows aísle los archivos locales)
 const pcAsk=(tipo,datos)=>new Promise((ok,mal)=>{ const id=Math.random().toString(36).slice(2); const f=e=>{ const m=e.data||{}; if(m.id!==id) return; removeEventListener('message',f); m.error?mal(new Error(m.error)):ok(m.r); }; addEventListener('message',f); window.parent.postMessage({app:'validador',tipo,id,datos},'*'); setTimeout(()=>{ removeEventListener('message',f); mal(new Error('el programa no respondió')); },10*60*1000); });
+if(EN_PC) addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[1-8pPoOfF\/]$/.test(e.key)){ e.preventDefault(); try{ window.parent.postMessage({app:'validador',tipo:'tecla',k:e.key,shift:e.shiftKey},'*'); }catch{} } });
 if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='ir'&&m.vista){ if(location.hash!=='#'+m.vista) location.hash='#'+m.vista; else route(); } });
 if(EN_PC) setTimeout(()=>{ try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:lsGet('who','')}},'*'); }catch{} },0);
 const prReady=()=>{ const c=prCfg(); if(c.conn==='pc') return EN_PC||!!S.db; return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
@@ -2616,6 +2623,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6','Respaldo de configuración (Más › Respaldo): exporta e importa reglas, equivalencias, áreas, diseño, impresora y ajustes. En la PC: impresoras guardadas (una por bodega), cola de impresión de los teléfonos (pausar, ordenar, cancelar, reintentar), atajos de teclado y respaldo.'],
   ['9.5','Recuento: desde Conteo y variaciones se mandan a recontar los códigos con diferencia; se recuentan con el modo Recontar y se elige qué conteo queda. Equipo y áreas: asigna ubicaciones por persona, cada quien ve sus áreas y su avance y recibe aviso si registra fuera. Modo solo validar con PIN.'],
   ['9.4','Escaneo: se ignoran enlaces, correos, Wi-Fi, frases y textos sin números (lo que está en la base siempre vale). Nueva sección Más › Escaneo, pistola y sonido: escaneo continuo, pantalla encendida, pistola (Enter/Tab, quitar prefijo o sufijo y prueba), volumen, tonos por resultado y vibración. Apariencia: tamaño de letra.'],
   ['9.3.2','El programa de la PC también tiene Apariencia (Ajustes › Apariencia) y la app dentro de la PC la sigue.'],
@@ -2850,8 +2858,31 @@ function renderTeam(){ const rows=S.ix?.rows||[]; const hasU=rows.some(r=>r.u); 
   $('teamBody').innerHTML=res.map(a=>`<tr><td><b>${esc(a.who)}</b></td><td><code>${esc(a.txt)}</code></td><td>${a.n.toLocaleString('es')}${a.tot?' de '+a.tot.toLocaleString('es'):''}</td><td>${a.hoy.toLocaleString('es')}</td><td>${a.tot?Math.min(100,a.n/a.tot*100).toFixed(0)+' %':'—'}</td><td>${fmtT(a.last)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Todavía no hay áreas asignadas.</td></tr>';
   $('teamInfo').textContent=(res.length?(hasU?'El avance compara con los códigos que la base pone en cada área. ':'La base no trae ubicaciones: se cuenta lo etiquetado en cada área. '):'')+(sinN?`${sinN.toLocaleString('es')} etiquetados están en ubicaciones sin asignar.`:''); }
 
+/* ---------- Respaldo de configuración ---------- */
+const CFG_KEYS=['reqLoc','oneShot','gunOn','bkOn','filtroCod','keepOn','gunEnd','gunPre','gunSuf','sndVol','sndDistinct','vibOn','tema','fontPct','auto','prAuto','design','printer'];
+$('cfgExp').onclick=async()=>{ const loc={}; for(const k of CFG_KEYS){ const v=localStorage.getItem(k); if(v!=null) try{ loc[k]=JSON.parse(v); }catch{} }
+  const o={app:'Validador Etiquetas',tipo:'configuracion',v:1,fecha:new Date().toISOString(),de:who(),cliente:CLI||'',inventario:S.meta?.nombre||'',
+    reglas:S.cur?S.rules:null,aprendidas:S.cur?[...S.learn.values()]:[],areas:S.cur?(S.areasTxt||''):'',ajustes:loc};
+  const d=new Date(), f=`Configuracion ${(CLI||'Validador').replace(/[^\w .-]+/g,'')} ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  if(await save(f,new Blob([JSON.stringify(o,null,1)],{type:'application/json'}))) $('cfgInfo').textContent=`Exportado: ${o.aprendidas.length} equivalencias${o.reglas?', reglas':''}${o.areas?', áreas':''} y ${Object.keys(loc).length} ajustes.`; };
+$('cfgImpB').onclick=()=>$('cfgImp').click();
+$('cfgImp').onchange=async()=>{ const f=$('cfgImp').files[0]; $('cfgImp').value=''; if(!f) return; let o;
+  try{ o=JSON.parse(await f.text()); }catch{ status('El archivo no es una configuración válida.','bad'); return; }
+  if(!o||o.tipo!=='configuracion'||!o.app||!/Validador/.test(o.app)){ status('Ese archivo no es una configuración del Validador.','bad'); return; }
+  const parts=[o.reglas&&S.cur?'reglas':'',(o.aprendidas||[]).length&&S.cur?`${o.aprendidas.length} equivalencias`:'',o.areas&&S.cur?'áreas':'',Object.keys(o.ajustes||{}).length?'ajustes, diseño e impresora':''].filter(Boolean);
+  if(!parts.length){ status('El archivo no trae nada que importar'+(S.cur?'':' (abre un inventario para importar reglas y áreas)')+'.',''); return; }
+  if(!await ask(`¿Importar ${parts.join(', ')}${o.inventario?` (de «${o.inventario}»)`:''}? Reemplaza lo que hay${S.cur?' en el inventario abierto y':''} en este teléfono.`)) return;
+  if(!await needPin()) return;
+  try{
+    if(S.cur&&o.reglas){ await saveInvRules(S.cur,o.reglas); setRules(o.reglas); }
+    if(S.cur) for(const v of o.aprendidas||[]) if(v&&v.lab&&v.c) await putLearn(v.lab,{c:v.c,d:v.d||''});
+    if(S.cur&&o.areas){ if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/areas`).set({txt:o.areas,t:Date.now(),by:who()}); else lsSet('areas:'+S.cur,o.areas); S.areasTxt=o.areas; S.areas=parseAreas(o.areas); areasUI(); }
+    for(const [k,v] of Object.entries(o.ajustes||{})) if(CFG_KEYS.includes(k)) lsSet(k,v);
+  }catch(e){ status('No se pudo importar todo: '+e.message,'bad'); return; }
+  status('Configuración importada. La app se reinicia para aplicarla.','ok'); setTimeout(()=>location.reload(),1200); };
+
 /* ---------- Modo solo validar ---------- */
-const SOLO_OFF_MAS=['printer','design','custom','locs','floor','team','sync','xlsp','phist'];
+const SOLO_OFF_MAS=['backup','printer','design','custom','locs','floor','team','sync','xlsp','phist'];
 function soloOn(){ return !EN_PC&&lsGet('soloVal',false); }
 function soloApply(){ document.documentElement.classList.toggle('solo',soloOn()); $('soloVal').checked=lsGet('soloVal',false); }
 function soloGuard(){ if(!soloOn()) return false; const [h,sub]=location.hash.slice(1).split('/');
@@ -2876,6 +2907,7 @@ const MAS_SEC=[
     ['pin','PIN del encargado','Protege confirmar, quitar y borrar','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>']]],
   ['Ajustes',[
     ['scan','Escaneo, pistola y sonido','Filtro de lecturas, escaneo continuo, pistola, sonido','<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/>'],
+    ['backup','Respaldo de configuración','Exportar o importar reglas, áreas, diseño y ajustes','<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>'],
     ['look','Apariencia','Claro u oscuro y tamaño de letra','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>']]],
   ['App',[
     ['updates','Actualizaciones','Versión y actualización automática','<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'],
@@ -2892,7 +2924,7 @@ window.__sysTheme=()=>{ if(THEME==='auto') applyTheme(); };
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',window.__sysTheme); }catch{}
 for(const b of $('themeSeg').children) b.onclick=()=>{ THEME=b.dataset.t; lsSet('tema',THEME); applyTheme(); };
 applyTheme();
-const MAS_H3={'Apariencia':'look','Escaneo, pistola y sonido':'scan','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const MAS_H3={'Apariencia':'look','Respaldo de configuración':'backup','Escaneo, pistola y sonido':'scan','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');
@@ -2901,7 +2933,7 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
   if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
   // Menú: solo lo que este teléfono puede usar
-  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:light-dark(#b91c1c,#f87171)">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'||k==='look'))).filter(([k])=>!(soloOn()&&(k==='@bases'||k==='@reglas'||SOLO_OFF_MAS.includes(k)))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:light-dark(#b91c1c,#f87171)">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'||k==='look'||k==='backup'))).filter(([k])=>!(soloOn()&&(k==='@bases'||k==='@reglas'||SOLO_OFF_MAS.includes(k)||k==='backup'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
 

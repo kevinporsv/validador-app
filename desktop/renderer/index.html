@@ -28,6 +28,7 @@
     <button type="button" role="tab" data-tab="impresora"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 17v4h10v-4M7 7V3h10v4"/></svg><span>Impresora</span></button>
     <button type="button" role="tab" data-tab="app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Conexión</span></button>
     <button type="button" role="tab" data-tab="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Apariencia</span></button>
+    <button type="button" role="tab" data-tab="backup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg><span>Respaldo</span></button>
   </nav>
   <div class="side-foot" id="sideFoot"></div>
 </aside>
@@ -128,6 +129,7 @@
         <p class="muted small">Pon <code>{serie}</code> en un texto, barra o QR del diseño. Sigue donde quedó la última impresión.</p>
         <div class="row"><label>Prefijo <input id="sePre" style="width:110px" placeholder="TRD-"></label><label>Próximo <input type="number" id="seNext" min="0" style="width:100px"></label><label>Dígitos <input type="number" id="seDig" min="0" max="12" style="width:70px"></label><label>Paso <input type="number" id="seStep" min="1" style="width:70px"></label></div>
       </details>
+      <label id="prQuickL" class="hide">Imprimir en <select id="prQuick"></select></label>
       <div id="prev" class="prev"></div>
       <div class="tot"><b id="totN">0</b> <span id="totNl">etiquetas</span> · <span id="totF">0</span> <span id="totFl">filas</span></div>
       <button type="button" class="big pri" id="goPrint">Imprimir</button>
@@ -198,6 +200,11 @@
 <main id="t-impresora" class="tab hide">
   <section class="col narrow">
     <div class="card">
+      <h2>Impresoras guardadas</h2>
+      <p class="muted small" style="margin:0">Guarda cada impresora con su conexión, tamaño de etiqueta y ajustes (por ejemplo, una por bodega) y cambia entre ellas con un clic, aquí o en Imprimir.</p>
+      <div class="row"><label style="flex:1">Impresora <select id="prSel"></select></label><button type="button" id="prSave">Guardar esta impresora…</button><button type="button" id="prDel">Eliminar</button></div>
+    </div>
+    <div class="card">
       <h2>Cómo se conecta</h2>
       <div class="row wrap">
         <label class="radio"><input type="radio" name="con" value="usb" checked> <span><b>USB</b> (impresora instalada en Windows)</span></label>
@@ -260,6 +267,29 @@
       <div class="seg" id="themeSeg" role="group" aria-label="Tema"><button type="button" data-t="auto">Automático</button><button type="button" data-t="light">Claro</button><button type="button" data-t="dark">Oscuro</button></div>
       <p class="muted small" style="margin-bottom:0">Las etiquetas y su vista previa siempre se ven en blanco, como salen impresas.</p>
     </div>
+    <div class="card" id="kbCard">
+      <h2>Atajos de teclado</h2>
+      <table class="mini kb" style="width:100%"><tbody>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>8</kbd></td><td>Validar, Registro, Buscar, Reportes, Imprimir, Diseño, Historial, Impresora</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Imprimir (en Imprimir)</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>Probar 1 fila</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>Abrir Excel o PDF para imprimir</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>Filtrar en Imprimir o Historial; en otra parte, Buscar</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>Deshacer / rehacer en Diseño</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>/</kbd></td><td>Ver estos atajos</td></tr>
+      </tbody></table>
+    </div>
+  </section>
+</main>
+<main id="t-backup" class="tab hide">
+  <section class="col narrow">
+    <div class="card">
+      <h2>Respaldo de configuración</h2>
+      <p class="muted">Guarda en un archivo los diseños de etiqueta, los tamaños e impresoras guardados, el modo de impresión y los ajustes de esta PC. Sirve para pasarlos a otra PC o recuperarlos. No guarda la sesión ni la clave.</p>
+      <div class="row"><button type="button" class="pri" id="bkExp">Exportar configuración</button><button type="button" id="bkImpB">Importar…</button><input type="file" id="bkImp" accept=".json,application/json" class="hide"></div>
+      <p class="muted small" id="bkInfo" style="margin:0"></p>
+      <p class="muted small" style="margin:0">Las reglas, equivalencias y áreas del inventario se respaldan desde la app: Más opciones › Respaldo de configuración (en el teléfono).</p>
+    </div>
   </section>
 </main>
 <main id="t-app" class="tab hide">
@@ -278,7 +308,8 @@
       <label class="chk" style="font-size:15px"><input type="checkbox" id="pcRecv"> <b>Recibir impresiones de los teléfonos</b></label>
       <p class="muted small">Estado: <b id="pcSt">Apagado</b>. Deja este programa abierto.</p>
       <details class="help"><summary class="small">¿Cómo se usa en el teléfono?</summary><p class="muted small">En la app: Más › Impresora directa › Conexión › <b>La PC con la impresora</b>, con el mismo código de equipo. Lo que impriman sale aquí, con el diseño elegido en esta PC (o con el del teléfono si allá usan “Imprimir con mi diseño”).</p></details>
-      <table class="mini small hide" id="pcJobsT" style="width:100%"><thead><tr><th>Hora</th><th>De</th><th>Etiq.</th><th>Estado</th></tr></thead><tbody id="pcJobs"></tbody></table>
+      <div class="row" style="align-items:flex-end"><label style="flex:1">Lo de los teléfonos sale en <select id="pcPrn"></select></label><label class="chk"><input type="checkbox" id="qPause"> Pausar la cola</label></div>
+      <table class="mini small hide" id="pcJobsT" style="width:100%"><thead><tr><th>Hora</th><th>De</th><th>Etiq.</th><th>Estado</th><th></th></tr></thead><tbody id="pcJobs"></tbody></table>
     </div>
     <div class="card">
       <h2>Diseños compartidos</h2>

@@ -235,3 +235,6 @@ main.tab{margin-left:var(--side)}
 [data-theme=dark] #msg.msg{background:var(--card)}
 [data-theme=dark] #movilF{background:#0b1220}
 [data-theme=dark] .badge{color:#fff}
+kbd{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--zone,#eef2f7);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink)}
+table.kb td{padding:7px 8px;vertical-align:middle}table.kb td:first-child{white-space:nowrap;width:1%}
+#pcJobs button{min-height:28px;padding:2px 8px;font-size:12px}#pcJobs td:last-child{white-space:nowrap;text-align:right}
