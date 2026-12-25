@@ -71,8 +71,8 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <svg class="lg-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
     <h2 id="lgT">Validador Etiquetas</h2>
     <p class="lg-sub">Inicia sesión con los datos del evento (los del correo de RGIS)</p>
-    <div class="lg-2"><div><label for="lgDes">Designator (cliente)</label><input id="lgDes" autocapitalize="characters" autocomplete="organization" placeholder="Ej. TRADESVNG"></div>
-      <div style="max-width:120px"><label for="lgStore">Tienda</label><input id="lgStore" inputmode="numeric" autocomplete="off" placeholder="Ej. 1234"></div></div>
+    <div class="lg-2"><div><label for="lgDes">Designator (cliente)</label><input id="lgDes" autocapitalize="characters" autocomplete="organization" placeholder="TRADESVNG"></div>
+      <div style="max-width:120px"><label for="lgStore">Tienda</label><input id="lgStore" inputmode="numeric" autocomplete="off" placeholder="1234"></div></div>
     <label for="lgCode">Auth (código del inventario)</label>
     <input id="lgCode" name="username" autocomplete="username" autocapitalize="characters" placeholder="Ej. T00167073" required>
     <label for="lgKey">CCode (clave)</label>
@@ -193,7 +193,7 @@ main section{padding:20px 0 48px}
           <button type="button" id="btnPhotoLabel" style="flex:1 1 180px">Foto de la etiqueta</button>
           <button type="button" id="btnPhotoPiece" style="flex:1 1 180px">Pieza sin código (foto)</button>
         </div>
-        <div id="photoRead" class="hide small" style="background:var(--soft,#f3f4f6);border-radius:10px;padding:10px;display:grid;gap:6px"></div>
+        <div id="photoRead" class="hide small" style="background:var(--zone);border-radius:10px;padding:10px;display:grid;gap:6px"></div>
         <a href="#buscar" class="go" style="box-shadow:none;border:1px solid var(--line)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span><b>Buscar en la base</b><span class="small">Parte del código o descripción</span></span></a>
         <input id="descq" class="hide" aria-hidden="true" tabindex="-1">
       </form>
@@ -601,21 +601,21 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 .hd-sub{font-size:13px;color:#9FB3CF}
 #login{position:fixed;inset:0;z-index:25;background:#0B1F3A;overflow:auto;display:grid;place-items:center;padding:24px 18px}
 #login.hide{display:none}
-#login form{width:100%;max-width:380px;background:#fff;color:#0f172a;border-radius:22px;padding:24px 20px;display:grid;gap:6px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+#login form{width:100%;max-width:380px;background:var(--bg);color:var(--ink);border:1px solid light-dark(transparent,var(--line));border-radius:22px;padding:24px 20px;display:grid;gap:6px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 #login .lg-logo{width:72px;height:72px;justify-self:center}
 #login h2{margin:4px 0 0;text-align:center;font-size:24px}
-#login .lg-sub{margin:0 0 10px;text-align:center;color:#64748b}
+#login .lg-sub{margin:0 0 10px;text-align:center;color:var(--mute)}
 #login label{font-weight:600;margin-top:6px}
-#login #lgDes,#login #lgCode,#login #lgStore{text-transform:uppercase}
-#login input{font-size:18px;min-height:50px;width:100%;box-sizing:border-box}
+#login #lgDes,#login #lgCode,#login #lgStore{text-transform:uppercase}#login input::placeholder{text-transform:none;font-size:16px}
+#login input{font-size:18px;min-height:48px;width:100%;box-sizing:border-box}
 #login .lg-pw{display:flex;gap:8px}#login .lg-pw input{flex:1;letter-spacing:4px}#login .lg-pw button{min-width:52px}
-#login .lg-msg{color:#b91c1c;min-height:1.2em;margin:4px 0 0;font-weight:600}
+#login .lg-msg{color:light-dark(#b91c1c,#f87171);min-height:1.2em;margin:4px 0 0;font-weight:600}
 #sesBtn{flex:none;width:40px;height:40px;border-radius:999px;background:var(--navy2);border:0;display:grid;place-items:center;padding:0;margin-left:8px}
 #sesBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
 #sesSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sesSheet.hide{display:none}
 #sesSheet .ses-card{width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #sesSheet h3{margin:0;font-size:20px}#sesInfo{display:grid;gap:4px;font-size:15px;margin-bottom:6px}#sesInfo b{font-weight:700}
-#sesSheet button{min-height:50px;font-size:16px}#sesSheet .danger{color:#b91c1c;border-color:#fecaca}
+#sesSheet button{min-height:48px;font-size:16px}#sesSheet .danger{color:light-dark(#b91c1c,#f87171);border-color:light-dark(#fecaca,#7f1d1d)}
 .ses-row{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.ses-row div{flex:1;min-width:0}.ses-row small{display:block;color:var(--muted)}
 
 /* ===== Versión para PC (dentro de Validador Etiquetas) ===== */
@@ -670,10 +670,10 @@ html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:
 .xp-areas button{min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px;font-family:var(--mono)}.xp-areas button.on{background:var(--blue2);color:#fff;border-color:var(--blue2)}
 .xp-areas button small{opacity:.7;margin-left:4px;font-family:var(--sans)}
 .xp-list{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:12px}.xp-list div{display:flex;gap:10px;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}.xp-list div:last-child{border:0}.xp-list b{font-family:var(--mono)}.xp-list span{color:var(--mute);text-align:right}
-#login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2 label{margin-top:6px}
-#login .lg-go{min-height:54px;font-size:18px;margin-top:4px}
-#login .lg-note{font-size:13px;color:#64748b;margin:6px 0 0;text-align:center}
-#login .lg-more{font-size:13px;color:#64748b;text-align:center}#login .lg-more button{margin-top:8px;font-size:13px}
+#login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2>div:first-child{flex:1.5}#login .lg-2 label{margin-top:6px}
+#login .lg-go{min-height:48px;font-size:17px;margin-top:4px}
+#login .lg-note{font-size:13px;color:var(--mute);margin:6px 0 0;text-align:center}
+#login .lg-more{font-size:13px;color:var(--mute);text-align:center}#login .lg-more button{margin-top:8px;font-size:13px}
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
 .bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;padding:6px 0;min-height:44px;border:0}
 .bnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
@@ -746,7 +746,7 @@ mark{background:#fde68a;color:#111827;border-radius:3px;padding:0 1px}
   <h3 id="pinTitle" style="font-size:20px;margin:0">PIN del encargado</h3><p class="small" id="pinMsg" style="margin:0">Esta acción la autoriza el encargado.</p>
   <label for="pinIn" class="hide">PIN</label><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="font-size:24px;letter-spacing:.3em;text-align:center">
   <div class="row" style="justify-content:flex-end"><button type="button" id="pinNo">Cancelar</button><button type="submit" class="pri">Aceptar</button></div>
-  <button type="button" id="pinForgot" class="link" style="justify-self:center;font-size:14px;background:none;border:0;color:#1d4ed8;text-decoration:underline">Olvidé el PIN</button>
+  <button type="button" id="pinForgot" class="link" style="justify-self:center;font-size:14px;background:none;border:0;color:var(--blue2);text-decoration:underline">Olvidé el PIN</button>
 </form></div>
 <div id="dsDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="dsTitle" style="position:fixed;inset:0;background:var(--bg);z-index:12;overflow:auto;padding:12px 14px 40px">
   <div style="max-width:620px;margin:0 auto;display:grid;gap:12px">
@@ -1382,7 +1382,7 @@ function showResult(r){
   if(r.needLoc&&!r.done) h+=`<div class="needloc">Falta la ubicación: escríbela o escanéala y este código se registra solo.</div>`;
   if(r.done?.count){ const d=r.done, q=d.entry.q, sob=q!=null&&q!==''&&d.total>+q; h+=`<div class="st ${sob?'multi':'ok'}">Contado +${d.add} · total ${d.total}${q!=null&&q!==''?` de ${esc(q)} en sistema`:''}${sob?' · SOBRANTE':''}</div>`; }
   else if(r.done) h+=`<div class="st ok">${r.done.prev?'Ya estaba registrado en esta ubicación: se actualizó':(r.done.auto?'Registrado automáticamente':'Registrado')}${r.done.entry.loc?' en '+esc(r.done.entry.loc):' sin ubicación'}${r.done.otherLocs?.length?` · también está en ${esc([...new Set(r.done.otherLocs)].join(', '))}`:''}</div>`;
-  h+=`<div class="st ${r.status}">${esc(r.picked?'Elegido a mano: este es el código a imprimir':ST[r.status])}${r.learned?' · equivalencia aprendida':''}</div><div style="background:var(--soft,#f3f4f6);border-radius:10px;padding:10px 12px;margin:6px 0;display:grid;gap:4px"><div style="font-size:15px;color:var(--mut,#555)">Leído en la etiqueta</div><code style="font-size:22px;font-weight:700;letter-spacing:.5px;word-break:break-all">${esc(r.input)}</code>${readCtxHtml(r.input)}</div><div class="row" style="gap:6px"><span class="tag ty">Tipo: ${esc(cType((r.status==='ok'||r.status==='conv')?r.matches[0].row.c:r.input))}</span>${r.sym?`<span class="tag ty">Barra: ${esc(r.sym)}</span>`:''}</div>`;
+  h+=`<div class="st ${r.status}">${esc(r.picked?'Elegido a mano: este es el código a imprimir':ST[r.status])}${r.learned?' · equivalencia aprendida':''}</div><div style="background:var(--zone);border-radius:10px;padding:10px 12px;margin:6px 0;display:grid;gap:4px"><div style="font-size:15px;color:var(--mute)">Leído en la etiqueta</div><code style="font-size:22px;font-weight:700;letter-spacing:.5px;word-break:break-all">${esc(r.input)}</code>${readCtxHtml(r.input)}</div><div class="row" style="gap:6px"><span class="tag ty">Tipo: ${esc(cType((r.status==='ok'||r.status==='conv')?r.matches[0].row.c:r.input))}</span>${r.sym?`<span class="tag ty">Barra: ${esc(r.sym)}</span>`:''}</div>`;
   if(r.status==='ok'||r.status==='conv'){
     const m=r.matches[0];
     h+=`<div class="code" id="resCode">${esc(m.row.c)}</div><div class="desc">${esc(m.row.d)}</div>`;
@@ -2513,6 +2513,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.3.1','Modo oscuro revisado pantalla por pantalla: inicio de sesión, resultado de validación, Cerrar sesión y textos con buen contraste.'],
   ['9.3','Apariencia (Más › Apariencia): automático, claro u oscuro, como en Documenta.'],
   ['9.2.6','La pantalla de carga sale centrada desde el inicio.'],
   ['9.2.5','La pantalla de carga sale con su tamaño correcto desde el inicio.'],
@@ -2707,7 +2708,7 @@ function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=m
   const item=MAS_SEC.flatMap(g=>g[1]).find(x=>x[0]===sub); $('masTitle').textContent=open&&item?item[1]:'Más';
   if(open){ const h=cards[sub].querySelector('h3'); if(h) h.setAttribute('data-off',''); window.scrollTo(0,0); return; }
   // Menú: solo lo que este teléfono puede usar
-  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:#b91c1c">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'||k==='look'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
+  const si=sesInfo(); $('masMenu').innerHTML=(si.on?`<div class="ses-row"><div><b>${esc(si.who||'Sesión')}</b><small>${esc(si.line)}</small></div><button type="button" onclick="document.getElementById('sesOut').click()" style="color:light-dark(#b91c1c,#f87171)">Cerrar sesión</button></div>`:`<div class="ses-row"><div><b>Sin sesión</b><small>Los datos no están protegidos</small></div><button type="button" class="pri" onclick="document.getElementById('sesSwitch').click()">Iniciar sesión</button></div>`)+MAS_SEC.map(([g,items])=>{ const rows=items.filter(([k])=>!(EN_PC&&(k==='@bases'||k==='@reglas'||k==='phist'||k==='xlsp'||k==='look'))).filter(([k])=>k[0]==='@'||(cards[k]&&!cards[k].classList.contains('hide'))).map(([k,t,d,ic])=>`<a href="#${k[0]==='@'?k.slice(1):'mas/'+k}" class="go"><svg viewBox="0 0 24 24" aria-hidden="true">${ic}</svg><span><b>${t}</b><span class="small">${d}</span></span></a>`).join('');
     return rows?`<div class="mgrp"><h3>${g}</h3>${rows}</div>`:''; }).join(''); }
 
 
