@@ -28,6 +28,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Validador.Inicio"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|uiMode"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">

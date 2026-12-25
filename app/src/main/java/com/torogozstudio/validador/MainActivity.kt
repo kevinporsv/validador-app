@@ -23,6 +23,7 @@ import android.media.AudioTrack
 import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.os.Bundle
 import android.os.Environment
 import android.os.VibrationEffect
@@ -215,8 +216,15 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     @SuppressLint("SetJavaScriptEnabled")
+    /** La pantalla de inicio del sistema se queda hasta que la de carga de la app ya se dibujó (máx. 3 s) */
+    @Volatile private var cargaLista = false
+    @Volatile private var webArriba = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        val inicio = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val t0 = System.currentTimeMillis()
+        inicio.setKeepOnScreenCondition { !cargaLista && System.currentTimeMillis() - t0 < 3000 }
         setContentView(R.layout.activity_main)
         // Sin foto en Recientes: al volver a abrir, Android no muestra la pantalla vieja antes de la de carga
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
@@ -225,6 +233,7 @@ class MainActivity : AppCompatActivity() {
 
         web = findViewById(R.id.web)
         web.setBackgroundColor(Color.parseColor("#0B1F3A"))
+        web.viewTreeObserver.addOnGlobalLayoutListener { val l = IntArray(2); web.getLocationOnScreen(l); webArriba = l[1] }
         panel = findViewById(R.id.panelCamara)
         vista = findViewById(R.id.vista)
         marco = findViewById(R.id.marco)
@@ -860,6 +869,15 @@ class MainActivity : AppCompatActivity() {
     /* ---------------- puente con la página ---------------- */
 
     inner class Puente {
+        /** La pantalla de carga de la app ya está dibujada: se quita la del sistema */
+        @JavascriptInterface fun splashReady() { cargaLista = true }
+
+        /** Altura (en px de la página) del centro de la pantalla completa: ahí pone Android el logo de inicio */
+        @JavascriptInterface fun splashCenter(): Float {
+            val alto = if (Build.VERSION.SDK_INT >= 30) windowManager.currentWindowMetrics.bounds.height() else resources.displayMetrics.heightPixels
+            return (alto / 2f - webArriba) / resources.displayMetrics.density
+        }
+
         /** Si el teléfono está en modo oscuro (para la Apariencia: Automático) */
         @JavascriptInterface fun isDark(): Boolean = esOscuro()
 

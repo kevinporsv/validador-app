@@ -35,13 +35,14 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 /* Pantalla de carga: aquí arriba para que se vea bien desde el primer instante */
 html,body{overflow-x:hidden;max-width:100vw}
-#splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;display:grid;place-items:center;padding:24px;transition:opacity .35s}
+#splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;transition:opacity .35s}
 #splash.out{opacity:0;pointer-events:none}
-.sp-in{display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,100%)}
-.sp-logo{width:88px;height:88px;margin-bottom:6px}
+.sp-in{position:absolute;left:50%;top:calc(var(--spY,44%) + 64px + 26px);transform:translateX(-50%);display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,calc(100% - 48px));animation:spIn .35s ease-out .05s both}
+@keyframes spIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.sp-logo{position:absolute;left:50%;top:var(--spY,44%);width:128px;height:128px;transform:translate(-50%,-50%)}
 .sp-title{font-size:24px;font-weight:800;letter-spacing:-.01em}
 .sp-sub{font-size:13px;color:#9FB3CF;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
-.sp-bar{width:100%;height:6px;border-radius:99px;background:#1E3A5F;overflow:hidden;margin-top:18px}
+.sp-bar{width:100%;height:6px;border-radius:99px;background:#1E3A5F;overflow:hidden;margin-top:14px}
 .sp-bar i{display:block;height:100%;width:35%;border-radius:99px;background:#F59E0B;animation:spmove 1.2s ease-in-out infinite}
 @keyframes spmove{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
 .sp-msg{font-size:14px;color:#DBE5F3;min-height:2.6em}
@@ -94,14 +95,15 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <button type="button" id="sesClose">Volver</button>
 </div></div>
 <div id="splash" role="status" aria-live="polite">
+  <svg class="sp-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
   <div class="sp-in">
-    <svg class="sp-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
     <b class="sp-title">Validador Etiquetas</b>
     <span class="sp-sub">Torogoz Studio</span>
     <div class="sp-bar"><i></i></div>
     <span class="sp-msg" id="spMsg">Preparando…</span>
   </div>
 </div>
+<script>/* El logo queda donde Android puso el de inicio, y entonces se quita el del sistema */(function(){try{if(window.Android&&Android.splashCenter){var y=Android.splashCenter();if(y>50)document.documentElement.style.setProperty('--spY',y+'px');}}catch(e){}requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.Android&&Android.splashReady&&Android.splashReady()}catch(e){}})})})()</script>
 <header><div class="wrap hd">
   <h1 class="sr">Validador Etiquetas</h1>
   <div class="hd-top">
@@ -2660,6 +2662,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.6','El logo del inicio de Android se ve nítido y se queda en su lugar al pasar a la pantalla de carga (ya no salta).'],
   ['9.6.5','Diseño parejo: los botones de una misma fila tienen el mismo ancho y el botón principal es siempre azul.'],
   ['9.6.4','Arreglo importante: desde la 9.5 el registro y el avance salían en cero al abrir un inventario con la nube (los datos nunca se borraron). Ya se ven de nuevo.'],
   ['9.6.3','Botón flotante de escanear con el mismo ícono que «Escanear etiqueta», bien centrado; ya no aparece fuera de Validar ni tapa avisos.'],
