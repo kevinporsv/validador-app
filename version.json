@@ -1,6 +1,6 @@
 {
-  "versionCode": 97,
-  "versionName": "9.6.5",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.5/validador.apk",
-  "notas": "App 9.6.5 y escritorio 2.3.2: filas de botones del mismo ancho y botón principal siempre azul"
+  "versionCode": 98,
+  "versionName": "9.6.6",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.6/validador.apk",
+  "notas": "App 9.6.6: logo de inicio de Android nítido y alineado con la pantalla de carga"
 }
