@@ -797,6 +797,7 @@ code,.code,.dif,.cmp{font-family:var(--mono)}
 body.vb>header,body.vb #status:empty,body.vb #v-buscar>h2{display:none}
 body.vb #v-buscar .card{position:sticky;top:0;z-index:3;margin-top:4px;padding:10px 12px;gap:4px}
 body.kb .bnav,body.kb #reScan,body.kb #pqBar{display:none!important}
+body.kb main{padding-bottom:70vh}
 /* Con la cámara abierta se oculta el encabezado (inventario y avance): queda más espacio para el resultado */
 html.live body>header{display:none}
 /* Botón flotante de escanear: mismo ícono que «Escanear etiqueta», centrado, arriba del menú */
@@ -2666,6 +2667,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.9','Al escribir en cualquier casilla, la casilla y su nombre suben hasta arriba y lo demás queda debajo, igual en toda la app.'],
   ['9.6.8','Tocar la pantalla de carga ya no abre el teclado ni mueve el logo.'],
   ['9.6.7','Al escanear con la cámara se oculta el encabezado del inventario y el avance; vuelve al cerrarla.'],
   ['9.6.6','El logo del inicio de Android se ve nítido y se queda en su lugar al pasar a la pantalla de carga (ya no salta).'],
@@ -3040,8 +3042,16 @@ $('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!car
 
 // Teclado abierto: se esconde la barra de abajo y lo que se escribe queda arriba, a la vista
 (()=>{ const vv=window.visualViewport; if(!vv) return; let base=Math.max(innerHeight,vv.height);
+  // La casilla (con su etiqueta) sube hasta arriba y lo demás queda debajo, a la vista
+  const typing=a=>a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!/^(checkbox|radio|range|file|button|submit|color)$/.test(a.type)));
+  const toTop=a=>{ if(!typing(a)) return; const sticky=a.closest('[style*="sticky"],#v-buscar .card'); if(sticky&&a.id==='bq'){ window.scrollTo(0,0); return; }
+    const lab=(a.labels&&a.labels[0])||(a.previousElementSibling&&a.previousElementSibling.tagName==='LABEL'?a.previousElementSibling:null)||(a.closest('label')||null);
+    const top=Math.min(a.getBoundingClientRect().top,lab?lab.getBoundingClientRect().top:Infinity);
+    window.scrollTo({top:Math.max(0,scrollY+top-10),behavior:'smooth'}); };
   const chk=()=>{ base=Math.max(base,vv.height); const kb=vv.height<base*0.78; document.body.classList.toggle('kb',kb);
-    if(kb){ const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)) setTimeout(()=>a.scrollIntoView({block:a.id==='bq'?'start':'center'}),60); } };
+    if(kb) setTimeout(()=>toTop(document.activeElement),60); };
+  // Al pasar de una casilla a otra con el teclado abierto, también sube
+  document.addEventListener('focusin',e=>{ if(document.body.classList.contains('kb')) setTimeout(()=>toTop(e.target),60); });
   vv.addEventListener('resize',chk); addEventListener('orientationchange',()=>{ base=0; setTimeout(chk,300); }); })();
 $('bq').addEventListener('focus',()=>window.scrollTo(0,0));
 
