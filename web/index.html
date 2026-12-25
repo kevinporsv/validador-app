@@ -35,11 +35,10 @@ label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
 /* Pantalla de carga: aquí arriba para que se vea bien desde el primer instante */
 html,body{overflow-x:hidden;max-width:100vw}
-#splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;transition:opacity .35s}
+#splash{position:fixed;inset:0;z-index:20;background:#0B1F3A;color:#fff;transition:opacity .35s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:24px}
 #splash.out{opacity:0;pointer-events:none}
-.sp-in{position:absolute;left:50%;top:calc(var(--spY,44%) + 64px + 26px);transform:translateX(-50%);display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,calc(100% - 48px));animation:spIn .35s ease-out .05s both}
-@keyframes spIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
-.sp-logo{position:absolute;left:50%;top:var(--spY,44%);width:128px;height:128px;transform:translate(-50%,-50%)}
+.sp-in{display:grid;justify-items:center;gap:10px;text-align:center;width:min(300px,100%);margin-top:24px}
+.sp-logo{width:112px;height:112px;flex:none}
 .sp-title{font-size:24px;font-weight:800;letter-spacing:-.01em}
 .sp-sub{font-size:13px;color:#9FB3CF;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
 .sp-bar{width:100%;height:6px;border-radius:99px;background:#1E3A5F;overflow:hidden;margin-top:14px}
@@ -103,7 +102,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <span class="sp-msg" id="spMsg">Preparando…</span>
   </div>
 </div>
-<script>/* El logo queda donde Android puso el de inicio, y entonces se quita el del sistema */(function(){var sp=document.getElementById('splash');['pointerdown','touchstart','mousedown','click'].forEach(function(t){sp.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();try{document.activeElement&&document.activeElement.blur()}catch(x){}},{passive:false});});try{if(window.Android&&Android.splashCenter){var y=Android.splashCenter();if(y>50)document.documentElement.style.setProperty('--spY',y+'px');}}catch(e){}requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.Android&&Android.splashReady&&Android.splashReady()}catch(e){}})})})()</script>
+<script>/* El logo queda donde Android puso el de inicio, y entonces se quita el del sistema */(function(){var sp=document.getElementById('splash');['pointerdown','touchstart','mousedown','click'].forEach(function(t){sp.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();try{document.activeElement&&document.activeElement.blur()}catch(x){}},{passive:false});});requestAnimationFrame(function(){requestAnimationFrame(function(){try{window.Android&&Android.splashReady&&Android.splashReady()}catch(e){}})})})()</script>
 <header><div class="wrap hd">
   <h1 class="sr">Validador Etiquetas</h1>
   <div class="hd-top">
@@ -2667,6 +2666,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.6.10','Pantalla de carga centrada: el inicio de Android queda solo con el fondo y el logo, el nombre y la barra salen juntos al centro.'],
   ['9.6.9','Al escribir en cualquier casilla, la casilla y su nombre suben hasta arriba y lo demás queda debajo, igual en toda la app.'],
   ['9.6.8','Tocar la pantalla de carga ya no abre el teclado ni mueve el logo.'],
   ['9.6.7','Al escanear con la cámara se oculta el encabezado del inventario y el avance; vuelve al cerrarla.'],

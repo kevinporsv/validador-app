@@ -9,7 +9,7 @@
     <!-- Pantalla de inicio del sistema: mismo fondo y logo que la pantalla de carga de la app -->
     <style name="Theme.Validador.Inicio" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/marino</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_vacio</item>
         <item name="postSplashScreenTheme">@style/Theme.Validador</item>
     </style>
 </resources>

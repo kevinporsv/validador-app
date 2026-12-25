@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inicio del sistema sin logo: solo el fondo azul; el logo y el nombre salen centrados en la pantalla de carga de la app -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="240dp" android:height="240dp" android:viewportWidth="240" android:viewportHeight="240">
+    <path android:fillColor="#00000000" android:pathData="M0,0h1v1h-1z"/>
+</vector>
