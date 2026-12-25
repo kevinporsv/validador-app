@@ -48,7 +48,7 @@ html,body{overflow-x:hidden;max-width:100vw}
 @media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:100%;opacity:.6}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
-<script>/* Apariencia: se aplica antes de dibujar para que no parpadee */(function(){try{var t=JSON.parse(localStorage.getItem('tema')||'"auto"'),pc=/[?&]pc=1/.test(location.search),d=!pc&&(t==='dark'||(t==='auto'&&(window.Android&&Android.isDark?Android.isDark():matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})()</script>
+<script>/* Apariencia: se aplica antes de dibujar para que no parpadee */(function(){try{var t=JSON.parse(localStorage.getItem('tema')||'"auto"'),pc=/[?&]pc=1/.test(location.search),d=pc?/[?&]tema=dark/.test(location.search):(t==='dark'||(t==='auto'&&(window.Android&&Android.isDark?Android.isDark():matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})()</script>
 </head>
 <body>
 
@@ -621,12 +621,12 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 
 /* ===== Versión para PC (dentro de Validador Etiquetas) ===== */
 .pc-only{display:none}
-html.en-pc{color-scheme:light}
-html.en-pc body{padding:0;font-size:15px;background:#f4f6fa}
+
+html.en-pc body{padding:0;font-size:15px;background:light-dark(#f4f6fa,#0b1220)}
 html.en-pc .bnav{display:none!important}
-html.en-pc header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+html.en-pc header{background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line)}
 html.en-pc header select{color:var(--ink);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")}
-html.en-pc header .eyebrow,html.en-pc .hd-sub{color:#64748b}html.en-pc .hd-num b{color:var(--ink)}html.en-pc .prog .bar{background:#e2e8f0}
+html.en-pc header .eyebrow,html.en-pc .hd-sub{color:var(--mute)}html.en-pc .hd-num b{color:var(--ink)}html.en-pc .prog .bar{background:light-dark(#e2e8f0,#263247)}
 html.en-pc .back{display:none!important}
 html.en-pc .kpis{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))}
 html.en-pc #subnav{flex-wrap:wrap;gap:6px}html.en-pc #subnav button,html.en-pc #repPer button{font-size:13.5px;padding:6px 14px;min-height:34px}
@@ -638,9 +638,9 @@ html.en-pc #splash,html.en-pc #sesBtn,html.en-pc #reScan{display:none!important}
 html.en-pc .wrap{max-width:none;padding:0 28px}
 /* menú lateral en lugar de la barra de abajo */
 html.en-pc .bnav{position:fixed;inset:0 auto 0 0;width:212px;transform:none;display:flex;flex-direction:column;gap:2px;padding:18px 12px;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none;background:#fff;z-index:7}
-html.en-pc .bnav a{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px;min-height:40px;padding:8px 12px;border-radius:10px;color:#475569}
-html.en-pc .bnav a:hover{background:#f1f5f9}
-html.en-pc .bnav a[aria-current]{background:#e8eefc;color:var(--blue2)}
+html.en-pc .bnav a{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14px;min-height:40px;padding:8px 12px;border-radius:10px;color:var(--mute)}
+html.en-pc .bnav a:hover{background:var(--zone)}
+html.en-pc .bnav a[aria-current]{background:light-dark(#e8eefc,#16244a);color:var(--blue2)}
 html.en-pc .bnav a svg{width:20px;height:20px}
 html.en-pc .pc-only{display:flex}html.en-pc .nav-h{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;padding:14px 12px 4px}
 /* encabezado compacto en una sola fila */
@@ -661,7 +661,7 @@ html.en-pc select:not(#invSel),html.en-pc input:not([type=checkbox]):not([type=r
 html.en-pc button{font-size:14px}html.en-pc .okbtn{min-height:38px;font-size:14px}
 html.en-pc .scanbig{min-height:48px;font-size:16px}
 html.en-pc .code{font-size:24px}
-html.en-pc #status{position:fixed;top:12px;right:16px;left:auto;z-index:50;max-width:min(520px,80vw);display:none;background:#fff;border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.16);padding:10px 14px;font-size:14px;text-align:left}
+html.en-pc #status{position:fixed;top:12px;right:16px;left:auto;z-index:50;max-width:min(520px,80vw);display:none;background:var(--bg);border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.16);padding:10px 14px;font-size:14px;text-align:left}
 html.en-pc #status.on{display:block}html.en-pc #status[data-k=ok]{border-left-color:var(--ok)}html.en-pc #status[data-k=bad]{border-left-color:var(--bad)}
 html.en-pc table{font-size:14px}
 html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:table-row}html.en-pc .stack td{display:table-cell;padding-inline-start:10px}html.en-pc .stack td::before{display:none}
@@ -2509,6 +2509,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.3.2','El programa de la PC también tiene Apariencia (Ajustes › Apariencia) y la app dentro de la PC la sigue.'],
   ['9.3.1','Modo oscuro revisado pantalla por pantalla: inicio de sesión, resultado de validación, Cerrar sesión y textos con buen contraste.'],
   ['9.3','Apariencia (Más › Apariencia): automático, claro u oscuro, como en Documenta.'],
   ['9.2.6','La pantalla de carga sale centrada desde el inicio.'],
@@ -2689,7 +2690,9 @@ const MAS_SEC=[
 /* Apariencia: automático, claro u oscuro (como en Documenta) */
 let THEME=lsGet('tema','auto');
 const sysDark=()=>{ try{ return window.Android&&Android.isDark?Android.isDark():matchMedia('(prefers-color-scheme: dark)').matches; }catch{ return false; } };
-function applyTheme(){ const dark=!EN_PC&&(THEME==='dark'||(THEME==='auto'&&sysDark())); document.documentElement.dataset.theme=dark?'dark':'light';
+let PC_TEMA=/[?&]tema=dark/.test(location.search)?'dark':'light';
+if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='tema'){ PC_TEMA=m.v==='dark'?'dark':'light'; applyTheme(); } });
+function applyTheme(){ const dark=EN_PC?PC_TEMA==='dark':(THEME==='dark'||(THEME==='auto'&&sysDark())); document.documentElement.dataset.theme=dark?'dark':'light';
   for(const b of $('themeSeg').children) b.setAttribute('aria-pressed',String(b.dataset.t===THEME)); }
 window.__sysTheme=()=>{ if(THEME==='auto') applyTheme(); };
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',window.__sysTheme); }catch{}

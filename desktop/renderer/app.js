@@ -785,9 +785,18 @@ function movilSesion() { const c = S.cfg; try {
   const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   set('equipo', c.team || ''); set('cliente', c.cliente || ''); set('tienda', c.tienda || ''); if (c.who) set('who', c.who); set('sinAcceso', !c.team && !!c.sinAcceso);
 } catch (e) { } }
-function movilCargar(force) { const f = $('movilF'); const want = S.vista || 'validar'; f.onload = () => { setTimeout(() => { f.dataset.cargando = ''; try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista: S.vista || want }, '*'); } catch (e) { } }, 300); }; movilSesion(); const c = S.cfg;
+/* Apariencia: automático (Windows), claro u oscuro; también para la app incrustada */
+let TEMA = (() => { try { return JSON.parse(localStorage.getItem('tema') || '"auto"'); } catch (e) { return 'auto'; } })();
+const temaOscuro = () => TEMA === 'dark' || (TEMA === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+function aplicarTema() { const d = temaOscuro(); document.documentElement.dataset.theme = d ? 'dark' : 'light';
+  document.querySelectorAll('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === TEMA)));
+  try { $('movilF').contentWindow.postMessage({ app: 'programa', tipo: 'tema', v: d ? 'dark' : 'light' }, '*'); } catch (e) { } }
+document.querySelectorAll('#themeSeg button').forEach(b => b.onclick = () => { TEMA = b.dataset.t; localStorage.setItem('tema', JSON.stringify(TEMA)); aplicarTema(); });
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (TEMA === 'auto') aplicarTema(); }); } catch (e) { }
+aplicarTema();
+function movilCargar(force) { const f = $('movilF'); const want = S.vista || 'validar'; f.onload = () => { setTimeout(() => { f.dataset.cargando = ''; aplicarTema(); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista: S.vista || want }, '*'); } catch (e) { } }, 300); }; movilSesion(); const c = S.cfg;
   const ses = btoa(unescape(encodeURIComponent(JSON.stringify({ equipo: c.team || '', cliente: c.cliente || '', tienda: c.tienda || '', who: c.who || '', sinAcceso: !c.team && !!c.sinAcceso }))));
-  if (force || !f.src) { f.dataset.cargando = '1'; f.src = 'movil/index.html?pc=1#ses=' + encodeURIComponent(ses); } }
+  if (force || !f.src) { f.dataset.cargando = '1'; f.src = 'movil/index.html?pc=1&tema=' + (temaOscuro() ? 'dark' : 'light') + '#ses=' + encodeURIComponent(ses); } }
 function movilSync(d) { if (!d) return; const v = d.equipo || ''; if (v === (S.cfg.team || '')) { if (d.who && d.who !== S.cfg.who) { S.cfg.who = d.who; save(); } return; }
   S.cfg.team = v; S.cfg.cliente = d.cliente || ''; S.cfg.tienda = d.tienda || ''; S.cfg.who = d.who || S.cfg.who; save(); cfgToUI();
   if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; if (v) fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); baseUI(); }); else baseUI(); }

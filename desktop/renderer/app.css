@@ -93,7 +93,7 @@ body.recv .tabs::after{content:'● Recibiendo del teléfono';margin-left:auto;a
 .badge{background:var(--pri,#1d4ed8);color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;margin-left:4px}
 
 #dTools button{min-width:34px;min-height:34px;padding:5px 9px}
-details.help summary{cursor:pointer;color:var(--muted,#64748b);margin-top:6px}
+details.help summary{cursor:pointer;color:var(--mute);margin-top:6px}
 details.adv{border-top:1px solid var(--line);padding-top:6px}details.adv summary{cursor:pointer;font-weight:600;padding:4px 0}details.adv .props{margin-top:8px}
 
 .props>*{min-width:0}.props input,.props select{width:100%;min-width:0;box-sizing:border-box}details.adv2{border-top:1px solid var(--line);padding-top:6px}details.adv2 summary{cursor:pointer;font-weight:600;padding:4px 0}details.adv2 .props{margin-top:8px}
@@ -144,7 +144,7 @@ body{background:var(--bg)}
 .appnav .brand{display:flex;align-items:center;gap:10px;padding:18px 18px 14px;border-bottom:1px solid #ffffff14}
 .appnav .brand svg.logo{width:34px;height:34px}.appnav .brand b{display:block;color:#fff;font-size:15px}.appnav .brand span{display:block;font-size:12px;color:#7f93b3;cursor:pointer}
 .appnav .tabs{display:flex;flex-direction:column;gap:2px;padding:10px 10px;overflow:auto;flex:1;min-height:0}
-.appnav .tabs .nh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#6b7fa0;padding:14px 10px 6px}
+.appnav .tabs .nh{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#8a9bbb;padding:14px 10px 6px}
 .appnav .tabs button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;border:0;color:#cbd5e1;font-size:14px;font-weight:500;padding:9px 10px;border-radius:9px;min-height:38px}
 .appnav .tabs button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
 .appnav .tabs button:hover{background:#ffffff10;color:#fff}
@@ -200,7 +200,38 @@ main.tab{margin-left:var(--side)}
 #msg.msg.on{display:flex;animation:msgIn .18s ease-out}
 #msg.msg.ok{border-left-color:var(--ok)}#msg.msg.bad{border-left-color:var(--bad)}
 #msg.msg span{flex:1;line-height:1.4}
-#msg.msg button{flex:none;border:0;background:transparent;color:#64748b;font-size:14px;padding:0 4px;min-height:0;cursor:pointer}
+#msg.msg button{flex:none;border:0;background:transparent;color:var(--mute);font-size:14px;padding:0 4px;min-height:0;cursor:pointer}
 @keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 /* Medidas comunes: controles normales 38 px, pequeños 34 px; esquinas 10 px (tarjetas 12 px) */
+
+/* ===== Apariencia oscura (Más › Apariencia en la app; Ajustes › Apariencia en la PC) ===== */
+.seg{display:flex;gap:4px;background:var(--zone,#eef2f7);border-radius:12px;padding:4px;max-width:420px}
+.seg button{flex:1 1 0;border:0;background:transparent;color:var(--mute);min-height:38px;border-radius:9px}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0f172a22}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1220;--card:#121a2b;--line:#263247;--ink:#e5eaf3;--mute:#9aa6ba;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24;--zone:#1a2438}
+:root[data-theme=light]{color-scheme:light}
+[data-theme=dark] button{background:var(--card);color:var(--ink)}
+[data-theme=dark] button:hover{border-color:#4b5a73}
+[data-theme=dark] button.pri{background:var(--blue);color:#fff}[data-theme=dark] button.pri:hover{background:#2563eb}
+[data-theme=dark] .seg button{background:transparent;color:var(--mute)}[data-theme=dark] .seg button[aria-pressed=true]{background:var(--card);color:var(--ink)}
+[data-theme=dark] select,[data-theme=dark] input:not([type=checkbox]):not([type=radio]):not([type=range]),[data-theme=dark] textarea{background:#0f1726;color:var(--ink)}
+[data-theme=dark] label{color:#cbd5e1}
+[data-theme=dark] .card{background:var(--card)}
+[data-theme=dark] header.top{background:var(--card)}
+[data-theme=dark] header.top .chip{background:var(--zone);color:#cbd5e1}
+[data-theme=dark] header.top .ses summary.chip{background:#16244a;color:#bfdbfe;border-color:#2b3f73}
+[data-theme=dark] .banner{background:#3a2a06;color:#fde68a}
+[data-theme=dark] .srcs button.on,[data-theme=dark] .layers button.on{background:#16244a}
+[data-theme=dark] th,[data-theme=dark] #t-imprimir .tblwrap thead th{background:#0f1726}
+[data-theme=dark] td{border-bottom-color:#1e293b}
+[data-theme=dark] .prev{background:#1a2438}
+[data-theme=dark] .stage{background:#1f2a3d}
+[data-theme=dark] .prog{background:#263247}
+[data-theme=dark] dialog{background:var(--card);color:var(--ink)}
+[data-theme=dark] .apick>summary,[data-theme=dark] .apbox,[data-theme=dark] .addm #dAdd{background:var(--card);color:var(--ink)}
+[data-theme=dark] .ses-menu{background:var(--card);color:var(--ink)}
+[data-theme=dark] #login form{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+[data-theme=dark] #msg.msg{background:var(--card)}
+[data-theme=dark] #movilF{background:#0b1220}
+[data-theme=dark] .badge{color:#fff}
