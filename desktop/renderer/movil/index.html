@@ -483,9 +483,36 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <p class="small" id="teamMsg" style="margin:0"></p>
   </div>
   <div class="card">
+    <h3 style="font-size:20px">Escaneo, pistola y sonido</h3>
+    <h4 class="sub-h">Lectura</h4>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="filtroCod" checked style="width:22px;min-height:22px">Ignorar lo que no es un código: enlaces, correos, Wi-Fi, contactos, frases y textos sin números. Lo que está en la base siempre se acepta.</label>
+    <label class="nat" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="contScan" style="width:22px;min-height:22px">Escaneo continuo: la cámara se queda abierta y lee una etiqueta tras otra, sin tocar la pantalla</label>
+    <input type="checkbox" id="oneShot" checked class="hide" aria-hidden="true" tabindex="-1">
+    <label class="nat" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="keepOn" style="width:22px;min-height:22px">Mantener la pantalla encendida mientras la app está abierta</label>
+    <h4 class="sub-h">Pistola Bluetooth</h4>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="gunOn" checked style="width:22px;min-height:22px">Aceptar la pistola Bluetooth aunque el cursor no esté en la casilla</label>
+    <p class="small" id="gunInfo" style="margin:0">Empareja la pistola con el teléfono o la PC en modo teclado (HID). Las lecturas entran solas en la pestaña Validar.</p>
+    <div class="map">
+      <label>Termina la lectura con<select id="gunEnd"><option value="both">Enter o Tab</option><option value="enter">Solo Enter</option><option value="tab">Solo Tab</option></select></label>
+      <label>Quitar al inicio<input id="gunPre" autocapitalize="characters" spellcheck="false" placeholder="nada"></label>
+      <label>Quitar al final<input id="gunSuf" autocapitalize="characters" spellcheck="false" placeholder="nada"></label>
+    </div>
+    <label>Probar la pistola: toca aquí y escanea cualquier etiqueta<input id="gunTest" autocomplete="off" spellcheck="false" placeholder="Escanea aquí…"></label>
+    <p class="small" id="gunTestOut" style="margin:0">Verás exactamente lo que manda la pistola y cómo queda el código.</p>
+    <h4 class="sub-h">Sonido y vibración</h4>
+    <div class="map">
+      <label>Sonido<select id="sndVol"><option value="normal">Normal</option><option value="high">Alto</option><option value="low">Bajo</option><option value="off">Sin sonido</option></select></label>
+    </div>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="sndDistinct" checked style="width:22px;min-height:22px">Un tono distinto para cada resultado (correcto, convertido, no encontrado)</label>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="vibOn" checked style="width:22px;min-height:22px">Vibrar</label>
+    <div class="row"><button type="button" id="sndTest">Probar sonidos</button></div>
+  </div>
+  <div class="card">
     <h3 style="font-size:20px">Apariencia</h3>
     <p class="small" style="margin:0">Automático sigue el modo claro u oscuro del teléfono.</p>
     <div class="seg" id="themeSeg" role="group" aria-label="Tema"><button type="button" data-t="auto">Automático</button><button type="button" data-t="light">Claro</button><button type="button" data-t="dark">Oscuro</button></div>
+    <p class="small" style="margin:8px 0 0">Tamaño de la letra</p>
+    <div class="seg" id="fontSeg" role="group" aria-label="Tamaño de la letra"><button type="button" data-f="100">Normal</button><button type="button" data-f="115">Grande</button><button type="button" data-f="130">Extra grande</button></div>
   </div>
   <div class="card nat hide">
     <h3 style="font-size:20px">Novedades</h3>
@@ -509,9 +536,6 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <h3 style="font-size:20px">Trabajo en piso</h3>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="reqLoc" style="width:22px;min-height:22px">Exigir ubicación para registrar etiquetas (si no, registra sin ubicación; el conteo nunca la usa)</label>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="bkOn" checked style="width:22px;min-height:22px">Respaldo diario: desde las 3 p. m., al salir de la app se guarda el Excel del registro en Descargas</label>
-    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="oneShot" checked style="width:22px;min-height:22px">Cerrar la cámara después de cada lectura y mostrar la información (vuelve a abrirla con el botón)</label>
-    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="gunOn" checked style="width:22px;min-height:22px">Aceptar la pistola Bluetooth aunque el cursor no esté en la casilla</label>
-    <p class="small" id="gunInfo" style="margin:0">Empareja la pistola con el teléfono o la PC en modo teclado (HID). Las lecturas entran solas en la pestaña Validar.</p>
   </div>
   <div class="card nat">
     <h3 style="font-size:20px">Impresora directa</h3>
@@ -582,7 +606,8 @@ h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spac
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:light-dark(var(--navy),#2B3B5E);border-color:light-dark(var(--navy),#3B4D74);color:#fff}
 h2{overflow-wrap:anywhere}
-#themeSeg button{flex:1 1 0;padding:0 4px;min-width:0}
+#themeSeg button,#fontSeg button{flex:1 1 0;padding:0 4px;min-width:0}
+.sub-h{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
 input,select,textarea{border-radius:var(--rf,12px)}
 input:not([type=checkbox]):not([type=radio]):not(#q):not(#invSel),select:not(#invSel){min-height:48px}
 header{background:var(--navy);color:#fff}
@@ -1511,7 +1536,7 @@ function nativeResult(r){
   else if(r.status==='multi') nativeCard({kind:'warn',title:`${r.matches.length} coincidencias: elige abajo`,code:r.input,desc:r.matches.slice(0,3).map(x=>x.row.c).join(' · ')});
   else { const sm=r.similar||[]; nativeCard({kind:'bad',title:'✗ No está en la base',code:r.input,desc:sm.length?`${sm.length} parecido${sm.length>1?'s':''}: revisa abajo`:'Sin parecidos',extra:sm[0]?`Ej.: ${sm[0].row.c} · ${sm[0].row.d||''}`:'Puedes registrarlo como no catalogado abajo'}); }
 }
-window.nativeScan=(v,fmt)=>{ $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
+window.nativeScan=(v,fmt)=>{ const why=noCodigo(v); if(why){ avisoIgnorado(v,why); return; } $('q').value=v; runValidate(v,{focus:false,sym:SYM[fmt]||fmt||''}); };
 window.nativeScanClosed=()=>{ S.live=false; syncReScan(); };
 // Botón flotante para volver a escanear: siempre visible en Validar mientras la cámara está cerrada
 function syncReScan(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'validar'; $('reScan').classList.toggle('hide',!(NATIVE&&!S.live&&v==='validar'&&!S.liveBtnVisible)); }
@@ -1547,7 +1572,7 @@ window.nativePhoto=data=>{
   const box=$('photoRead');
   if(!data){ status('No se tomó ninguna foto.',''); return; }
   if(data.err){ status('No se pudo leer la foto: '+data.err,'bad'); return; }
-  const bars=(data.barcodes||[]).map(b=>({v:String(b.v).trim(),fmt:b.fmt})).filter(b=>b.v);
+  const barsAll=(data.barcodes||[]).map(b=>({v:String(b.v).trim(),fmt:b.fmt})).filter(b=>b.v); const bars=barsAll.filter(b=>!noCodigo(b.v)); const barsNo=barsAll.filter(b=>noCodigo(b.v));
   const lines=(data.lines||[]).map(x=>String(x).trim()).filter(Boolean); setReadCtx(lines,bars.map(b=>b.v));
   const lotes=loteTokens(lines); let locSet='';
   for(const l of lines){ const c=locOf(l,lotes); if(c&&!(S.ix&&S.ix.byKey.has(E.key(c)))){ setLoc(c,'leída de la foto'); locSet=c; break; } }
@@ -1557,6 +1582,7 @@ window.nativePhoto=data=>{
   // Lo que se leyó, a la vista: cada posible código se puede probar con un toque
   box.innerHTML=`<b style="color:var(--ink)">Leído en la foto${data.rot?` (girada ${data.rot}°)`:''}</b>`+
     (bars.length?`<div>Barras: ${bars.map(b=>`<code>${esc(b.v)}</code> <span class="small">${esc(SYM[b.fmt]||b.fmt||'')}</span>`).join(' · ')}</div>`:'<div>Sin código de barras legible.</div>')+
+    (barsNo.length?`<div class="small">Ignorado (no es código): ${barsNo.map(b=>`<code>${esc(b.v.slice(0,40))}</code> — ${esc(noCodigo(b.v))}`).join(' · ')}</div>`:'')+
     (locSet?`<div>Ubicación: <b>${esc(locSet)}</b></div>`:'')+
     (hints.length?`<div>Descripción: ${esc(hints.slice(0,6).join(', '))}</div>`:'')+
     (toks.length?`<div>Toca para probar: ${toks.slice(0,12).map(t=>`<button type="button" data-ptok="${esc(t)}" style="min-height:34px;padding:4px 10px;margin:2px">${esc(t)}</button>`).join('')}</div>`:'')+
@@ -1624,14 +1650,60 @@ const preVars=x=>{ const vs=[...new Set([x,fixPre(x),stripPre(x),digitish(x),fix
 function valid(t){ const r=E.validate(S.ix,t,S.rules,S.learn); const raw=DER.get(t);
   if(raw&&raw!==t&&r.status!=='none'){ r.input=raw; if(r.status==='ok') r.status='conv'; r.notes=[...(r.notes||[]),`Leído como ${raw}: se tomó como ${t}`]; }
   return r; }
-function ocrCands(lines,min,lotes){ const base=lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]);
+/* ---------- Filtro: lo que no es un código (enlaces, correos, Wi-Fi, frases, textos raros) no se valida ---------- */
+const FILTRO=()=>lsGet('filtroCod',true);
+const URLISH=/(:\/\/|^www\.|\bwww\.|\.(com|net|org|sv|gob|edu|io|app|info|biz|me|co|ly|gl)(\.[a-z]{2})?(\/|\?|$|\s))/i;
+function noCodigo(v){ if(!FILTRO()) return ''; v=String(v||''); const t=v.trim();
+  if(!t) return 'vacío';
+  if(S.ix&&S.ix.byKey&&S.ix.byKey.has(E.key(t))) return '';   // si está en la base, siempre vale
+  if(/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(t)||/^mailto:/i.test(t)) return 'es un correo';
+  if(URLISH.test(t)) return 'es un enlace';
+  if(/^(tel|sms|smsto|mms|geo|wifi|bitcoin|market|intent|matmsg|mecard|upi):/i.test(t)||/^begin:(vcard|vevent|vcalendar)/i.test(t)) return 'es un contacto, teléfono o Wi-Fi';
+  if(/^[\[{].*[\]}]$/s.test(t)) return 'son datos, no un código';
+  if(/[\r\n\t]/.test(t)) return 'es un texto de varias líneas';
+  if(t.length>40) return 'es un texto demasiado largo';
+  if(t.length<3) return 'es demasiado corto';
+  if((t.match(/ /g)||[]).length>2) return 'es una frase';
+  if(/[^0-9A-Za-z \-._\/#+*]/.test(t)) return 'tiene caracteres que no van en un código';
+  const words=t.split(/\s+/).filter(w=>/^[A-Za-z]{3,}$/.test(w));
+  if(words.length>=2) return 'es una frase';
+  if(!/\d/.test(t)) return 'no tiene números';
+  return ''; }
+/* ---------- Escaneo, pistola y sonido ---------- */
+const GUN=()=>({end:lsGet('gunEnd','both'),pre:lsGet('gunPre',''),suf:lsGet('gunSuf','')});
+function gunClean(v){ v=String(v||''); const g=GUN(); if(g.pre&&v.toUpperCase().startsWith(g.pre.toUpperCase())) v=v.slice(g.pre.length); if(g.suf&&v.toUpperCase().endsWith(g.suf.toUpperCase())) v=v.slice(0,-g.suf.length); return v.trim(); }
+const gunEndOk=k=>{ const e=GUN().end; return k==='Enter'?e!=='tab':k==='Tab'?e!=='enter':false; };
+function sndApply(){ try{ if(NATIVE&&Android.setSound) Android.setSound(lsGet('sndVol','normal'),lsGet('sndDistinct',true),lsGet('vibOn',true)); }catch{} }
+let wakeLk=null;
+async function keepApply(){ const on=lsGet('keepOn',false); try{ if(NATIVE&&Android.setKeepScreen){ Android.setKeepScreen(on); return; } }catch{}
+  try{ if(on&&navigator.wakeLock&&!wakeLk) wakeLk=await navigator.wakeLock.request('screen'); if(!on&&wakeLk){ await wakeLk.release(); wakeLk=null; } }catch{} }
+function fontApply(){ const f=+lsGet('fontPct',100); document.documentElement.style.zoom=(EN_PC||f===100)?'':String(f/100); for(const b of $('fontSeg').children) b.setAttribute('aria-pressed',String(+b.dataset.f===f)); }
+function ajustesInit(){
+  const chk=(id,def,fn)=>{ $(id).checked=lsGet(id,def); $(id).addEventListener('change',()=>{ lsSet(id,$(id).checked); fn&&fn(); }); };
+  chk('filtroCod',true,()=>{ try{ if(NATIVE&&Android.setScanFilter) Android.setScanFilter($('filtroCod').checked); }catch{} });
+  try{ if(NATIVE&&Android.setScanFilter) Android.setScanFilter(lsGet('filtroCod',true)); }catch{}
+  $('contScan').checked=!$('oneShot').checked; $('contScan').onchange=()=>{ $('oneShot').checked=!$('contScan').checked; lsSet('oneShot',$('oneShot').checked); };
+  chk('keepOn',false,keepApply); keepApply();
+  for(const id of ['gunEnd','sndVol']){ $(id).value=lsGet(id,id==='gunEnd'?'both':'normal'); $(id).onchange=()=>{ lsSet(id,$(id).value); sndApply(); }; }
+  for(const id of ['gunPre','gunSuf']){ $(id).value=lsGet(id,''); $(id).oninput=()=>lsSet(id,$(id).value.trim()); }
+  chk('sndDistinct',true,sndApply); chk('vibOn',true,sndApply); sndApply();
+  $('sndTest').onclick=()=>{ const seq=['ok','warn','bad']; seq.forEach((k,i)=>setTimeout(()=>{ try{ if(NATIVE&&Android.testSound){ Android.testSound(k); return; } }catch{} prSound(k==='ok'?'done':k==='warn'?'sent':'err'); },i*700)); status('Correcto · convertido · no encontrado',''); };
+  // Prueba de la pistola: muestra lo que manda, incluidos Enter y Tab
+  let raw=[];
+  $('gunTest').addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key==='Tab'){ e.preventDefault(); const v=$('gunTest').value; const fin=e.key; const ok=gunEndOk(fin); const c=gunClean(v); const why=noCodigo(c);
+      $('gunTestOut').innerHTML=`Recibido: <code>${esc(v)||'(nada)'}</code> · ${v.length} caracteres · termina con <b>${fin}</b>${ok?'':' <span style="color:var(--bad)">(no está permitido en «Termina la lectura con»)</span>'}<br>Quedaría: <code>${esc(c)||'—'}</code>${why?` · <span style="color:var(--bad)">se ignoraría: ${esc(why)}</span>`:' · <span style="color:var(--ok)">se valida</span>'}`;
+      $('gunTest').value=''; } });
+  $('fontSeg').querySelectorAll('button').forEach(b=>b.onclick=()=>{ lsSet('fontPct',+b.dataset.f); fontApply(); }); fontApply();
+}
+function avisoIgnorado(v,why){ const m=`Se ignoró «${String(v).slice(0,30)}»: ${why}.`; status(m,''); try{ if(NATIVE) Android.scanStatus(m,'info'); }catch{} }
+function ocrCands(lines,min,lotes){ if(FILTRO()) lines=lines.filter(l=>!URLISH.test(l)&&!/@[\w-]+\./.test(l)); const base=lines.flatMap(l=>[l.replace(/\s+/g,''),...l.split(/\s+/)]);
   // Prefijo corto escrito a mano (70U, 20A…) aparte del número impreso: se prueban juntos
   const shorts=[...new Set(lines.flatMap(l=>l.split(/\s+/)).map(x=>x.toUpperCase().replace(/[^0-9A-Z]/g,'')).filter(x=>/^(?=.*[A-Z])(?=.*[0-9])[0-9A-Z]{3}$/.test(x)))].slice(0,3);
   const longs=[...new Set(lines.map(l=>l.replace(/\s+/g,'').replace(/-[A-Z]{2,4}$/i,'')).filter(x=>(x.match(/\d/g)||[]).length>=7))].slice(0,4);
   for(const a of shorts) for(const b of longs) base.push(a+b);
   const isLocTxt=x=>LOC_RE.test(String(x).replace(/[\s-]+/g,'')), nz2=x=>String(x).toUpperCase().replace(/[^0-9A-Z]/g,'');
   for(let i=0;i+1<lines.length;i++){ if(isLocTxt(lines[i])||isLocTxt(lines[i+1])||E.lev(nz2(lines[i]),nz2(lines[i+1]))<=Math.max(2,nz2(lines[i]).length*0.3)) continue; base.push((lines[i]+lines[i+1]).replace(/\s+/g,'')); const a=lines[i].trim().split(/\s+/), b=lines[i+1].trim().split(/\s+/); if(/\d/.test(b[0])&&/\d/.test(a[a.length-1])) base.push(a[a.length-1]+b[0]); }
-  return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(preVars).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())))]; }
+  return [...new Set(base.map(x=>x.replace(/[^0-9A-Za-z.\-\/]/g,'')).flatMap(preVars).filter(x=>x.length>=min&&!LOC_RE.test(x)&&!lotes.has(x.toUpperCase())&&!(FILTRO()&&URLISH.test(x))))]; }
 const HAND={'1':['7','4'],'7':['1','2'],'4':['9','1'],'9':['4','3','8'],'5':['6','3'],'6':['5','0','8'],'3':['8','9','5'],'8':['3','9','6','0'],'0':['6','8'],'2':['7']};
 function handMatch(c){
   if(!S.ix) return null; confMatch('');
@@ -1704,9 +1776,10 @@ window.nativeTextAuto=lines=>{
 if(NATIVE){ const ox=document.querySelector('#lmFmt option[value=xls]'); if(ox) ox.textContent='Excel 97-2003 (.xls)'; $('lmZipNote').textContent='Para LabelMatrix usa .xls: se guarda en Descargas › Validador y puedes compartirlo a la PC.'; $('btnPhotoLabel').classList.add('hide'); $('btnPhotoPiece').classList.add('hide'); $('btnLive').classList.remove('hide'); $('quickRow').classList.remove('hide'); if(typeof Android.photoRead!=='function'){ $('btnFotoCam').classList.add('hide'); $('btnFotoGal').classList.add('hide'); } else { $('btnFotoCam').onclick=()=>{ status('Abriendo la cámara…',''); Android.photoRead('camara'); }; $('btnFotoGal').onclick=()=>{ status('Elige la foto…',''); Android.photoRead('galeria'); }; } $('btnLive').onclick=()=>{ S.live=true; syncReScan(); focusQ(false); Android.openScanner(); try{ if(typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} }; }
 $('auto').checked=lsGet('auto',true); $('auto').onchange=()=>lsSet('auto',$('auto').checked);
 // Pistola Bluetooth: teclea todo en milisegundos. Escrito a mano: se cierra el teclado y se baja a la tarjeta de información.
+$('q').addEventListener('keydown',e=>{ if(e.key==='Tab'&&gunEndOk('Tab')){ const T=S.qT,n=T.length; if(n>=4&&(T[n-1]-T[0])/(n-1)<35&&$('q').value.trim()){ e.preventDefault(); $('scanForm').requestSubmit(); } } });
 S.qT=[]; $('q').addEventListener('input',()=>{ const t=performance.now(); if(!$('q').value) S.qT=[]; S.qT.push(t); if(S.qT.length>40) S.qT.shift(); });
 $('scanForm').onsubmit=e=>{ e.preventDefault(); const T=S.qT, n=T.length, gun=n>=4&&(T[n-1]-T[0])/(n-1)<35; S.qT=[];
-  if(gun) return runValidate($('q').value);
+  if(gun){ const v=gunClean($('q').value); const why=noCodigo(v); if(why){ avisoIgnorado(v,why); $('q').value=''; return; } $('q').value=v; return runValidate(v); }
   runValidate($('q').value,{focus:false,scroll:true}); };
 $('loc').onchange=()=>{ lsSet('loc',$('loc').value); setTimeout(flushPend,0); try{ if(window.Android&&typeof Android.setLocation==='function') Android.setLocation($('loc').value.trim().toUpperCase()); }catch{} };
 
@@ -2114,7 +2187,7 @@ $('btnVarXlsx').onclick=async()=>{
     if(!$('pinDlg').classList.contains('hide')||!$('dlg').classList.contains('hide')) return;
     const now=performance.now();
     if(e.key==='Enter'||e.key==='Tab'){
-      if(buf.length>=3&&now-last<250){ e.preventDefault(); const v=buf; buf=''; if(location.hash&&location.hash!=='#validar') location.hash='#validar'; $('q').value=v; runValidate(v,{focus:false,scroll:true}); }
+      if(gunEndOk(e.key)&&buf.length>=3&&now-last<250){ e.preventDefault(); const v=gunClean(buf); buf=''; { const why=noCodigo(v); if(why){ avisoIgnorado(v,why); return; } } if(location.hash&&location.hash!=='#validar') location.hash='#validar'; $('q').value=v; runValidate(v,{focus:false,scroll:true}); }
       buf=''; return; }
     if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){ if(now-last>150) buf=''; buf+=e.key; last=now; }
   });
@@ -2513,6 +2586,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.4','Escaneo: se ignoran enlaces, correos, Wi-Fi, frases y textos sin números (lo que está en la base siempre vale). Nueva sección Más › Escaneo, pistola y sonido: escaneo continuo, pantalla encendida, pistola (Enter/Tab, quitar prefijo o sufijo y prueba), volumen, tonos por resultado y vibración. Apariencia: tamaño de letra.'],
   ['9.3.2','El programa de la PC también tiene Apariencia (Ajustes › Apariencia) y la app dentro de la PC la sigue.'],
   ['9.3.1','Modo oscuro revisado pantalla por pantalla: inicio de sesión, resultado de validación, Cerrar sesión y textos con buen contraste.'],
   ['9.3','Apariencia (Más › Apariencia): automático, claro u oscuro, como en Documenta.'],
@@ -2686,8 +2760,10 @@ const MAS_SEC=[
     ['team','Acceso al inventario','Código del inventario y clave de 6 dígitos','<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/>'],
     ['sync','Sincronizar entre teléfonos','Firebase: los registros en todos los equipos','<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'],
     ['pin','PIN del encargado','Protege confirmar, quitar y borrar','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>']]],
+  ['Ajustes',[
+    ['scan','Escaneo, pistola y sonido','Filtro de lecturas, escaneo continuo, pistola, sonido','<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/>'],
+    ['look','Apariencia','Claro u oscuro y tamaño de letra','<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>']]],
   ['App',[
-    ['look','Apariencia','Automático, claro u oscuro','<circle cx="12" cy="12" r="9"/><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'],
     ['updates','Actualizaciones','Versión y actualización automática','<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'],
     ['news','Novedades','Lo nuevo de cada versión','<path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/>']]]
 ];
@@ -2702,7 +2778,7 @@ window.__sysTheme=()=>{ if(THEME==='auto') applyTheme(); };
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',window.__sysTheme); }catch{}
 for(const b of $('themeSeg').children) b.onclick=()=>{ THEME=b.dataset.t; lsSet('tema',THEME); applyTheme(); };
 applyTheme();
-const MAS_H3={'Apariencia':'look','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const MAS_H3={'Apariencia':'look','Escaneo, pistola y sonido':'scan','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');
@@ -2955,6 +3031,7 @@ $('xpGo').onclick=async()=>{ const it=xpItems(), tot=it.reduce((s,r)=>s+r.n,0); 
   const ok=await printItems(it.map(r=>({c:r.c,d:r.d,loc:r.loc,n:r.n}))); if(ok) status(`✓ ${tot.toLocaleString('es')} etiquetas mandadas a imprimir.`,'ok'); };
 /* ---------- arranque ---------- */
 $('loc').value=lsGet('loc',''); S.mode=lsGet('mode','label'); setMode(S.mode); if(!lsGet('reqLocV2',false)){ lsSet('reqLoc',false); lsSet('reqLocV2',true); } $('reqLoc').checked=lsGet('reqLoc',false); $('oneShot').checked=lsGet('oneShot',true); $('bkOn').checked=lsGet('bkOn',true); $('gunOn').checked=lsGet('gunOn',true);
+ajustesInit();
 loadRules(); route();
 status('Conectando…');
 (async()=>{

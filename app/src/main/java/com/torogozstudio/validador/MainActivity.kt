@@ -107,6 +107,13 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var ultimaDeteccion = 0L
     @Volatile private var ultimoVisto = 0L
     @Volatile private var candidato = ""
+    /** Filtro: no tomar como código los QR/barras con enlaces, correos, teléfonos, Wi-Fi o textos largos */
+    @Volatile private var filtroCodigos = true
+    /** Sonido y vibración (Más › Escaneo, pistola y sonido) */
+    @Volatile private var sonidoNivel = "normal"
+    @Volatile private var tonosDistintos = true
+    @Volatile private var vibraOn = true
+    @Volatile private var avisoIgnorado = 0L
     @Volatile private var candidatoTiempo = 0L
 
     private var proveedor: ProcessCameraProvider? = null
@@ -574,11 +581,17 @@ class MainActivity : AppCompatActivity() {
         lectorBarras.process(imagen)
             .addOnSuccessListener { lista ->
                 // Si hay varias barras en la imagen, se queda con la más cercana al centro
-                val b = lista.filter { !it.rawValue.isNullOrBlank() }.minByOrNull { bc ->
+                val validas = lista.filter { !it.rawValue.isNullOrBlank() }
+                val b = validas.filter { esCodigo(it) }.minByOrNull { bc ->
                     val r = bc.boundingBox ?: return@minByOrNull Float.MAX_VALUE
                     val dx = r.exactCenterX() - ancho / 2f
                     val dy = r.exactCenterY() - alto / 2f
                     dx * dx + dy * dy
+                }
+                if (b == null && validas.isNotEmpty()) {
+                    // Solo había QR/barras que no son códigos (enlaces, Wi-Fi, textos): se ignoran con un aviso
+                    val ahora = System.currentTimeMillis()
+                    if (ahora - avisoIgnorado > 3000) { avisoIgnorado = ahora; ponerEstado("Se ignoró un QR o barra que no es código (enlace o texto)", "info") }
                 }
                 if (b != null) {
                     ultimaDeteccion = System.currentTimeMillis()
@@ -601,6 +614,17 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             .addOnCompleteListener { proxy.close() }
+    }
+
+    private fun esCodigo(b: Barcode): Boolean {
+        if (!filtroCodigos) return true
+        val v = b.rawValue?.trim() ?: return false
+        val tiposNo = setOf(Barcode.TYPE_URL, Barcode.TYPE_EMAIL, Barcode.TYPE_PHONE, Barcode.TYPE_SMS, Barcode.TYPE_WIFI,
+            Barcode.TYPE_GEO, Barcode.TYPE_CONTACT_INFO, Barcode.TYPE_CALENDAR_EVENT, Barcode.TYPE_DRIVER_LICENSE)
+        if (b.valueType in tiposNo) return false
+        if (v.contains("://") || v.startsWith("www.", true) || v.contains('\n') || v.contains('\t')) return false
+        if (v.length > 48 || v.count { it == ' ' } > 3) return false
+        return true
     }
 
     private fun recibido(valor: String, fmt: String): Boolean {
@@ -753,10 +777,15 @@ class MainActivity : AppCompatActivity() {
             when (tipo) { "ok" -> nOk++; "warn" -> nWarn++; "bad" -> nBad++ }
             contador.text = "$nTotal escaneados · ✓ $nOk · ! $nWarn · ✗ $nBad"
         }
+        avisarResultado(tipo)
+    }
+
+    /** Sonido y vibración de cada resultado, según los ajustes */
+    private fun avisarResultado(tipo: String) {
         when (tipo) {
             "bad" -> { vibrar(longArrayOf(0, 120, 80, 120)); tono?.startTone(ToneGenerator.TONE_PROP_NACK, 250) }
-            "warn" -> vibrar(longArrayOf(0, 200))
-            "ok" -> vibrar(longArrayOf(0, 40))
+            "warn" -> { vibrar(longArrayOf(0, 200)); if (tonosDistintos) tono?.startTone(ToneGenerator.TONE_PROP_PROMPT, 200) }
+            "ok" -> { vibrar(longArrayOf(0, 40)); if (tonosDistintos) tono?.startTone(ToneGenerator.TONE_PROP_ACK, 150) }
             "loc" -> vibrar(longArrayOf(0, 30, 60, 30))
         }
     }
@@ -768,6 +797,7 @@ class MainActivity : AppCompatActivity() {
         else getSystemService(VIBRATOR_SERVICE) as? Vibrator
 
     private fun vibrar(patron: LongArray) {
+        if (!vibraOn) return
         try { vibrador()?.vibrate(VibrationEffect.createWaveform(patron, -1)) } catch (e: Exception) { }
     }
 
@@ -843,16 +873,24 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) { js("window.nativePhoto && window.nativePhoto(${JSONObject().put("err", e.message ?: e.toString())})") }
         }
         @JavascriptInterface fun openScanner() = runOnUiThread { mostrarPanel(true) }
+        @JavascriptInterface fun setScanFilter(on: Boolean) { filtroCodigos = on }
+        @JavascriptInterface fun setSound(nivel: String, distintos: Boolean, vibra: Boolean) = runOnUiThread {
+            sonidoNivel = nivel; tonosDistintos = distintos; vibraOn = vibra
+            try { tono?.release() } catch (e: Exception) { }
+            val vol = when (nivel) { "high" -> 100; "low" -> 35; "off" -> 0; else -> 80 }
+            tono = if (vol == 0) null else try { ToneGenerator(AudioManager.STREAM_NOTIFICATION, vol) } catch (e: Exception) { null }
+        }
+        @JavascriptInterface fun testSound(tipo: String) = runOnUiThread { avisarResultado(tipo) }
+        @JavascriptInterface fun setKeepScreen(on: Boolean) = runOnUiThread {
+            if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         @JavascriptInterface fun closeScanner() = runOnUiThread { mostrarPanel(false) }
 
         /** Mensaje del resultado sobre la cámara. tipo: ok | warn | bad | loc | info */
         @JavascriptInterface fun scanStatus(texto: String, tipo: String) {
             ponerEstado(texto, tipo)
-            when (tipo) {
-                "bad" -> { vibrar(longArrayOf(0, 120, 80, 120)); tono?.startTone(ToneGenerator.TONE_PROP_NACK, 250) }
-                "warn" -> vibrar(longArrayOf(0, 200))
-                "ok" -> vibrar(longArrayOf(0, 40))
-            }
+            if (tipo != "info") avisarResultado(tipo)
         }
 
         /** Resultado completo: {kind,title,code,desc,extra,loc,count} */
@@ -883,6 +921,8 @@ class MainActivity : AppCompatActivity() {
 
         /** Sonido de impresión generado aquí (el audio de la página no suena en todos los teléfonos). kind: sent, done, err */
         @JavascriptInterface fun printSound(kind: String) {
+            if (sonidoNivel == "off") return
+            val amp = when (sonidoNivel) { "high" -> 0.95; "low" -> 0.3; else -> 0.75 }
             Thread {
                 try {
                     val notas = when (kind) {
@@ -899,7 +939,7 @@ class MainActivity : AppCompatActivity() {
                             val caida = Math.pow(1.0 - i.toDouble() / n, 1.6)
                             var v = Math.sin(2 * Math.PI * f * i / sr)
                             if (kind == "err") v = if (v >= 0) 0.6 else -0.6
-                            pcm.add((v * ataque * caida * 0.9 * Short.MAX_VALUE).toInt().toShort())
+                            pcm.add((v * ataque * caida * amp * Short.MAX_VALUE).toInt().toShort())
                         }
                         repeat(sr * 25 / 1000) { pcm.add(0.toShort()) }
                     }
