@@ -1,6 +1,6 @@
 {
-  "versionCode": 109,
-  "versionName": "9.7.4",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.4/validador.apk",
-  "notas": "App 9.7.4 y PC 2.4.6: sin botón fijo del rollo doble; tus tamaños de etiqueta te siguen a otros eventos"
+  "versionCode": 110,
+  "versionName": "9.7.5",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.5/validador.apk",
+  "notas": "App 9.7.5 y PC 2.4.7: botones con su espacio y \"Por defecto\" en los ajustes avanzados"
 }
