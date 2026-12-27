@@ -29,8 +29,9 @@ function ask(t, def) {
 }
 
 // ---------------- ajustes ----------------
-const LM = { w: 50.01, h: 25.02, across: 2, gap: 2.56, ml: 2.01, head: 104, dpi: 203, dx: 0, dy: 0, md: 0, pr: 4, fill: true };
-const DEF_CFG = { con: 'usb', name: '', ip: '192.168.1.104', port: 9100, ...LM, dis: '', porFila: '1', team: '', fbCfg: '', fbMark: true, fbBase: true, qZero: true };
+// Medidas con las que arranca una PC nueva (se cambian en Impresora › Etiqueta o eligiendo un tamaño guardado)
+const DEF_ETQ = { w: 50.01, h: 25.02, across: 2, gap: 2.56, ml: 2.01, head: 104, dpi: 203, dx: 0, dy: 0, md: 0, pr: 4, fill: true };
+const DEF_CFG = { con: 'usb', name: '', ip: '192.168.1.104', port: 9100, ...DEF_ETQ, dis: '', porFila: '1', team: '', fbCfg: '', fbMark: true, fbBase: true, qZero: true };
 
 // Nombres viejos que mencionaban LabelMatrix se muestran con el nombre nuevo (no cambia cómo imprime)
 const nameFix = n => String(n ?? '').replace(/^Como LabelMatrix$/, 'Código arriba + barra').replace(/\s*\((?:como )?LabelMatrix\)/gi, '');
@@ -770,16 +771,13 @@ function evApply(id, d) { if (!d || d.dev === evDev()) return []; const ch = [];
     if (id === 'pc') for (const k of EV_PCK) if (d[k] !== undefined && d[k] !== (S.cfg[k] ?? EV_PCDEF[k])) { S.cfg[k] = d[k]; ch.push(EV_PCTXT[k]); }
   } finally { S.ev.applying = false; }
   S.ev.sig[id] = evSig(evLocal()[id]); return ch; }
-function evStop() { if (S.ev.unsub) S.ev.unsub(); S.ev.unsub = null; S.ev.team = ''; S.ev.ready = false; S.ev.tSeen = {}; S.ev.sig = {}; evUI(); }
+function evStop() { if (S.ev.unsub) S.ev.unsub(); S.ev.unsub = null; S.ev.team = ''; S.ev.ready = false; S.ev.tamReady = false; S.ev.tSeen = {}; S.ev.sig = {}; evUI(); }
 function evStart() { if (!evOn() || !S.app.db) { evStop(); return; } if (S.ev.unsub && S.ev.team === S.cfg.team) return; evStop(); S.ev.team = S.cfg.team;
   S.ev.unsub = S.app.db.collection(evP()).onSnapshot(sn => { const have = new Map(sn.docs.map(x => [x.id, dec(x.data())])), ch = []; let de = '';
     for (const [id, d] of have) { if (!EV_SEC.includes(id)) continue; const t = +d.t || 0; if (t <= (S.ev.tSeen[id] || 0)) continue; S.ev.tSeen[id] = t; const c = evApply(id, d); if (c.length) { ch.push(...c); de = d.de || de; } }
-    const tam = have.get('tamanos');
-    if (!S.ev.ready) { const loc = Array.isArray(S.cfg.stocks) ? S.cfg.stocks : [], rem = tam && Array.isArray(tam.items) ? tam.items : null;
-      if (!rem) { if (loc.length) stocksPush(); } else { const extra = loc.filter(x => !rem.some(y => nameFix(y.name) === nameFix(x.name))); S.cfg.stocks = [...rem, ...extra].map(x => ({ ...x, name: nameFix(x.name) })); if (extra.length) stocksPush(); try { stocksUI(); } catch (e) { } } }
-    else if (tam && Array.isArray(tam.items) && (+tam.t || 0) > (S.ev.tSeen.tamanos || 0) && tam.dev !== evDev()) { S.cfg.stocks = tam.items.map(x => ({ ...x, name: nameFix(x.name) })); save(true); try { stocksUI(); } catch (e) { } }
+    const tam = have.get('tamanos'); if (S.ev.ready && S.ev.tamReady && tam && tam.dev !== evDev() && (+tam.t || 0) > (S.ev.tSeen.tamanos || 0)) tamSync(tam);
     if (tam) S.ev.tSeen.tamanos = Math.max(S.ev.tSeen.tamanos || 0, +tam.t || 0);
-    if (!S.ev.ready) { S.ev.ready = true; const L = evLocal(); EV_SEC.forEach(k => { if (S.ev.sig[k] === undefined) S.ev.sig[k] = evSig(L[k]); });
+    if (!S.ev.ready) { S.ev.ready = true; S.ev.tamReady = false; tamSync(); const L = evLocal(); EV_SEC.forEach(k => { if (S.ev.sig[k] === undefined) S.ev.sig[k] = evSig(L[k]); });
       const ses = have.get('sesion');
       if (ses && ses.cliente && (!S.cfg.cliente || S.ev.adoptSes) && (ses.cliente !== S.cfg.cliente || (ses.tienda || '') !== (S.cfg.tienda || ''))) { S.cfg.cliente = ses.cliente; S.cfg.tienda = ses.tienda || ''; ch.push('el cliente del evento'); }
       else if (!ses && S.cfg.cliente && !S.ev.adoptSes) S.app.db.doc(evP('sesion')).set({ cliente: S.cfg.cliente, tienda: S.cfg.tienda || '', t: Date.now(), de: S.cfg.who || 'PC' }).catch(() => { }); }
@@ -1024,7 +1022,6 @@ const num = (id, k) => $(id).oninput = () => { const v = parseFloat($(id).value)
 $('eDpi').onchange = () => { S.cfg.dpi = +$('eDpi').value; save(); refreshTotals(); };
 $('eFill').onchange = () => { S.cfg.fill = $('eFill').checked; save(); refreshTotals(); };
 $('pIp').oninput = () => { S.cfg.ip = $('pIp').value.trim(); save(); chip(); }; $('pPort').oninput = () => { S.cfg.port = +$('pPort').value || 9100; save(); };
-$('eLM').onclick = () => { Object.assign(S.cfg, LM); save(); cfgToUI(); msg('Rollo doble puesto: 50.01 × 25.02 mm, 2 por fila.', 'ok'); };
 $('eTest').onclick = () => { const c = S.cfg, test = { id: '__t', els: [{ t: 'box', x: 0.3, y: 0.3, w: c.w - 0.6, h: c.h - 0.6, lw: 0.3 }, { t: 'line', x: c.w / 2, y: 0.3, h: c.h - 0.6, lw: 0.2, vert: 1 }, { t: 'line', x: 0.3, y: c.h / 2, w: c.w - 0.6, lw: 0.2 }, { t: 'text', txt: 'PRUEBA {n}', x: 1, y: 1.5, w: c.w - 2, pt: 9, b: 1, al: 'c' }, { t: 'text', txt: `${c.w}×${c.h} mm · dx ${c.dx} · dy ${c.dy}`, x: 1, y: c.h - 5, w: c.w - 2, pt: 6, al: 'c' }] };
   const its = Array.from({ length: c.across }, (_, i) => ({ c: 'PRUEBA', d: '', idx: i + 1, _test: 1 }));
   window.__test = test; printList(its.map(i => ({ ...i, qd: '__test' })));
@@ -1205,23 +1202,59 @@ $('fSort').onchange = () => { S.cfg.sort = $('fSort').value; save(); refreshTota
 $('fDup').onchange = () => { S.cfg.dedupe = $('fDup').checked; save(); refreshTotals(); };
 $('rFrom').oninput = $('rTo').oninput = () => { S.cfg.rFrom = $('rFrom').value; S.cfg.rTo = $('rTo').value; save(); refreshTotals(); };
 // ---------------- tamaños guardados ----------------
-const STK = ['w', 'h', 'across', 'gap', 'ml', 'head', 'dpi'];
-function stocksUI() { if (!Array.isArray(S.cfg.stocks) || !S.cfg.stocks.length) S.cfg.stocks = [{ name: '50 × 25 mm · 2 por fila', ...Object.fromEntries(STK.map(k => [k, LM[k]])) }];
+// Cada equipo guarda su lista y la lleva al evento que abre; de un evento a otro solo pasan las medidas.
+// Al borrar o renombrar queda una marca (nombre + medidas + hora) para que el tamaño viejo no vuelva desde otro equipo u otro evento.
+const STK = ['w', 'h', 'across', 'gap', 'ml', 'head', 'dx', 'dy'], STG = ['w', 'h', 'across', 'gap', 'ml'];
+const tamN = v => Math.round((+v || 0) * 100) / 100;
+const tamSig = it => [nameFix(it.name), tamN(it.w), tamN(it.h), tamN(it.across || 1)].join('|');
+const tamGeo = (a, b) => STG.every(k => Math.abs((+(a[k] ?? (k === 'across' ? 1 : 0)) || 0) - (+(b[k] ?? (k === 'across' ? 1 : 0)) || 0)) < 0.011);
+const tamClean = it => { const o = { name: (nameFix(String(it && it.name || '').trim()) || 'Tamaño').slice(0, 60), t: +(it && it.t) || 0 }; for (const k of STK) if (it && it[k] != null && it[k] !== '' && !isNaN(+it[k])) o[k] = +it[k]; return o; };
+const tamFree = (list, nm) => { if (!list.some(x => x.name === nm)) return nm; for (let i = 2; ; i++) { const n = `${nm} (${i})`; if (!list.some(x => x.name === n)) return n; } };
+function tamDelMerge(a, b) { const m = new Map(); for (const d of [...(a || []), ...(b || [])]) { if (!d || !d.s) continue; const o = m.get(String(d.s)); if (!o || (+d.t || 0) > o.t) m.set(String(d.s), { s: String(d.s), t: +d.t || 0 }); } return [...m.values()].sort((x, y) => y.t - x.t).slice(0, 300); }
+function tamMerge(local, ldel, remote, rdel, sameEv, syncT) {
+  const del = tamDelMerge(ldel, rdel), live = it => !del.some(d => d.s === tamSig(it) && (+it.t || 0) <= d.t);
+  const out = (remote || []).map(tamClean).filter(live);
+  for (const l of (local || []).map(tamClean).filter(live)) {
+    if (sameEv && (+l.t || 0) <= syncT) continue;
+    if (out.some(x => x.name === l.name && tamGeo(x, l))) continue;
+    if (!sameEv && out.some(x => tamGeo(x, l))) continue;
+    out.push({ ...l, name: tamFree(out, l.name) }); }
+  const norm = a => JSON.stringify(a.map(x => [...STK, 'name'].map(k => x[k] ?? null)));
+  const push = remote == null ? !!(out.length || del.length) : (norm(out) !== norm((remote || []).map(tamClean)) || JSON.stringify(del) !== JSON.stringify(tamDelMerge([], rdel)));
+  return { items: out, del, push }; }
+async function tamSync(doc) { // doc: lo que hay en la nube del evento (undefined = leerlo del servidor)
+  if (!evOn() || !S.app.db) { try { stocksUI(); } catch (e) { } return; }
+  try { if (doc === undefined) { const r = S.app.db.doc(evP('tamanos')); let sn; try { sn = await r.get({ source: 'server' }); } catch (e) { sn = await r.get(); } doc = sn.exists ? dec(sn.data()) : null; }
+    const sy = S.cfg.tamSync || {}, m = tamMerge(S.cfg.stocks, S.cfg.tamDel, doc && Array.isArray(doc.items) ? doc.items : null, doc && doc.del, sy.ev === S.cfg.team, +sy.t || 0);
+    S.cfg.stocks = m.items; S.cfg.tamDel = m.del; S.cfg.tamSync = { ev: S.cfg.team, t: Date.now() }; S.ev.tamReady = true; save(true);
+    if (m.push) await S.app.db.doc(evP('tamanos')).set({ items: m.items, del: m.del, t: Date.now(), dev: evDev(), de: S.pcName || 'PC' });
+  } catch (e) { msg('No se pudo guardar en la nube del evento: ' + e.message, 'bad'); }
+  try { stocksUI(); } catch (e) { } tamFix(); }
+// Una vez por PC: el tamaño con las medidas que hoy imprime bien guarda también su posición; si la lista está vacía, se agrega.
+function tamFix() { if (S.cfg.tamFix || (evOn() && S.app.db && !S.ev.tamReady)) return; S.cfg.tamFix = true;
+  const c = S.cfg, list = (S.cfg.stocks || []).map(tamClean), it = list.find(x => tamGeo(x, c));
+  if (it) { if (it.dx != null && it.dy != null) { save(true); return; } it.dx = +c.dx || 0; it.dy = +c.dy || 0; it.head = it.head ?? (+c.head || 104); it.t = Date.now(); }
+  else if (list.length) { save(true); return; } // ya hay tamaños: no se agrega nada por su cuenta
+  else list.push(tamClean({ name: tamFree(list, `${tamN(c.w)} × ${tamN(c.h)} mm · ${c.across || 1} por fila`), ...Object.fromEntries(STK.map(k => [k, c[k]])), t: Date.now() }));
+  S.cfg.stocks = list; save(true); tamSync(); }
+async function tamChange(list, tombs) { S.cfg.stocks = list.map(tamClean); S.cfg.tamDel = tamDelMerge(S.cfg.tamDel, tombs || []); save(true); await tamSync(); }
+function stocksUI() { if (!Array.isArray(S.cfg.stocks)) S.cfg.stocks = [];
   const curName = (S.cfg.stocks.find(s => STK.every(k => s[k] == null || Math.abs(+s[k] - +S.cfg[k]) < 0.001)) || {}).name || '';
-  const o = (curName ? '' : '<option value="">(medidas sin guardar)</option>') + S.cfg.stocks.map(s => `<option ${s.name === curName ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  const o = (curName ? '' : `<option value="">${S.cfg.stocks.length ? '(medidas sin guardar)' : '(no hay tamaños guardados)'}</option>`) + S.cfg.stocks.map(s => `<option ${s.name === curName ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   $('stSel').innerHTML = o; $('pStock').innerHTML = o; }
-function useStock(name) { const s = S.cfg.stocks.find(x => x.name === name); if (!s) return; STK.forEach(k => { if (s[k] != null && !isNaN(+s[k])) S.cfg[k] = +s[k]; }); save(); cfgToUI(); S.zoomSet = false; refreshTotals(); msg(`Etiqueta: ${name}`, 'ok'); }
+function useStock(name) { const s = S.cfg.stocks.find(x => x.name === name); if (!s) return; STK.forEach(k => { if (s[k] != null && !isNaN(+s[k])) S.cfg[k] = +s[k]; }); save(); cfgToUI(); S.zoomSet = false; refreshTotals(); stocksUI(); msg(`Etiqueta: ${name}`, 'ok'); }
 $('stSel').onchange = () => useStock($('stSel').value); $('pStock').onchange = () => useStock($('pStock').value);
-// Los tamaños guardados son del evento: se ven en la PC y en los teléfonos de la sesión (nube: _pc/ajustes/tamanos)
-async function stocksPush() { if (!evOn() || !S.app.db) return; try { await S.app.db.doc(evP('tamanos')).set({ items: S.cfg.stocks.map(x => ({ ...x })), t: Date.now(), dev: evDev(), de: S.pcName || 'PC' }); } catch (e) { msg('No se pudo guardar en la nube del evento: ' + e.message, 'bad'); } }
-$('stSave').onclick = async () => { const c = S.cfg, nm = String(await ask('Nombre para este tamaño', `${c.w} × ${c.h} mm · ${c.across} por fila`) || '').trim(); if (!nm) return;
-  if (S.cfg.stocks.some(s => s.name === nm) && !(await ask(`Ya hay un tamaño “${nm}”. ¿Reemplazarlo?`))) return;
-  S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); S.cfg.stocks.push({ name: nm, ...Object.fromEntries(STK.map(k => [k, +c[k]])) }); save(); stocksUI(); stocksPush(); };
+$('stSave').onclick = async () => { const c = S.cfg, nm = String(await ask('Nombre para este tamaño', `${tamN(c.w)} × ${tamN(c.h)} mm · ${c.across || 1} por fila`) || '').trim(); if (!nm) return;
+  const old = S.cfg.stocks.filter(s => s.name === nm); if (old.length && !(await ask(`Ya hay un tamaño “${nm}”. ¿Reemplazarlo?`))) return; const now = Date.now();
+  await tamChange([...S.cfg.stocks.filter(s => s.name !== nm), { name: nm, ...Object.fromEntries(STK.map(k => [k, +c[k]])), t: now }], old.map(x => ({ s: tamSig(x), t: now - 1 })));
+  msg(`Guardado: ${nm} (queda en esta PC para otros eventos${evOn() ? ' y en los equipos de este evento' : ''}).`, 'ok'); };
 $('stRen').onclick = async () => { const old = $('stSel').value; if (!old) return; const nm = String(await ask(`Nuevo nombre para “${old}”`, old) || '').trim(); if (!nm || nm === old) return;
-  if (S.cfg.stocks.some(s => s.name === nm)) return msg(`Ya hay un tamaño “${nm}”.`, 'bad'); S.cfg.stocks.forEach(s => { if (s.name === old) s.name = nm; }); save(); stocksUI(); stocksPush(); };
-$('stDel').onclick = async () => { const nm = $('stSel').value; if (!nm || S.cfg.stocks.length < 2) return; if (await ask(`¿Borrar el tamaño guardado “${nm}”${S.cfg.team ? ' en todos los equipos del evento' : ''}? Lo que tienes puesto ahora no cambia.`)) { S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); save(); stocksUI(); stocksPush(); } };
+  if (S.cfg.stocks.some(s => s.name === nm)) return msg(`Ya hay un tamaño “${nm}”.`, 'bad'); const now = Date.now();
+  await tamChange(S.cfg.stocks.map(s => s.name === old ? { ...s, name: nm, t: now + 1 } : s), S.cfg.stocks.filter(s => s.name === old).map(x => ({ s: tamSig(x), t: now }))); msg(`Renombrado: ${nm}.`, 'ok'); };
+$('stDel').onclick = async () => { const nm = $('stSel').value; if (!nm) return; if (!(await ask(`¿Borrar el tamaño guardado “${nm}” de la lista de esta PC${evOn() ? ' y de los equipos del evento' : ''}? Lo que tienes puesto ahora no cambia.`))) return; const now = Date.now();
+  await tamChange(S.cfg.stocks.filter(s => s.name !== nm), S.cfg.stocks.filter(s => s.name === nm).map(x => ({ s: tamSig(x), t: now }))); msg(`Borrado: ${nm}.`, 'ok'); };
 // ---------------- impresoras guardadas ----------------
-const PRK = ['con', 'name', 'ip', 'port', 'modo', 'dx', 'dy', 'md', 'pr', 'fill', ...STK];
+const PRK = ['con', 'name', 'ip', 'port', 'modo', 'dx', 'dy', 'md', 'pr', 'fill', 'w', 'h', 'across', 'gap', 'ml', 'head', 'dpi'];
 const prMatch = p => PRK.every(k => String(p[k] ?? '') === String(S.cfg[k] ?? ''));
 function printersUI() { const ps = Array.isArray(S.cfg.printers) ? S.cfg.printers : []; const cur = (ps.find(prMatch) || {}).nombre || '';
   const o = (cur ? '' : '<option value="">(sin guardar)</option>') + ps.map(p => `<option ${p.nombre === cur ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
@@ -1268,7 +1301,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
-  cfgToUI(); serieUI(); stocksUI(); fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
+  cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();

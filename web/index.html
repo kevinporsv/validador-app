@@ -592,7 +592,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <div class="map">
       <div><label for="prW">Ancho de la etiqueta (mm)</label><input id="prW" type="number" value="50" inputmode="decimal"></div>
       <div><label for="prH">Alto de la etiqueta (mm)</label><input id="prH" type="number" value="25" inputmode="decimal"></div>
-      <div><label for="prAcross">Etiquetas por fila</label><select id="prAcross"><option value="1">1</option><option value="2">2 (rollo doble)</option><option value="3">3</option></select></div>
+      <div><label for="prAcross">Etiquetas por fila</label><select id="prAcross"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
       <div class="prMulti"><label for="prGap">Separación entre etiquetas (mm)</label><input id="prGap" type="number" step="0.01" value="2.5" inputmode="decimal"></div>
       <div class="prMulti"><label for="prML">Margen izquierdo (mm)</label><input id="prML" type="number" step="0.01" value="2" inputmode="decimal"></div>
       <div><label for="prDpi">Resolución</label><select id="prDpi"><option value="203">203 dpi (8 puntos/mm)</option><option value="300">300 dpi (12 puntos/mm)</option></select></div>
@@ -624,7 +624,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="prXPO" style="width:22px;min-height:22px">Imprimir de cabeza (180°)</label>
     </div>
     <div class="row btnrow"><button type="button" id="prXCal">Calibrar el sensor de papel</button><button type="button" id="prXCfg">Imprimir la configuración de la impresora</button><button type="button" id="prXFeed">Avanzar una etiqueta</button></div></details>
-    <div class="row btnrow"><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prLM">Rollo doble 50 × 25 mm</button><button type="button" id="prTest">Imprimir prueba</button></div>
+    <div class="row btnrow"><button type="button" class="pri" id="prSave">Guardar</button><button type="button" id="prTest">Imprimir prueba</button></div>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="prAuto" style="width:22px;min-height:22px">Imprimir la etiqueta sola al registrar un código nuevo</label>
     <p class="small" id="prMsg" style="margin:0"></p>
   </div>
@@ -2377,7 +2377,7 @@ if(EN_PC) addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&
 if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='ir'&&m.vista){ if(location.hash!=='#'+m.vista) location.hash='#'+m.vista; else route(); } });
 if(EN_PC) setTimeout(()=>{ try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:lsGet('who','')}},'*'); }catch{} },0);
 const prReady=()=>{ const c=prCfg(); if(c.conn==='pc') return EN_PC||!!S.db; return NATIVE&&typeof Android.printRaw==='function'&&(c.conn==='tcp'?!!c.ip:!!c.bt); };
-if(EN_PC&&!localStorage.getItem('printer')) lsSet('printer',{conn:'pc',lang:'zpl',w:50,h:25,dpi:203,opt:'std',across:2});
+if(EN_PC&&!localStorage.getItem('printer')) lsSet('printer',{conn:'pc',lang:'zpl',w:50,h:25,dpi:203,opt:'std',across:1});
 const prAcrossN=()=>prCfg().conn==='pc'?1:Math.max(1,+prCfg().across||1);
 const ascii=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?');
 // Módulos de un Code 128 en modo automático (como ^BC…A): tramos de 4+ dígitos van de 2 en 2 (subconjunto C)
@@ -2454,7 +2454,7 @@ function textGF(text,pt,weight,dpi,maxW){
   for(let y=0;y<h;y++) for(let b=0;b<bpr;b++){ let v=0; for(let i=0;i<8;i++){ const x=b*8+i; if(x<cv.width){ const k=(y*cv.width+x)*4; if(d[k]<128) v|=128>>i; } } hex+=v.toString(16).padStart(2,'0').toUpperCase(); }
   return {gf:`^GFA,${bpr*h},${bpr*h},${bpr},${hex}`,w:cv.width,h};
 }
-// Arma filas: cada copia es una etiqueta; con 2 por fila se llenan izquierda y derecha (como LabelMatrix)
+// Arma filas: cada copia es una etiqueta; con 2 o más por fila se llenan de izquierda a derecha
 function buildPrint(items,c){
   const dpm=c.dpi/25.4, across=Math.max(1,Math.min(4,+c.across||1)), ml=across>1?(+c.ml||0):0, gap=+c.gap||0;
   // ^PW siempre al ancho completo del cabezal (104 mm en la PC42E-T): un ancho menor hace que algunas
@@ -2510,8 +2510,8 @@ async function printItems(items){
 $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x=>x.id)); const list=printList().filter(e=>!inQ.has(e.id)); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
   printNow(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1,id:e.id}))); };
 /* ---------- cola de impresión por filas ----------
-   El rollo trae 2 etiquetas por fila: se imprime solo cuando la fila se llena, para no dejar una en blanco.
-   Lo que sobra queda esperando su pareja; “Imprimir ya” lo saca aunque quede un espacio vacío. */
+   Con un rollo de 2 o más etiquetas por fila se imprime solo cuando la fila se llena, para no dejar una en blanco.
+   Lo que sobra espera a completar la fila; “Imprimir ya” lo saca aunque quede un espacio vacío. */
 // La lista es de cada base (inventario): al cambiar de base se guarda y se abre la de la otra.
 // Lo que quedó en la lista de antes de la 9.7.2 (sin base) pasa a la base que estaba abierta.
 S.pqInv=String(lsGet('curInv','')||'');
@@ -2534,7 +2534,7 @@ async function pqPrint(slots){ if(!slots.length) return true;
   if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now()}); } }
   return ok; }
 // Lista de impresión: se van añadiendo etiquetas y salen todas al tocar Imprimir.
-// Si la última fila queda incompleta (rollo de 2), se repite la última etiqueta para no dejar una en blanco.
+// Si la última fila queda incompleta (rollo de 2 o más por fila), se repite la última etiqueta para no dejar una en blanco.
 async function queueAdd(items,auto){
   if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad');
   for(const it of items) for(let i=0;i<Math.max(1,+it.n||1);i++) S.pq.push({c:it.c,d:it.d||'',loc:it.loc||'',id:it.id||null,noBar:!!it.noBar,img:it.img||null,bc:it.bc||''});
@@ -2603,8 +2603,6 @@ $('prConn').onchange=prConnUI;
 function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelectorAll('.prMulti').forEach(e=>e.classList.toggle('hide',!m)); const lm=$('prOpt').value==='lm'; document.querySelectorAll('.prLmBox').forEach(e=>e.classList.toggle('hide',!lm)); }
 $('prOpt').addEventListener('change',prAcrossUI);
 $('prAcross').onchange=prAcrossUI;
-// Medidas del formato de LabelMatrix de RGIS: rollo de 106.6 mm, 2 etiquetas de 50.01 × 25.02 mm, márgenes 2.01 mm
-$('prLM').onclick=()=>{ $('prHead').value=104; $('prFill').checked=true; $('prLang').value='zpl'; $('prDpi').value='203'; $('prW').value=50.01; $('prH').value=25.02; $('prAcross').value='2'; $('prGap').value=2.56; $('prML').value=2.01; $('prOpt').value='lm'; $('prTW').value='normal'; $('prTPt').value=12; $('prBH').value=10.9; $('prBMod').value='0'; $('prDY').value=-4.5; $('prDX').value=-1.75; prAcrossUI(); $('prSave').click(); $('prMsg').textContent='Listo: 2 etiquetas por fila de 50 × 25 mm, código arriba y barra Code 128, como en el formato de RGIS. Toca Imprimir prueba.'; };
 $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.error){ $('prMsg').textContent=j.error; return; }
   $('prBt').innerHTML=j.devices.length?j.devices.map(d=>`<option value="${esc(d.address)}">${esc(d.name||d.address)}</option>`).join(''):'<option value="">No hay impresoras emparejadas: emparéjala en Ajustes › Bluetooth</option>';
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
@@ -2739,6 +2737,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.4','Se quitó el botón fijo del rollo doble: las medidas del rollo se eligen en Tamaño guardado. Tu lista de tamaños queda en el teléfono y se lleva al evento que abras, para usar las mismas etiquetas en otros eventos. Cada tamaño guarda ancho, alto, etiquetas por fila, separación, margen y posición.'],
   ['9.7.3','Impresora directa tiene las mismas opciones y nombres que en la PC (cabezal, oscuridad, velocidad y ajustes avanzados), y se comparten con la PC y los teléfonos de red. Puedes guardar con nombre tamaños de etiqueta, impresoras y diseños, y renombrarlos o borrarlos. Los teléfonos de la misma sesión usan la misma impresora de red; los de Bluetooth no se cambian. El formato de código arriba y barra ahora se llama “Código arriba + barra”.'],
   ['9.7.2','La lista de impresión es de cada base: al cambiar de base no se mezclan etiquetas de otro inventario, y al volver siguen ahí.'],
   ['9.7.1','El historial de la PC muestra solo lo impreso con la base elegida arriba, igual en la PC. Las impresiones de antes no tienen base guardada: se ven con “Verlas también”.'],
@@ -2826,7 +2825,7 @@ const NEWS=[
   ['3.5','Impresión: ya no cambia el ancho de la impresora (antes podía dejarla centrada para otro programa)'],
   ['3.4','La app pesa mucho menos (de 33 MB a unos 8 MB): las actualizaciones bajan más rápido'],
   ['3.3','Botón Imprimir en cada resultado · Con rollo de 2 etiquetas por fila se imprime por parejas para no desperdiciar (lo que sobra espera; “Imprimir ya” lo saca)'],
-  ['3.2','Impresora: 2 etiquetas por fila y botón “Rollo doble 50 × 25 mm” (código arriba y barra Code 128)'],
+  ['3.2','Impresora: 2 etiquetas por fila (código arriba y barra Code 128)'],
   ['3.1','Pantalla de carga nueva · La pantalla ya no se mueve a los lados · Indicador de sincronización más compacto'],
   ['3.0','Diseño nuevo: menú abajo, avance grande arriba, botón grande para escanear y la sección Reportes (Variaciones, cierre del día, productividad, ubicaciones, pendientes y por revisar). Bases y Reglas ahora están en Más'],
   ['2.6','En los parecidos la descripción va en su propia línea, debajo del código y los cambios'],
@@ -3577,11 +3576,13 @@ async function evStart(){ if(EV.unsub||!evOn()) return;
     for(const [id,d] of have){ if(!EV_SEC.includes(id)) continue; const t=+d.t||0; if(t<=(EV.tSeen[id]||0)) continue; EV.tSeen[id]=t;
       const c=evApply(id,d); if(c.length){ ch.push(...c); de=d.de||de; } }
     EV.have=have; evUI(); try{ evListsUI(); }catch{}
+    const tm=have.get('tamanos'); if(EV.tamReady&&tm&&tm.dev!==EV.dev) tamSync(tm);
     if(ch.length) status(`Ajustes del evento actualizados${de?' desde '+de:''}: ${ch.join(', ')}.`,'ok');
   },()=>{ EV.unsub=null; evUI(); });
   // Lo que todavía no está en la nube del evento lo pone este teléfono (la PC solo lo toma).
   try{ const col=S.db.collection(evPath()); const sn=await (col.getServer?col.getServer():col.get()); const ids=new Set(sn.docs.map(x=>x.id));
     if(!EV_SEC.some(k=>EV.tSeen[k])) evMark();
+    await tamSync(sn.docs.find(x=>x.id==='tamanos')?.data()||null);
     if(NATIVE&&!EN_PC){ const L0=evLocal(), miss=EV_SEC.filter(k=>!ids.has(k)&&L0[k]!=null); if(miss.length) await evPush(miss,true); }
     if(!ids.has('sesion')&&lsGet('cliente','')) await S.db.doc(evPath('sesion')).set({cliente:lsGet('cliente',''),tienda:lsGet('tienda','')||'',t:Date.now(),de:lsGet('who','')||''});
   }catch{} }
@@ -3601,14 +3602,52 @@ $('evPrnPrev').onclick=async()=>{ const p=lsGet('printerPrev',null); if(!p) retu
   EV.applying=true; try{ lsSet('evPrn',false); lsSet('printer',p); localStorage.removeItem('printerPrev'); } finally { EV.applying=false; } EV.sig.impresora=evSig(evLocal().impresora); try{ prLoad(); }catch{} evPrnUI(); status('Volviste a tu impresora anterior. Este teléfono ya no toma la impresora del evento.','ok'); };
 // ===== Guardados con nombre: tamaños de etiqueta (en todos los equipos, también la PC) e impresoras de los teléfonos =====
 // Viven en la nube del evento (_pc/ajustes/tamanos y _pc/ajustes/impresoras); sin sesión quedan solo en este teléfono.
-const EVL={tamanos:{ls:'evTam',sel:'svTam',keys:['w','h','across','gap','ml','head','dpi'],what:'tamaño'},
+// Tamaños: cada equipo guarda su lista y la lleva al evento que abre; de un evento a otro solo pasan las medidas.
+// Al borrar o renombrar queda una marca (nombre + medidas + hora) para que el tamaño viejo no vuelva desde otro equipo u otro evento.
+const TAM_K=['w','h','across','gap','ml','head','dx','dy'], TAM_G=['w','h','across','gap','ml'];
+const tamN=v=>Math.round((+v||0)*100)/100;
+const tamSig=it=>[nameFix(it.name),tamN(it.w),tamN(it.h),tamN(it.across||1)].join('|');
+const tamGeo=(a,b)=>TAM_G.every(k=>Math.abs((+(a[k]??(k==='across'?1:0))||0)-(+(b[k]??(k==='across'?1:0))||0))<0.011);
+const tamClean=it=>{ const o={name:(nameFix(String(it&&it.name||'').trim())||'Tamaño').slice(0,60),t:+(it&&it.t)||0}; for(const k of TAM_K) if(it&&it[k]!=null&&it[k]!==''&&!isNaN(+it[k])) o[k]=+it[k]; return o; };
+const tamFree=(list,nm)=>{ if(!list.some(x=>x.name===nm)) return nm; for(let i=2;;i++){ const n=`${nm} (${i})`; if(!list.some(x=>x.name===n)) return n; } };
+function tamDelMerge(a,b){ const m=new Map(); for(const d of [...(a||[]),...(b||[])]){ if(!d||!d.s) continue; const o=m.get(String(d.s)); if(!o||(+d.t||0)>o.t) m.set(String(d.s),{s:String(d.s),t:+d.t||0}); } return [...m.values()].sort((x,y)=>y.t-x.t).slice(0,300); }
+function tamMerge(local,ldel,remote,rdel,sameEv,syncT){
+  const del=tamDelMerge(ldel,rdel), live=it=>!del.some(d=>d.s===tamSig(it)&&(+it.t||0)<=d.t);
+  const out=(remote||[]).map(tamClean).filter(live);
+  for(const l of (local||[]).map(tamClean).filter(live)){
+    if(sameEv&&(+l.t||0)<=syncT) continue;            // ya estaba en este evento: manda lo que tiene el evento
+    if(out.some(x=>x.name===l.name&&tamGeo(x,l))) continue;
+    if(!sameEv&&out.some(x=>tamGeo(x,l))) continue;   // las mismas medidas ya están con otro nombre
+    out.push({...l,name:tamFree(out,l.name)}); }      // mismo nombre con otras medidas: se guarda como “nombre (2)”
+  const norm=a=>JSON.stringify(a.map(x=>[...TAM_K,'name'].map(k=>x[k]??null)));
+  const push=remote==null?!!(out.length||del.length):(norm(out)!==norm((remote||[]).map(tamClean))||JSON.stringify(del)!==JSON.stringify(tamDelMerge([],rdel)));
+  return {items:out,del,push}; }
+const tamList=()=>(lsGet('evTam',[])||[]).map(tamClean);
+EV.tamReady=false;
+async function tamSync(doc){ // doc: lo que hay en la nube del evento (undefined = leerlo del servidor)
+  if(!evOn()){ evListsUI(); return; }
+  try{ if(doc===undefined){ const r=S.db.doc(evPath('tamanos')); const sn=await (r.getServer?r.getServer():r.get()); doc=sn.exists?sn.data():null; }
+    const sy=lsGet('evTamSync',{})||{}, m=tamMerge(tamList(),lsGet('evTamDel',[]),doc&&Array.isArray(doc.items)?doc.items:null,doc&&doc.del,sy.ev===window.TEAM,+sy.t||0);
+    lsSet('evTam',m.items); lsSet('evTamDel',m.del); lsSet('evTamSync',{ev:window.TEAM,t:Date.now()}); EV.tamReady=true;
+    if(m.push) await S.db.doc(evPath('tamanos')).set({items:m.items,del:m.del,t:Date.now(),dev:EV.dev,de:lsGet('who','')||'Teléfono'});
+  }catch(e){ status('No se pudo guardar en la nube del evento: '+(e.message||e),'bad'); }
+  evListsUI(); tamFix(); }
+// Una vez por equipo: el tamaño con las medidas que hoy imprime bien guarda también su posición; si la lista está vacía, se agrega.
+function tamFix(){ if(lsGet('evTamFix',false)||(evOn()&&!EV.tamReady)) return; lsSet('evTamFix',true);
+  const raw=lsGet('printer',null); if(!raw||!(raw.ip||raw.bt)) return; const c=prCfg(), list=tamList(), it=list.find(x=>tamGeo(x,c));
+  if(it){ if(it.dx!=null&&it.dy!=null) return; it.dx=+c.dx||0; it.dy=+c.dy||0; it.head=it.head??(c.head??104); it.t=Date.now(); }
+  else if(list.length) return; // ya hay tamaños: no se agrega nada por su cuenta
+  else list.push(tamClean({name:tamFree(list,`${tamN(c.w)} × ${tamN(c.h)} mm · ${c.across||1} por fila`),...evPick(c,TAM_K),head:c.head??104,t:Date.now()}));
+  lsSet('evTam',list); tamSync(); }
+async function tamChange(list,tombs){ lsSet('evTam',list.map(tamClean)); lsSet('evTamDel',tamDelMerge(lsGet('evTamDel',[]),tombs||[])); await tamSync(); }
+const EVL={tamanos:{ls:'evTam',sel:'svTam',keys:TAM_K,what:'tamaño'},
   impresoras:{ls:'evImp',sel:'svPrn',keys:['lang','conn','ip','port','bt','btName','dpi','w','h','across','gap','ml','head','dx','dy','md','pr','fill','xMN','xMT','xMM','xTA','xPO'],what:'impresora'}};
-function evList(k){ const d=EV.have&&EV.have.get(k); if(d&&Array.isArray(d.items)){ lsSet(EVL[k].ls,d.items); return d.items; } return lsGet(EVL[k].ls,[])||[]; }
+function evList(k){ if(k==='tamanos') return tamList(); const d=EV.have&&EV.have.get(k); if(d&&Array.isArray(d.items)){ lsSet(EVL[k].ls,d.items); return d.items; } return lsGet(EVL[k].ls,[])||[]; }
 async function evListSet(k,items){ lsSet(EVL[k].ls,items); if(EV.have){ const d=EV.have.get(k)||{}; EV.have.set(k,{...d,items}); }
   if(window.TEAM&&S.db){ try{ await S.db.doc(evPath(k)).set({items,t:Date.now(),dev:EV.dev,de:lsGet('who','')||'Teléfono'}); }catch(e){ status('No se pudo guardar en la nube del evento: '+(e.message||e),'bad'); } }
   evListsUI(); }
 const evPick=(c,keys)=>Object.fromEntries(keys.filter(k=>c[k]!==undefined&&c[k]!==null).map(k=>[k,c[k]]));
-const evMatch=(it,c,keys)=>keys.filter(k=>it[k]!==undefined&&it[k]!==null).every(k=>evEq(it[k],c[k]??(k==='head'?104:k==='fill'?true:undefined)));
+const evMatch=(it,c,keys)=>keys.filter(k=>it[k]!==undefined&&it[k]!==null).every(k=>evEq(it[k],c[k]??(k==='head'?104:k==='fill'?true:k==='dx'||k==='dy'?0:k==='across'?1:undefined)));
 function evListsUI(){ const c=prCfg();
   for(const [k,L] of Object.entries(EVL)){ const el=$(L.sel); if(!el) continue; const items=evList(k).map(it=>({...it,name:nameFix(it.name)})), cur=items.find(it=>evMatch(it,c,L.keys));
     el.innerHTML=(cur?'':`<option value="">(sin guardar)</option>`)+items.map(it=>`<option ${cur&&cur.name===it.name?'selected':''}>${esc(it.name)}</option>`).join('');
@@ -3618,14 +3657,17 @@ for(const [k,L] of Object.entries(EVL)){
   $(L.sel+'Save').onclick=async()=>{ $('prSave').click(); const c=prCfg(); const def=k==='tamanos'?`${c.w} × ${c.h} mm · ${c.across||1} por fila`:(c.conn==='bt'?(c.btName||'Bluetooth'):c.conn==='pc'?'La PC':`Red ${c.ip||''}`);
     const nm=(await askText(`Guardar ${L.what}`,`Nombre para ${k==='tamanos'?'este tamaño':'esta impresora (por ejemplo, Bodega 1)'}`,def,true)||'').trim(); if(!nm) return;
     const items=evList(k).filter(x=>nameFix(x.name)!==nm); if(items.length!==evList(k).length&&!await ask(`Ya hay ${k==='tamanos'?'un tamaño':'una impresora'} “${nm}”. ¿Reemplazarlo?`)) return;
-    items.push({name:nm,...evPick(k==='tamanos'?{...c,head:c.head??104}:{...c,head:c.head??104,fill:c.fill!==false},L.keys)}); await evListSet(k,items); status(`Guardado: ${nm}${window.TEAM?' (en todos los equipos del evento)':''}.`,'ok'); };
+    if(k==='tamanos'){ const now=Date.now(), old=evList(k).filter(x=>nameFix(x.name)===nm); await tamChange([...items,tamClean({name:nm,...evPick({...c,head:c.head??104},L.keys),t:now})],old.map(x=>({s:tamSig(x),t:now-1}))); }
+    else { items.push({name:nm,...evPick({...c,head:c.head??104,fill:c.fill!==false},L.keys)}); await evListSet(k,items); } status(`Guardado: ${nm}${k==='tamanos'?' (queda en este equipo para otros eventos'+(window.TEAM?' y en los equipos de este evento)':')'):window.TEAM?' (en todos los equipos del evento)':''}.`,'ok'); };
   $(L.sel+'Ren').onclick=async()=>{ const old=$(L.sel).value; if(!old) return; const nm=(await askText('Renombrar',`Nuevo nombre para “${old}”`,old,true)||'').trim(); if(!nm||nm===old) return;
     if(evList(k).some(x=>nameFix(x.name)===nm)) return status(`Ya hay uno llamado “${nm}”.`,'bad');
-    await evListSet(k,evList(k).map(x=>nameFix(x.name)===old?{...x,name:nm}:x)); status(`Renombrado: ${nm}.`,'ok'); };
-  $(L.sel+'Del').onclick=async()=>{ const old=$(L.sel).value; if(!old) return; if(!await ask(`¿Borrar ${k==='tamanos'?'el tamaño':'la impresora'} guardada “${old}”${window.TEAM?' en todos los equipos del evento':''}? Lo que tienes puesto ahora no cambia.`)) return;
-    await evListSet(k,evList(k).filter(x=>nameFix(x.name)!==old)); status(`Borrado: ${old}.`,'ok'); }; }
+    if(k==='tamanos'){ const now=Date.now(), was=evList(k).filter(x=>x.name===old); await tamChange(evList(k).map(x=>x.name===old?{...x,name:nm,t:now+1}:x),was.map(x=>({s:tamSig(x),t:now}))); }
+    else await evListSet(k,evList(k).map(x=>nameFix(x.name)===old?{...x,name:nm}:x)); status(`Renombrado: ${nm}.`,'ok'); };
+  $(L.sel+'Del').onclick=async()=>{ const old=$(L.sel).value; if(!old) return; if(!await ask(`¿Borrar ${k==='tamanos'?'el tamaño guardado':'la impresora guardada'} “${old}”${k==='tamanos'?' de la lista de este equipo y de los equipos del evento':window.TEAM?' en todos los equipos del evento':''}? Lo que tienes puesto ahora no cambia.`)) return;
+    if(k==='tamanos'){ const now=Date.now(); await tamChange(evList(k).filter(x=>x.name!==old),evList(k).filter(x=>x.name===old).map(x=>({s:tamSig(x),t:now}))); }
+    else await evListSet(k,evList(k).filter(x=>nameFix(x.name)!==old)); status(`Borrado: ${old}.`,'ok'); }; }
 addEventListener('hashchange',()=>{ if(location.hash==='#mas/printer') try{ evListsUI(); }catch{} });
-window.evStart=evStart; evUI(); evPrnUI(); dsOptLabel(); try{ evListsUI(); }catch{}
+window.evStart=evStart; evUI(); evPrnUI(); dsOptLabel(); try{ evListsUI(); }catch{} try{ if(!evOn()) tamFix(); }catch{}
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q,#loc,#nlab,#descq,#regq,#lw,#lh,#lmFmt,#lmQty,#who,#cPeople,#cHours,#cDays,#cRate,#pendq').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
