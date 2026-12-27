@@ -599,7 +599,7 @@ async function fbConnect() {
     S.app.invs = snap.docs.map(d => ({ id: d.id, ...dec(d.data()) })).sort((a, b) => (b.creado || 0) - (a.creado || 0));
     $('aInv').innerHTML = S.app.invs.length ? S.app.invs.map(i => `<option value="${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') : '<option value="">No hay inventarios (revisa el código de equipo)</option>';
     st.textContent = `✓ Conectado · ${S.app.invs.length} inventarios`; st.style.color = 'var(--ok)';
-    shList(); histSync(); try { evStart(); } catch (e) { }
+    shList(); histSync(); try { evStart(); } catch (e) { } try { evWatchSesPc(); } catch (e) { }
     const keep = S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.invs.some(i => i.id === S.cfg.baseSel.slice(4));
     if (!keep && S.app.invs.length) { S.cfg.baseSel = 'inv:' + S.app.invs[0].id; S.cfg.baseBod = ''; save(); }
     baseUI(); if (S.app.invs.length) { S.app.inv = S.cfg.baseSel.slice(4); $('aInv').value = S.app.inv; if (S.app.baseFor !== S.app.inv) await baseSelect(S.cfg.baseSel); await appLoad(); }
@@ -867,13 +867,18 @@ let lgLk = 0;
 async function lgLinkCheck() { const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim();
   if (!/^[A-Z0-9-]{6,40}$/.test(c) || !/^\d{6}$/.test(k)) return; if (S.lgLink && S.lgLink.c === c && S.lgLink.k === k) return;
   const my = ++lgLk; $('lgLink').textContent = 'Buscando el cliente de este Auth…'; $('lgLink').classList.remove('hide');
-  const r = await lgLinkGet(c, k); if (my !== lgLk) return; S.lgLink = { c, k, r }; lgLinkUI(); }
+  const [r, reg] = await Promise.all([lgLinkGet(c, k), authReg(c)]); if (my !== lgLk) return; S.lgLink = { c, k, r, reg }; lgLinkUI(); }
+// Registro aparte por Auth: solo dice que ese Auth ya tiene un evento (sin clave, tienda ni datos del evento).
+const AREG = c => `equipos/AUTHREG-${String(c).toUpperCase()}/inventarios/_auth`;
+async function authReg(c) { try { const db = await tmo(fbRaw(), 10000); const sn = await tmo(db.doc(AREG(c)).get(), 8000); return !!(sn.exists && sn.data().existe !== false); } catch (e) { return undefined; } }
+async function authRegSet(c, on) { try { const db = await tmo(fbRaw(), 10000); await tmo(db.doc(AREG(c)).set({ existe: on !== false, t: Date.now() }), 6000); } catch (e) { } }
 // «Nuevo evento» pide designator, tienda, Auth, CCode y nombre juntos; la entrada normal solo Auth, CCode y nombre.
 function lgMode(nw) { S.lgNew = !!nw; $('lgT').textContent = nw ? 'Nuevo evento' : 'Validador Etiquetas';
   $('lgSub').textContent = nw ? 'Escribe todos los datos del evento (los del correo de RGIS). Solo se hace una vez por evento.' : 'Inicia sesión con los datos del evento (los del correo de RGIS)';
   $('lgDesRow').classList.toggle('hide', !nw && !S.lgEdit); $('lgGo').textContent = nw ? 'Crear evento' : 'Entrar'; $('lgNew').classList.toggle('hide', !!nw); $('lgBack').classList.toggle('hide', !nw); $('lgKeep').classList.toggle('hide', !!nw); $('lgMsg').textContent = ''; lgLinkUI();
   setTimeout(() => { const f = ['lgDes', 'lgStore', 'lgWho', 'lgCode', 'lgKey'].filter(id => nw || !['lgDes', 'lgStore'].includes(id)).find(id => !$(id).value.trim()); if (f) $(f).focus(); }, 60); }
 function lgLinkUI() { const L = S.lgLink, r = L && L.r, el = $('lgLink'); if (!L) { el.classList.add('hide'); return; }
+  if (!(r && r.cliente) && L.reg) { el.textContent = S.lgNew ? 'Ese Auth ya tiene un evento con otra clave. Revisa el CCode: no se crea otro evento.' : 'La clave no corresponde a ese Auth. Revisa el CCode.'; el.classList.remove('hide'); return; }
   if (S.lgNew) { el.innerHTML = r && r.cliente ? `Este evento ya está creado: Cliente <b>${esc(r.cliente)}</b>${r.tienda ? ` · Tienda <b>${esc(r.tienda)}</b>` : ''}. Al tocar Crear evento te pregunta si entras a ese evento; sus datos no se cambian.` : r === undefined ? 'Sin internet no se puede revisar este Auth.' : 'Auth nuevo: se guarda con este designator y tienda.'; el.classList.remove('hide'); return; }
   if (r && r.cliente) { if (!S.lgEdit) { $('lgDes').value = r.cliente; $('lgStore').value = r.tienda || ''; $('lgDesRow').classList.add('hide'); }
     el.innerHTML = `Cliente <b>${esc(r.cliente)}</b>${r.tienda ? ` · Tienda <b>${esc(r.tienda)}</b>` : ''}, guardados con este Auth.${S.lgEdit ? '' : ' <a href="#" id="lgLinkEdit">Cambiar</a>'}`; }
@@ -893,13 +898,14 @@ $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').va
   const btn = $('lgGo'), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Revisando…';
   if (!S.lgLink || S.lgLink.c !== c || S.lgLink.k !== k) await lgLinkCheck();
   btn.disabled = false; btn.textContent = txt; const lk = S.lgLink && S.lgLink.r;
-  const enter = async (d, t, save1) => { if (save1) await lgLinkSave(c, k, d, t, who); S.cfg.team = `${c}-${k}`; if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = '';
+  const enter = async (d, t, save1) => { if (save1) await lgLinkSave(c, k, d, t, who); await authRegSet(c, true); S.cfg.movidoMsg = ''; S.cfg.team = `${c}-${k}`; if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = '';
     S.cfg.lastTeam = c; S.cfg.cliente = d; S.cfg.tienda = t; S.cfg.who = who; S.cfg.sinAcceso = false; save(); await fbConnect(); if ($('movilF').src) movilCargar(true); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
   if (S.lgNew) {
     if (lk === undefined) return m('Sin internet no se puede crear el evento. Intenta otra vez con señal.');
     if (lk && lk.cliente) { const dif = lk.cliente !== des || String(lk.tienda || '') !== st;
       if (!(await ask(`Este evento ya existe: Cliente ${lk.cliente}${lk.tienda ? ' · Tienda ' + lk.tienda : ''}.${dif ? ` Escribiste ${des} · Tienda ${st}, pero esos datos no se cambian.` : ''} ¿Entras a ese evento o corriges los datos?`, undefined, 'Entrar a ese evento', 'Corregir los datos'))) { $('lgCode').focus(); return m('Corrige el Auth o el CCode si querías crear otro evento.'); }
       return enter(lk.cliente, String(lk.tienda || ''), false); }
+    if (S.lgLink && S.lgLink.reg) { let n0 = -1; try { const db = await tmo(fbRaw(), 10000); n0 = (await tmo(db.collection(`equipos/${teamKey(`${c}-${k}`)}/inventarios`).get(), 8000)).size; } catch (x) { } if (!(n0 > 0)) return m('Ese Auth ya tiene un evento con otra clave. Revisa el CCode: no se crea otro evento.'); }
     return enter(des, st, true); }
   if (lk && lk.cliente) { if (S.lgEdit && /^[A-Z0-9_-]{2,30}$/.test(des) && (des !== lk.cliente || st !== String(lk.tienda || ''))) return enter(des, st, true); return enter(lk.cliente, String(lk.tienda || ''), false); }
   const mine = S.cfg.team === `${c}-${k}` && S.cfg.cliente;
@@ -907,6 +913,7 @@ $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').va
   let n = -1; try { const db = await tmo(fbRaw(), 10000); n = (await tmo(db.collection(`equipos/${teamKey(`${c}-${k}`)}/inventarios`).get(), 8000)).size; } catch (x) { }
   if (n > 0 && mine) return enter(S.cfg.cliente, S.cfg.tienda || '', true);
   if (n > 0) { lgMode(true); return m('Este evento tiene inventarios pero no su cliente guardado. Escribe el designator y la tienda una vez y toca Crear evento.'); }
+  if (S.lgLink && S.lgLink.reg) return m('La clave no corresponde a ese Auth. Revisa el CCode.');
   m('Ese Auth con esa clave no está creado. Revisa la clave, o toca «Nuevo evento» si es un evento nuevo.'); };
 $('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; try { evStop(); appUnwatch(); } catch (e) { } S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); movilSesion(); if ($('movilF').src) movilCargar(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
@@ -924,6 +931,70 @@ async function setWhoPc(force) { for (let i = 0; i < 20; i++) { const v = String
     if (v) { S.cfg.who = v; save(true); movilSesion(); try { if ($('movilF').src) $('movilF').contentWindow.postMessage({ app: 'programa', tipo: 'persona', who: v }, '*'); } catch (e) { } sesRender(); msg(`Ahora se registra como ${v}.`, 'ok'); return v; }
     if (!force) return null; } return null; }
 $('sesWhoPc').onclick = () => { $('sesBox').open = false; setWhoPc(false); };
+// ---------------- corregir los datos del evento (designator y tienda, o la llave Auth + CCode) ----------------
+// La clave no se escribe en avisos ni registros: solo es parte de la ruta del evento.
+const EV_SUBS = ['chunks', 'stock', 'reg', 'conteo', 'recuento', 'aprend', 'borrados', 'cfg'], PC_SUBS = ['ajustes', 'trabajos', 'historial', 'disenos', 'cfg', 'respaldo'], EV_NOCOPY = new Set(['migracion', 'migrando', 'movido']);
+const keyBase = t => `equipos/${teamKey(t)}/inventarios`, cliBase = d => `equipos/CLIENTE-${d}-CONFIG/inventarios/_cliente`;
+const srv = q => tmo(q.get({ source: 'server' }), 20000);
+async function evRead(db, base) { const m = new Map(), ids = new Set(['_pc']);
+  for (const d of (await srv(db.collection(base))).docs) { ids.add(d.id); m.set(`/${d.id}`, d.data()); }
+  for (const id of ids) for (const sub of id === '_pc' ? PC_SUBS : EV_SUBS) for (const d of (await srv(db.collection(`${base}/${id}/${sub}`))).docs) { if (id === '_pc' && sub === 'ajustes' && EV_NOCOPY.has(d.id)) continue; m.set(`/${id}/${sub}/${d.id}`, d.data()); }
+  return m; }
+async function cliCopy(db, from, to) { if (!from || !to || from === to) return 'igual'; const subs = ['cfg', 'aprend', 'disenos'];
+  for (const sub of subs) if ((await srv(db.collection(`${cliBase(to)}/${sub}`))).size) return 'tenia';
+  let n = 0; for (const sub of subs) for (const d of (await srv(db.collection(`${cliBase(from)}/${sub}`))).docs) { await tmo(db.doc(`${cliBase(to)}/${sub}/${d.id}`).set(d.data()), 20000); n++; } return n ? 'copiado' : 'vacio'; }
+const sesSave = (db, base, des, st, extra = {}) => tmo(db.doc(`${base}/_pc/ajustes/sesion`).set({ cliente: des, tienda: st, t: Date.now(), de: S.cfg.who || 'PC', antes: { cliente: S.cfg.cliente || '', tienda: S.cfg.tienda || '' }, ...extra }), 20000);
+async function evMove(na, nk, des, st, prog) { const db = await tmo(fbRaw(), 10000), m0 = String(S.cfg.team).match(/^(.*?)-(\d{6})$/) || [0, S.cfg.team, ''], oa = m0[1], O = keyBase(S.cfg.team), N = keyBase(`${na}-${nk}`), who = S.cfg.who || 'PC';
+  const mg = await srv(db.doc(`${O}/_pc/ajustes/migracion`)), md = mg.exists ? mg.data() : null; let id = md && md.estado !== 'hecho' && md.a === na ? md.id : null;
+  const [nSes, nInv, nMig] = await Promise.all([srv(db.doc(`${N}/_pc/ajustes/sesion`)), srv(db.collection(N)), srv(db.doc(`${N}/_pc/ajustes/migrando`))]);
+  const sigue = !!(id && nMig.exists && nMig.data().id === id); if ((nSes.exists || nInv.size) && !sigue) throw Object.assign(new Error('ocupada'), { ocupada: true });
+  if (!id) id = Date.now().toString(36) + uid().slice(0, 4);
+  await tmo(db.doc(`${O}/_pc/ajustes/migracion`).set({ id, a: na, t: Date.now(), por: who, estado: 'copiando' }), 20000);
+  await tmo(db.doc(`${N}/_pc/ajustes/migrando`).set({ id, t: Date.now(), por: who, estado: 'copiando' }), 20000);
+  const A = await evRead(db, O); let i = 0; for (const [p, d] of A) { await tmo(db.doc(N + p).set(d), 20000); if (++i % 20 === 0) prog(`Copiando… ${i} de ${A.size}`); }
+  prog('Comprobando la copia…'); const B = await evRead(db, N), falta = [...A.keys()].filter(p => !B.has(p)); if (falta.length) throw new Error(`faltan ${falta.length} datos en la copia`);
+  prog('Copiando lo que llegó durante el cambio…'); const C = await evRead(db, O); let extra = 0;
+  for (const [p, d] of C) if (JSON.stringify(d) !== JSON.stringify(A.get(p))) { await tmo(db.doc(N + p).set(d), 20000); extra++; }
+  await sesSave(db, N, des, st, { desde: na === oa ? 'el mismo Auth con otra clave' : `el Auth ${oa}` });
+  await tmo(db.doc(`${N}/_pc/ajustes/migrando`).set({ id, t: Date.now(), por: who, estado: 'hecho' }), 20000);
+  await tmo(db.doc(`${O}/_pc/ajustes/movido`).set({ a: na, mismaAuth: na === oa, t: Date.now(), por: who }), 20000);
+  await tmo(db.doc(`${O}/_pc/ajustes/migracion`).set({ id, a: na, t: Date.now(), por: who, estado: 'hecho' }), 20000);
+  await authRegSet(na, true); if (na !== oa) await authRegSet(oa, false); return { n: A.size, extra }; }
+['eeDes', 'eeStore', 'eeAuth'].forEach(id => $(id).addEventListener('input', e => { const i = e.target, v = i.value.toUpperCase().replace(/\s+/g, ''); if (v !== i.value) i.value = v; }));
+$('sesEditPc').onclick = () => { $('sesBox').open = false; if (!S.cfg.team) return lgShow(); const m0 = String(S.cfg.team).match(/^(.*?)-(\d{6})$/) || [0, S.cfg.team, ''];
+  $('eeDes').value = S.cfg.cliente || ''; $('eeStore').value = S.cfg.tienda || ''; $('eeAuth').value = m0[1]; $('eeKey').value = ''; $('eeMsg').textContent = ''; $('evEditDlg').showModal(); };
+$('eeCancel').onclick = () => $('evEditDlg').close();
+$('eeSave').onclick = async () => { const m0 = String(S.cfg.team).match(/^(.*?)-(\d{6})$/) || [0, S.cfg.team, ''], des = $('eeDes').value.trim(), st = $('eeStore').value.trim(), na = $('eeAuth').value.trim(), nk = $('eeKey').value.trim() || m0[2], m = t => $('eeMsg').textContent = t;
+  if (!/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator (ej. TRADESVNG).'); if (!/^[A-Z0-9-]{1,12}$/.test(st)) return m('Escribe la tienda.');
+  if (!/^[A-Z0-9-]{6,40}$/.test(na)) return m('Escribe el Auth (ej. T00012345).'); if (!/^\d{6}$/.test(nk)) return m('El CCode son 6 números.');
+  const keyCh = na !== m0[1] || nk !== m0[2], oldDes = S.cfg.cliente || '', oldSt = S.cfg.tienda || ''; $('evEditDlg').close(); if (!keyCh && des === oldDes && st === oldSt) return;
+  if (!(await pcPin())) return msg('Sin el PIN del encargado no se cambió nada.', 'bad');
+  let db; try { db = await tmo(fbRaw(), 10000); } catch (e) { return msg('Sin conexión a la nube: no se cambió nada.', 'bad'); }
+  if (!keyCh) { if (!(await ask(`¿Corregir los datos del evento a Cliente ${des} · Tienda ${st}?${des !== oldDes ? ` Las reglas, códigos aprendidos y diseños de ${oldDes || 'antes'} se quedan como están; si ${des} no tiene, se copian.` : ''} Se cambia en todos los equipos del evento.`, undefined, 'Corregir', 'Cancelar'))) return;
+    try { msg('Guardando…'); const r = des !== oldDes ? await cliCopy(db, oldDes, des) : 'igual'; await sesSave(db, keyBase(S.cfg.team), des, st); S.cfg.cliente = des; S.cfg.tienda = st; save(true); sesRender(); movilSesion(); if ($('movilF').src) movilCargar(true);
+      msg(`Datos del evento corregidos: Cliente ${des} · Tienda ${st}.${r === 'tenia' ? ` ${des} ya tenía sus propias reglas y diseños: se usan esos.` : r === 'copiado' ? ` Se copiaron las reglas y diseños a ${des}.` : ''}`, 'ok'); shList();
+    } catch (e) { msg('No se pudo guardar (sin internet). No se cambió nada.', 'bad'); } return; }
+  if (!(await ask(`Vas a pasar este evento ${na === m0[1] ? 'a otra clave' : 'al Auth ' + na}. Se copian todos los inventarios, registros, conteos, impresiones y ajustes a la llave nueva, se comprueba que esté todo y solo entonces cambia. Lo de antes no se borra. Los otros equipos verán un aviso para entrar con los datos nuevos. ¿Seguir?`, undefined, 'Pasar el evento', 'Cancelar'))) return;
+  S.moving = true; try { msg('Revisando la llave nueva…'); const r = await evMove(na, nk, des, st, t => msg(t)); if (des !== oldDes) try { await cliCopy(db, oldDes, des); } catch (e) { }
+    try { evStop(); appUnwatch(); if (S.sesUnsub) S.sesUnsub.forEach(f => f()); S.sesUnsub = null; } catch (e) { }
+    S.cfg.team = `${na}-${nk}`; S.cfg.lastTeam = na; S.cfg.cliente = des; S.cfg.tienda = st; save(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = [];
+    await fbConnect(); movilSesion(); if ($('movilF').src) movilCargar(true); sesRender(); S.moving = false;
+    msg(`Listo: el evento pasó a la llave nueva (${r.n} datos${r.extra ? `, ${r.extra} llegaron durante el cambio` : ''}).`, 'ok');
+  } catch (e) { S.moving = false; msg(e.ocupada ? 'Esa llave ya tiene otro evento: no se mezclan y no se cambió nada. Revisa el Auth y el CCode.' : `Se cortó el cambio (${e.message || e}). No se cambió de llave; vuelve a intentarlo con internet y sigue donde quedó.`, 'bad'); } };
+// PIN del encargado (el mismo de los teléfonos) de los inventarios del evento que lo tengan
+async function pcPin() { if (!S.app.db) return true; for (const inv of S.app.invs || []) { let pin = null; try { const d = await S.app.db.doc(invPath(`/${inv.id}/cfg/seguridad`)).get(); pin = d.exists ? d.data().pin : null; } catch (e) { }
+    if (!pin) continue; let ok = false; for (let i = 0; i < 3 && !ok; i++) { const p = await ask(`${i ? 'PIN incorrecto. ' : ''}PIN del encargado de “${inv.nombre || inv.id}”:`, ''); if (p == null) return false;
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('validador:' + String(p).trim())); ok = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') === pin; }
+    if (!ok) return false; } return true; }
+// Avisos: datos corregidos o evento pasado a otra llave desde otro equipo
+function evWatchSesPc() { if (S.sesUnsub) S.sesUnsub.forEach(f => f()); S.sesUnsub = null; if (!S.app.db || !S.cfg.team) return; const team = S.cfg.team;
+  { const a = String(team).replace(/-\d{6}$/, ''); authReg(a).then(r => { if (r === false) authRegSet(a, true); }); }
+  S.sesUnsub = [S.app.db.doc(shPath('/ajustes/sesion')).onSnapshot(sn => { const d = sn.exists ? dec(sn.data()) : null; if (!d || !d.cliente || S.cfg.team !== team) return;
+    if (d.cliente === S.cfg.cliente && String(d.tienda || '') === (S.cfg.tienda || '')) return; S.cfg.cliente = d.cliente; S.cfg.tienda = String(d.tienda || ''); save(true); sesRender(); movilSesion(); shList();
+    msg(`${d.de || 'El encargado'} corrigió los datos del evento: Cliente ${d.cliente}${d.tienda ? ' · Tienda ' + d.tienda : ''}.`, 'ok'); }, () => { }),
+  S.app.db.doc(shPath('/ajustes/movido')).onSnapshot(sn => { const d = sn.exists ? dec(sn.data()) : null; if (!d || S.moving || S.cfg.team !== team) return;
+    const t = `${d.por || 'El encargado'} pasó este evento ${d.mismaAuth ? 'a otra clave' : 'al Auth ' + d.a}. Pide la clave nueva e inicia sesión otra vez. Lo que tienes en esta PC no se borra.`;
+    try { evStop(); appUnwatch(); } catch (e) { } S.cfg.lastTeam = d.a || S.cfg.lastTeam; S.cfg.team = ''; S.cfg.baseSel = ''; S.cfg.movidoMsg = t; save(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; movilSesion(); cfgToUI(); baseUI(); lgShow(); $('lgOld').textContent = t; $('lgOld').classList.remove('hide'); }, () => { })]; }
 $('sesSwitch').onclick = () => { $('sesBox').open = false; lgShow(); };
 $('sesOut').onclick = () => { $('sesBox').open = false; $('fbOut').click(); };
 document.addEventListener('click', e => { if ($('sesBox').open && !$('sesBox').contains(e.target)) $('sesBox').open = false; });
@@ -1322,7 +1393,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
-  cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team) { lgShow(); if (S.cfg.sinAcceso) { $('lgOld').textContent = 'Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que se guardó antes no se borra.'; $('lgOld').classList.remove('hide'); } } else if (!String(S.cfg.who || '').trim()) setTimeout(() => setWhoPc(true), 800); if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
+  cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team) { lgShow(); if (S.cfg.movidoMsg) { $('lgOld').textContent = S.cfg.movidoMsg; $('lgOld').classList.remove('hide'); } else if (S.cfg.sinAcceso) { $('lgOld').textContent = 'Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que se guardó antes no se borra.'; $('lgOld').classList.remove('hide'); } } else if (!String(S.cfg.who || '').trim()) setTimeout(() => setWhoPc(true), 800); if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();
@@ -1347,7 +1418,7 @@ document.addEventListener('keydown', ev => { if (!(ev.ctrlKey || ev.metaKey) || 
   if (!$('login').classList.contains('hide')) return; if (atajo(ev.key, ev.shiftKey)) ev.preventDefault(); });
 
 /* ---------- respaldo de configuración ---------- */
-const BK_NO = ['team', 'fbCfg', 'sinAcceso', 'who', 'lastTeam', 'cliente', 'tienda', 'pcRecv', 'baseSel', 'baseBod'];
+const BK_NO = ['team', 'fbCfg', 'sinAcceso', 'movidoMsg', 'who', 'lastTeam', 'cliente', 'tienda', 'pcRecv', 'baseSel', 'baseBod'];
 $('bkExp').onclick = () => { const cfg = Object.fromEntries(Object.entries(S.cfg).filter(([k]) => !BK_NO.includes(k)));
   const o = { app: 'Validador Etiquetas (PC)', tipo: 'configuracion-pc', v: 1, fecha: new Date().toISOString(), pc: S.pcName || '', cfg, disenos: S.designs, tema: TEMA };
   const d = new Date(), f = `Configuracion PC ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;

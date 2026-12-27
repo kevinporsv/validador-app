@@ -90,11 +90,20 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <button type="button" id="lgNew" class="lg-new">Nuevo evento</button>
   </form>
 </div>
+<div id="evEdit" class="hide" role="dialog" aria-modal="true" aria-labelledby="eeT"><div class="ses-card">
+  <h3 id="eeT">Corregir datos del evento</h3>
+  <p class="small" style="margin:0">Designator y tienda se corrigen para todos los equipos. Si cambias el Auth o el CCode, la app copia todo el evento a la llave correcta, lo comprueba y solo entonces cambia; lo de antes no se borra.</p>
+  <div class="lg-2"><div><label for="eeDes">Designator (cliente)</label><input id="eeDes" autocapitalize="characters" autocomplete="off"></div><div style="max-width:120px"><label for="eeStore">Tienda</label><input id="eeStore" autocomplete="off" inputmode="numeric"></div></div>
+  <label for="eeAuth">Auth</label><input id="eeAuth" autocapitalize="characters" autocomplete="off">
+  <label for="eeKey">CCode nuevo (déjalo vacío si no cambia)</label><input id="eeKey" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Igual que ahora">
+  <p id="eeMsg" class="small" style="margin:0;color:var(--bad)" role="alert"></p>
+  <button type="button" class="pri" id="eeSave">Guardar</button><button type="button" id="eeCancel">Cancelar</button>
+</div></div>
 <div id="sesSheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="sesT"><div class="ses-card">
   <h3 id="sesT">Sesión</h3><div id="sesInfo"></div>
   <button type="button" class="pri" id="sesSwitch">Cambiar de inventario</button>
   <button type="button" id="sesWho">Cambiar de persona</button>
-  <button type="button" id="sesAsUndo" class="hide">Deshacer el cambio de nombres</button>
+  <button type="button" id="sesEdit">Corregir datos del evento</button>
   <button type="button" id="sesShare">Compartir acceso por WhatsApp</button>
   <button type="button" id="sesOut" class="danger">Cerrar sesión</button>
   <button type="button" id="sesClose">Volver</button>
@@ -718,6 +727,7 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #login .lg-msg{color:light-dark(#b91c1c,#f87171);min-height:1.2em;margin:4px 0 0;font-weight:600}
 #sesBtn{flex:none;width:40px;height:40px;border-radius:999px;background:var(--navy2);border:0;display:grid;place-items:center;padding:0;margin-left:8px}
 #sesBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+#evEdit{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#evEdit.hide{display:none}#evEdit .ses-card{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:8px}#evEdit h3{margin:0;font-size:20px}#evEdit button{min-height:48px;font-size:16px}
 #sesSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sesSheet.hide{display:none}
 #sesSheet .ses-card{width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #sesSheet h3{margin:0;font-size:20px}#sesInfo{display:grid;gap:4px;font-size:15px;margin-bottom:6px}#sesInfo b{font-weight:700}
@@ -2743,6 +2753,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.8','Sesión › Corregir datos del evento: designator y tienda se corrigen para todos los equipos; si cambias el Auth o el CCode, la app pasa todo el evento a la llave correcta sin borrar lo de antes. Un Auth que ya tiene evento avisa «la clave no corresponde» y no crea otro. Se quitó «Deshacer el cambio de nombres».'],
   ['9.7.7','Botón «Nuevo evento» en el inicio de sesión para escribir designator, tienda, Auth, CCode y nombre de un evento nuevo. La entrada normal pide solo Auth, CCode y nombre. Ya no se puede usar la app sin iniciar sesión, y se quitó el aviso para pasar los nombres (Deshacer sigue en Sesión).'],
   ['9.7.6','Al iniciar sesión se escribe el nombre de quien usa el teléfono (con un botón para el último), y en Sesión › Cambiar de persona se cambia sin volver a escribir el Auth. El nombre queda en registros, conteos, recuentos, cambios, borrados, impresiones, bases, reglas, tamaños y diseños. Historial de la PC muestra la persona y el equipo aparte.'],
   ['9.7.5','En Impresora directa, las opciones avanzadas que dejan la impresora como está ahora dicen «Por defecto». Los botones con texto largo ya no se cortan en pantallas angostas.'],
@@ -3196,7 +3207,12 @@ let lgLk=0;
 async function lgLinkCheck(){ const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim();
   if(!/^[A-Z0-9-]{6,40}$/.test(c)||!/^\d{6}$/.test(k)) return; if(S.lgLink&&S.lgLink.c===c&&S.lgLink.k===k) return;
   const my=++lgLk; $('lgLink').textContent='Buscando el cliente de este Auth…'; $('lgLink').classList.remove('hide');
-  const r=await lgLinkGet(c,k); if(my!==lgLk) return; S.lgLink={c,k,r}; lgLinkUI(); }
+  const [r,reg]=await Promise.all([lgLinkGet(c,k),authReg(c)]); if(my!==lgLk) return; S.lgLink={c,k,r,reg}; lgLinkUI(); }
+// Registro aparte por Auth (equipos/AUTHREG-<Auth>/inventarios/_auth): solo dice que el Auth ya tiene un evento.
+// No guarda la clave, la tienda ni datos del evento; sirve para avisar «la clave no corresponde» sin crear otro evento.
+const AREG=c=>`equipos/AUTHREG-${String(c).toUpperCase()}/inventarios/_auth`;
+async function authReg(c){ try{ const raw=await lgRaw(); const sn=await Promise.race([raw.doc(AREG(c)).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')),8000))]); return !!(sn&&sn.exists&&sn.data().existe!==false); }catch{ return undefined; } }
+async function authRegSet(c,on){ try{ const raw=await lgRaw(); await Promise.race([raw.doc(AREG(c)).set({existe:on!==false,t:Date.now()}),new Promise(r=>setTimeout(r,4000))]); }catch{} }
 // «Nuevo evento» pide designator, tienda, Auth, CCode y nombre juntos y los guarda en la nube del evento.
 // La entrada normal pide solo Auth, CCode y nombre; un Auth que no está creado lleva a «Nuevo evento».
 function lgMode(nw){ S.lgNew=!!nw; $('lgT').textContent=nw?'Nuevo evento':'Validador Etiquetas';
@@ -3205,6 +3221,7 @@ function lgMode(nw){ S.lgNew=!!nw; $('lgT').textContent=nw?'Nuevo evento':'Valid
   $('lgNew').classList.toggle('hide',!!nw); $('lgBack').classList.toggle('hide',!nw); $('lgKeep').classList.toggle('hide',!!nw); $('lgMsg').textContent=''; lgLinkUI();
   setTimeout(()=>{ const f=['lgDes','lgStore','lgCode','lgKey','lgWho'].filter(id=>nw||!['lgDes','lgStore'].includes(id)).find(id=>!$(id).value.trim()); if(f) $(f).focus(); },60); }
 function lgLinkUI(){ const L=S.lgLink, r=L&&L.r, el=$('lgLink'); if(!L){ el.classList.add('hide'); return; }
+  if(!(r&&r.cliente)&&L.reg){ el.textContent=S.lgNew?'Ese Auth ya tiene un evento con otra clave. Revisa el CCode: no se crea otro evento.':'La clave no corresponde a ese Auth. Revisa el CCode.'; el.classList.remove('hide'); return; }
   if(S.lgNew){ el.innerHTML=r&&r.cliente?`Este evento ya está creado: Cliente <b>${esc(r.cliente)}</b>${r.tienda?` · Tienda <b>${esc(r.tienda)}</b>`:''}. Al tocar Crear evento te pregunta si entras a ese evento; sus datos no se cambian.`:r===undefined?'Sin internet no se puede revisar este Auth.':'Auth nuevo: se guarda con este designator y tienda.'; el.classList.remove('hide'); return; }
   if(r&&r.cliente){ if(!S.lgEdit){ $('lgDes').value=r.cliente; $('lgStore').value=r.tienda||''; $('lgDesRow').classList.add('hide'); }
     el.innerHTML=`Cliente <b>${esc(r.cliente)}</b>${r.tienda?` · Tienda <b>${esc(r.tienda)}</b>`:''}, guardados con este Auth.${S.lgEdit?'':' <a href="#" id="lgLinkEdit">Cambiar</a>'}`; }
@@ -3217,7 +3234,7 @@ $('lgCode').addEventListener('blur',lgLinkCheck);
 ['lgDes','lgCode','lgStore'].forEach(id=>$(id).addEventListener('input',e=>{ const i=e.target, p=i.selectionStart, v=i.value.toUpperCase().replace(/\s+/g,''); if(v!==i.value){ i.value=v; try{ i.setSelectionRange(p,p); }catch{} } }));
 $('lgEye').onclick=()=>{ const i=$('lgKey'); i.type=i.type==='password'?'text':'password'; };
 async function lgInvCount(c,k){ try{ const raw=await lgRaw(); return (await Promise.race([raw.collection(`equipos/${lgKeyOf(c,k)}/inventarios`).get(),new Promise((_,r)=>setTimeout(()=>r(0),8000))])).size; }catch{ return -1; } }
-function lgEnter(c,k,w,des,st){ if(lsGet('equipo','')!==`${c}-${k}`) lsSet('curInv',''); lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('sinAcceso',false); location.reload(); }
+async function lgEnter(c,k,w,des,st){ await authRegSet(c,true); try{ localStorage.removeItem('movidoMsg'); }catch{} if(lsGet('equipo','')!==`${c}-${k}`) lsSet('curInv',''); lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('sinAcceso',false); location.reload(); }
 $('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim(); let des=$('lgDes').value.trim().toUpperCase().replace(/\s+/g,''), st=$('lgStore').value.trim().toUpperCase().replace(/\s+/g,'');
   const m=t=>{ $('lgMsg').textContent=t; navigator.vibrate&&navigator.vibrate(60); };
   if(S.lgNew&&!/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator del cliente (ej. TRADESVNG).');
@@ -3233,6 +3250,7 @@ $('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.tr
     if(lk&&lk.cliente){ const dif=lk.cliente!==des||String(lk.tienda||'')!==st;
       if(!await ask(`Este evento ya existe: Cliente ${lk.cliente}${lk.tienda?' · Tienda '+lk.tienda:''}.${dif?` Escribiste ${des} · Tienda ${st}, pero esos datos no se cambian.`:''}\n\n¿Entras a ese evento o corriges los datos?`,'Entrar a ese evento','Corregir los datos')){ $('lgCode').focus(); return m('Corrige el Auth o el CCode si querías crear otro evento.'); }
       return lgEnter(c,k,w,lk.cliente,String(lk.tienda||'')); }
+    if(S.lgLink&&S.lgLink.reg&&!(await lgInvCount(c,k)>0)) return m('Ese Auth ya tiene un evento con otra clave. Revisa el CCode: no se crea otro evento.');
     await lgLinkSave(c,k,des,st,w); return lgEnter(c,k,w,des,st); }
   // Entrada normal
   if(lk&&lk.cliente){ if(S.lgEdit&&/^[A-Z0-9_-]{2,30}$/.test(des)&&(des!==lk.cliente||st!==String(lk.tienda||''))) await lgLinkSave(c,k,des,st,w); else { des=lk.cliente; st=String(lk.tienda||''); } return lgEnter(c,k,w,des,st); }
@@ -3242,8 +3260,10 @@ $('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.tr
   const n=await lgInvCount(c,k);
   if(n>0&&mine){ await lgLinkSave(c,k,lsGet('cliente',''),lsGet('tienda','')||'',w); return lgEnter(c,k,w,lsGet('cliente',''),lsGet('tienda','')||''); }
   if(n>0){ lgMode(true); return m('Este evento tiene inventarios pero no su cliente guardado. Escribe el designator y la tienda una vez y toca Crear evento.'); }
+  if(S.lgLink&&S.lgLink.reg) return m('La clave no corresponde a ese Auth. Revisa el CCode.');
   m('Ese Auth con esa clave no está creado. Revisa la clave, o toca «Nuevo evento» si es un evento nuevo.'); };
-if(lsGet('sinAcceso',false)&&!window.TEAM){ $('lgOld').textContent='Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que registraste antes no se borra.'; $('lgOld').classList.remove('hide'); }
+if(!window.TEAM&&lsGet('movidoMsg','')){ $('lgOld').textContent=lsGet('movidoMsg',''); $('lgOld').classList.remove('hide'); }
+else if(lsGet('sinAcceso',false)&&!window.TEAM){ $('lgOld').textContent='Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que registraste antes no se borra.'; $('lgOld').classList.remove('hide'); }
 $('teamSwitch').onclick=lgShow;
 if(!window.TEAM) lgShow();
 
@@ -3706,25 +3726,79 @@ for(const [k,L] of Object.entries(EVL)){
     if(k==='tamanos'){ const now=Date.now(); await tamChange(evList(k).filter(x=>x.name!==old),evList(k).filter(x=>x.name===old).map(x=>({s:tamSig(x),t:now}))); }
     else await evListSet(k,evList(k).filter(x=>nameFix(x.name)!==old)); status(`Borrado: ${old}.`,'ok'); }; }
 addEventListener('hashchange',()=>{ if(location.hash==='#mas/printer') try{ evListsUI(); }catch{} });
-// ===== Deshacer el cambio de nombres de la 9.7.6 (el aviso ya se quitó; la copia sigue en cfg/respaldoNombres_*) =====
-const AS_TO='Kevin Portillo', asNorm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase(), asIsTo=v=>asNorm(v)===asNorm(AS_TO);
-const asKey=v=>{ const t=String(v??'').trim(); return !t||t==='Sin nombre'?'':t; };
-const AS_F={reg:['by','revBy','verBy','impBy','edBy'],conteo:['by','edBy'],recuento:['by'],aprend:['by'],historial:['by']};
-const asWait=(p,ms=20000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('sin respuesta del servidor')),ms))]);
-const asGetCol=async p=>{ const c=S.db.collection(p); return asWait(c.getServer?c.getServer():c.get()); };
-const asGetDoc=async p=>{ const d=S.db.doc(p); return asWait(d.getServer?d.getServer():d.get()); };
-const asSpaces=()=>[...(S.invs||[]).filter(i=>i&&i.id&&!String(i.id).startsWith('_')).map(i=>({id:i.id,nombre:i.nombre||i.id,base:`inventarios/${i.id}`,cols:['reg','conteo','recuento','aprend']})),{id:'_pc',nombre:'Historial de la PC',base:PC_PATH,cols:['historial']}];
-async function asUndo(){ if(!await ask('¿Devolver los nombres como estaban antes del cambio? Solo se restaura lo que no se volvió a cambiar después.')) return; let n=0;
-  try{ for(const sp of asSpaces()){ const fl=await asGetDoc(`${sp.base}/cfg/asignaNombres`); const f=fl.exists?fl.data():null; if(!f||!(f.runs||[]).length) continue;
-      for(const r of [...f.runs].reverse()) for(let i=0;i<r.parts;i++){ const b=await asGetDoc(`${sp.base}/cfg/respaldoNombres_${r.run}_${i}`); if(!b.exists) continue;
-        for(const it of b.data().items||[]){ const ref=`${sp.base}/${it.col}/${it.id}`, cur=await asGetDoc(ref); if(!cur.exists) continue; const v=cur.data(), o={...v}; let ch=false;
-          for(const [k,val] of Object.entries(it.nw||{})) if(JSON.stringify(v[k])===JSON.stringify(val)){ if(it.old[k]==null) delete o[k]; else o[k]=it.old[k]; ch=true; }
-          if(ch){ await S.db.doc(ref).set(o); n++; } } }
-      await S.db.doc(`${sp.base}/cfg/asignaNombres`).set({...f,estado:'restaurado',tRest:Date.now()}); }
-    lsSet('asHecho:'+(window.TEAM||'sin-sesion'),false); $('sesAsUndo').classList.add('hide'); status(`Listo: ${n} registros volvieron a su nombre anterior.`,'ok');
-  }catch(e){ status('No se pudo terminar de restaurar ('+(e.message||e)+'). Vuelve a intentarlo con internet: lo ya restaurado no se repite.','bad'); } }
-$('sesAsUndo').onclick=()=>{ sesCloseSheet(); asUndo(); };
-if(lsGet('asHecho:'+(window.TEAM||'sin-sesion'),false)) $('sesAsUndo').classList.remove('hide');
+// La copia de los nombres de la 9.7.6 sigue en cfg/respaldoNombres_* (la opción de deshacer se quitó en la 9.7.8).
+// ===== Corregir los datos del evento: designator y tienda, o la llave (Auth y CCode) =====
+// La clave nunca se escribe en avisos ni registros: solo forma parte de la ruta del evento, como siempre.
+const EV_SUBS=['chunks','stock','reg','conteo','recuento','aprend','borrados','cfg'], PC_SUBS=['ajustes','trabajos','historial','disenos','cfg','respaldo'], EV_NOCOPY=new Set(['migracion','migrando','movido']);
+const evKeyBase=t=>`equipos/${lgKeyOf(...(()=>{ const sp=teamSplit(t); return [sp.c,sp.k]; })())}/inventarios`;
+const cliBase=d=>`equipos/CLIENTE-${d}-CONFIG/inventarios/_cliente`;
+const sw=(p,ms=20000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('sin respuesta del servidor')),ms))]);
+const srvCol=c=>sw(c.getServer?c.getServer():c.get()), srvDoc=d=>sw(d.getServer?d.getServer():d.get());
+async function evRead(raw,base){ const m=new Map(); const ids=new Set(['_pc']);
+  for(const d of (await srvCol(raw.collection(base))).docs){ ids.add(d.id); m.set(`/${d.id}`,d.data()); }
+  for(const id of ids) for(const sub of id==='_pc'?PC_SUBS:EV_SUBS){ for(const d of (await srvCol(raw.collection(`${base}/${id}/${sub}`))).docs){ if(id==='_pc'&&sub==='ajustes'&&EV_NOCOPY.has(d.id)) continue; m.set(`/${id}/${sub}/${d.id}`,d.data()); } }
+  return m; }
+// Datos del cliente (reglas, códigos aprendidos, diseños): al cambiar el designator se copian al nuevo solo si el nuevo no tiene nada; los del anterior se quedan.
+async function cliCopy(raw,from,to){ if(!from||!to||from===to) return 'igual'; const subs=['cfg','aprend','disenos'];
+  for(const sub of subs) if((await srvCol(raw.collection(`${cliBase(to)}/${sub}`))).size) return 'tenia';
+  let n=0; for(const sub of subs) for(const d of (await srvCol(raw.collection(`${cliBase(from)}/${sub}`))).docs){ await raw.doc(`${cliBase(to)}/${sub}/${d.id}`).set(d.data()); n++; } return n?'copiado':'vacio'; }
+async function evSaveSesion(raw,base,des,st,extra={}){ await sw(raw.doc(`${base}/_pc/ajustes/sesion`).set({cliente:des,tienda:st,t:Date.now(),de:who(),antes:{cliente:lsGet('cliente',''),tienda:lsGet('tienda','')||''},...extra})); }
+// Pasa todo el evento a otra llave: copia, comprueba en el servidor, copia lo que llegó mientras tanto y solo entonces marca el cambio.
+async function evMove(na,nk,des,st,prog){ const raw=await lgRaw(); const sp=teamSplit(window.TEAM), O=evKeyBase(window.TEAM), N=evKeyBase(`${na}-${nk}`);
+  const mg=await srvDoc(raw.doc(`${O}/_pc/ajustes/migracion`)), m0=mg.exists?mg.data():null;
+  let id=m0&&m0.estado!=='hecho'&&m0.a===na?m0.id:null;
+  const [nSes,nInv,nMig]=await Promise.all([srvDoc(raw.doc(`${N}/_pc/ajustes/sesion`)),srvCol(raw.collection(N)),srvDoc(raw.doc(`${N}/_pc/ajustes/migrando`))]);
+  const sigue=!!(id&&nMig.exists&&nMig.data().id===id);
+  if((nSes.exists||nInv.size)&&!sigue) throw Object.assign(new Error('ocupada'),{ocupada:true});
+  if(!id) id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  await sw(raw.doc(`${O}/_pc/ajustes/migracion`).set({id,a:na,t:Date.now(),por:who(),estado:'copiando'}));
+  await sw(raw.doc(`${N}/_pc/ajustes/migrando`).set({id,t:Date.now(),por:who(),estado:'copiando'}));
+  const A=await evRead(raw,O); let i=0;
+  for(const [p,d] of A){ await raw.doc(N+p).set(d); if(++i%20===0) prog(`Copiando… ${i} de ${A.size}`); }
+  prog('Comprobando la copia…'); let falta=[];
+  for(let t=0;t<8;t++){ const B=await evRead(raw,N); falta=[...A.keys()].filter(p=>!B.has(p)); if(!falta.length) break; await new Promise(r=>setTimeout(r,2500)); }
+  if(falta.length) throw new Error(`faltan ${falta.length} datos en la copia`);
+  prog('Copiando lo que llegó durante el cambio…'); const C=await evRead(raw,O); let extra=0;
+  for(const [p,d] of C) if(JSON.stringify(d)!==JSON.stringify(A.get(p))){ await sw(raw.doc(N+p).set(d)); extra++; }
+  await evSaveSesion(raw,N,des,st,{desde:na===sp.c?'el mismo Auth con otra clave':`el Auth ${sp.c}`});
+  await sw(raw.doc(`${N}/_pc/ajustes/migrando`).set({id,t:Date.now(),por:who(),estado:'hecho'}));
+  await sw(raw.doc(`${O}/_pc/ajustes/movido`).set({a:na,mismaAuth:na===sp.c,t:Date.now(),por:who()}));
+  await sw(raw.doc(`${O}/_pc/ajustes/migracion`).set({id,a:na,t:Date.now(),por:who(),estado:'hecho'}));
+  await authRegSet(na,true); if(na!==sp.c) await authRegSet(sp.c,false);
+  return {n:A.size,extra}; }
+// PIN del encargado de cada inventario del evento que lo tenga
+async function evPinAll(){ if(!S.db) return true; for(const inv of S.invs||[]){ let pin=null; try{ const d=await S.db.doc(`inventarios/${inv.id}/cfg/seguridad`).get(); pin=d.exists?d.data().pin:null; }catch{}
+    if(!pin) continue; let ok=false; for(let i=0;i<3&&!ok;i++){ const p=await askPin(`${i?'PIN incorrecto. ':''}PIN del encargado de “${inv.nombre||inv.id}” para corregir los datos del evento.`); if(p==null||p==='__olvido') return false; ok=(await sha(p))===pin; }
+    if(!ok) return false; } return true; }
+function evEditOpen(){ const sp=teamSplit(window.TEAM); $('eeDes').value=lsGet('cliente','')||''; $('eeStore').value=lsGet('tienda','')||''; $('eeAuth').value=sp.c; $('eeKey').value=''; $('eeMsg').textContent=''; $('evEdit').classList.remove('hide'); }
+['eeDes','eeStore','eeAuth'].forEach(id=>$(id).addEventListener('input',e=>{ const i=e.target, v=i.value.toUpperCase().replace(/\s+/g,''); if(v!==i.value) i.value=v; }));
+$('sesEdit').onclick=()=>{ sesCloseSheet(); evEditOpen(); };
+$('eeCancel').onclick=()=>$('evEdit').classList.add('hide');
+$('eeSave').onclick=async()=>{ const sp=teamSplit(window.TEAM), des=$('eeDes').value.trim(), st=$('eeStore').value.trim(), na=$('eeAuth').value.trim(), nk=$('eeKey').value.trim()||sp.k, m=t=>$('eeMsg').textContent=t;
+  if(!/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator (ej. TRADESVNG).'); if(!/^[A-Z0-9-]{1,12}$/.test(st)) return m('Escribe la tienda.');
+  if(!/^[A-Z0-9-]{6,40}$/.test(na)) return m('Escribe el Auth (ej. T00012345).'); if(!/^\d{6}$/.test(nk)) return m('El CCode son 6 números.');
+  const keyCh=na!==sp.c||nk!==sp.k, oldDes=lsGet('cliente',''), oldSt=lsGet('tienda','')||'';
+  if(!keyCh&&des===oldDes&&st===oldSt){ $('evEdit').classList.add('hide'); return; }
+  $('evEdit').classList.add('hide'); if(!await evPinAll()) return status('Sin el PIN del encargado no se cambió nada.','bad');
+  let raw; try{ raw=await lgRaw(); }catch(e){ return status('Sin conexión a la nube: no se cambió nada.','bad'); }
+  if(!keyCh){ if(!await ask(`¿Corregir los datos del evento a Cliente ${des} · Tienda ${st}?${des!==oldDes?`\n\nLas reglas, códigos aprendidos y diseños de ${oldDes||'antes'} se quedan como están; si ${des} no tiene, se copian.`:''}\n\nSe cambia en todos los equipos del evento.`,'Corregir','Cancelar')) return;
+    try{ status('Guardando…'); const r=des!==oldDes?await cliCopy(raw,oldDes,des):'igual'; await evSaveSesion(raw,evKeyBase(window.TEAM),des,st);
+      lsSet('cliente',des); lsSet('tienda',st); status(`Datos del evento corregidos: Cliente ${des} · Tienda ${st}.${r==='tenia'?` ${des} ya tenía sus propias reglas y diseños: se usan esos.`:r==='copiado'?` Se copiaron las reglas y diseños a ${des}.`:''}`,'ok'); setTimeout(()=>location.reload(),2500);
+    }catch(e){ status('No se pudo guardar (sin internet). No se cambió nada.','bad'); } return; }
+  if(!await ask(`Vas a pasar este evento ${na===sp.c?'a otra clave':'al Auth '+na}. La app copia todos los inventarios, registros, conteos, impresiones y ajustes a la llave nueva, comprueba que esté todo y solo entonces cambia. Lo de antes no se borra.\n\nLos otros equipos verán un aviso para entrar con los datos nuevos. ¿Seguir?`,'Pasar el evento','Cancelar')) return;
+  S.moving=true; try{ status('Revisando la llave nueva…'); const r=await evMove(na,nk,des,st,t=>status(t));
+    if(des!==oldDes) try{ await cliCopy(raw,oldDes,des); }catch{}
+    lsSet('equipo',`${na}-${nk}`); lsSet('lastTeam',na); lsSet('cliente',des); lsSet('tienda',st); lsSet('curInv',lsGet('curInv',''));
+    status(`Listo: el evento pasó a la llave nueva (${r.n} datos${r.extra?`, ${r.extra} llegaron durante el cambio`:''}).`,'ok'); setTimeout(()=>location.reload(),2500);
+  }catch(e){ S.moving=false; status(e.ocupada?'Esa llave ya tiene otro evento: no se mezclan y no se cambió nada. Revisa el Auth y el CCode.':`Se cortó el cambio (${e.message||e}). No se cambió de llave; vuelve a intentarlo con internet y sigue donde quedó.`,'bad'); } };
+// Avisos para los otros equipos: datos corregidos o evento pasado a otra llave
+function evWatchSes(){ if(!S.db||!window.TEAM||EN_PC||S.sesWatch) return; S.sesWatch=true;
+  try{ S.db.doc(evPath('sesion')).onSnapshot(sn=>{ const d=sn&&sn.exists?sn.data():null; if(!d||!d.cliente) return; const c0=lsGet('cliente',''), t0=lsGet('tienda','')||'';
+    if(d.cliente===c0&&String(d.tienda||'')===t0) return; lsSet('cliente',d.cliente); lsSet('tienda',String(d.tienda||'')); status(`${d.de||'El encargado'} corrigió los datos del evento: Cliente ${d.cliente}${d.tienda?' · Tienda '+d.tienda:''}. La app se actualiza.`,'ok'); setTimeout(()=>location.reload(),4000); },()=>{}); }catch{}
+  try{ S.db.doc(evPath('movido')).onSnapshot(sn=>{ const d=sn&&sn.exists?sn.data():null; if(!d||S.moving) return;
+    const msg=`${d.por||'El encargado'} pasó este evento ${d.mismaAuth?'a otra clave':'al Auth '+d.a}. Pide la clave nueva e inicia sesión otra vez. Lo que tienes en este teléfono no se borra.`;
+    lsSet('movidoMsg',msg); lsSet('lastTeam',d.a||teamSplit(window.TEAM).c); lsSet('equipo',''); lsSet('curInv',''); location.reload(); },()=>{}); }catch{} }
+(function evWatchTry(n){ setTimeout(()=>{ if(!S.db&&n<20) return evWatchTry(n+1); try{ evWatchSes(); if(window.TEAM&&!lsGet('authReg:'+window.TEAM,false)) authReg(teamSplit(window.TEAM).c).then(r=>{ if(r===false) authRegSet(teamSplit(window.TEAM).c,true); if(r!==undefined) lsSet('authReg:'+window.TEAM,true); }); }catch{} },1500); })(0);
 window.evStart=evStart; evUI(); evPrnUI(); dsOptLabel(); try{ evListsUI(); }catch{} try{ if(!evOn()) tamFix(); }catch{}
 }
 </script>
