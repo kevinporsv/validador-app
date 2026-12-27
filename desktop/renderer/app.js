@@ -972,7 +972,7 @@ async function pdfPrueba(zpl, c) {
     return t.toDataURL('image/png'); });
   const warns = [...new Set(res.flatMap(r => r.warns))];
   const total = (+c.ml || 0) + (+c.dx || 0) + c.across * (+c.w) + (c.across - 1) * (+c.gap || 0);
-  if (total > (+c.head || 104) + 0.05) warns.unshift(`La fila mide ${total.toFixed(2)} mm y el cabezal ${(+c.head || 104)} mm: los últimos ${(total - (+c.head || 104)).toFixed(2)} mm de la etiqueta de la derecha no se imprimen (revisa “Margen izquierdo” o “Corrimiento”).`);
+  if (total > (+c.head || 104) + 0.05) warns.unshift(`La fila mide ${total.toFixed(2)} mm y el cabezal ${(+c.head || 104)} mm: los últimos ${(total - (+c.head || 104)).toFixed(2)} mm de la etiqueta de la derecha no se imprimen (revisa “Margen izquierdo” o “Izquierda (−) o derecha (+)”).`);
   window.__pdfPrueba = { pages, wmm, hmm, warns };
   if (!X) return msg(`PDF de prueba listo (${pages.length} filas).`, 'ok');
   const ok = await X.guardarPdf(pages, wmm, hmm, `Prueba de impresion ${new Date().toLocaleDateString('es-SV').replace(/\//g, '-')}.pdf`);
@@ -1082,7 +1082,7 @@ function dProps() {
   if (e.t === 'box') h += n('h', 'Alto (mm)') + n('lw', 'Grosor (mm)', 0.1, 0.1, 10) + n('rad', 'Esquinas redondas (mm)', 0.5, 0, 10) + ck('fillBox', 'Relleno negro');
   let h2 = '';
   h2 += `<label>Girar<select data-k="rot">${[0, 90, 180, 270].map(v => `<option value="${v}" ${(+e.rot || 0) === v ? 'selected' : ''}>${v ? v + '°' : 'Sin girar'}</option>`).join('')}</select></label>`;
-  const cd = e.cond || {}; h2 += `<div class="full"><b class="small">Mostrar solo si</b><div class="row" style="flex-wrap:nowrap"><select data-c="f" style="flex:1">${[['', '— siempre —'], ...FIELDS.slice(0, 5)].map(([v, t]) => `<option value="${v}" ${(cd.op ? cd.f : '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select data-c="op" style="flex:1">${[['dato', 'tiene dato'], ['vacio', 'está vacío'], ['=', 'es igual a'], ['!=', 'no es'], ['>', 'mayor que'], ['<', 'menor que'], ['contiene', 'contiene']].map(([v, t]) => `<option value="${v}" ${(cd.op || 'dato') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-c="v" value="${esc(cd.v ?? '')}" placeholder="valor" style="width:80px"></div></div>`;
+  const cd = e.cond || {}; h2 += `<div class="full"><b class="small">Mostrar solo si</b><div class="row" style="flex-wrap:nowrap;margin-top:6px"><select data-c="f" style="flex:1">${[['', '— siempre —'], ...FIELDS.slice(0, 5)].map(([v, t]) => `<option value="${v}" ${(cd.op ? cd.f : '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><select data-c="op" style="flex:1">${[['dato', 'tiene dato'], ['vacio', 'está vacío'], ['=', 'es igual a'], ['!=', 'no es'], ['>', 'mayor que'], ['<', 'menor que'], ['contiene', 'contiene']].map(([v, t]) => `<option value="${v}" ${(cd.op || 'dato') === v ? 'selected' : ''}>${t}</option>`).join('')}</select><input data-c="v" value="${esc(cd.v ?? '')}" placeholder="valor" style="width:80px"></div></div>`;
   h2 += ck('lock', 'Bloquear (no se mueve al arrastrar)');
   h += n('x', 'X (mm)', 0.1, -50, 300) + n('y', 'Y (mm)', 0.1, -50, 300) + (e.t === 'line' && e.vert ? '' : n('w', 'Ancho (mm)', 0.5, 1, 300));
   h += `<details class="full adv2" ${S.adv2Open || e.rot || (e.cond && e.cond.op) || e.lock ? 'open' : ''}><summary class="small">Girar, mostrar solo si, bloquear</summary><div class="props">${h2}</div></details>`;

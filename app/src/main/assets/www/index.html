@@ -601,8 +601,8 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <details><summary class="small" style="min-height:40px;display:flex;align-items:center;font-weight:600">Más opciones de la etiqueta</summary>
     <div class="map">
       <div><label for="prHead">Ancho del cabezal (mm)</label><input id="prHead" type="number" step="0.1" min="20" max="220" placeholder="104" inputmode="decimal"></div>
-      <div><label for="prMD">Oscuridad (−30 a 30)</label><input id="prMD" type="number" step="1" min="-30" max="30" placeholder="Como está" inputmode="decimal"></div>
-      <div><label for="prPR">Velocidad (2 a 6)</label><input id="prPR" type="number" step="1" min="2" max="6" placeholder="Como está" inputmode="decimal"></div>
+      <div><label for="prMD">Oscuridad (−30 a 30)</label><input id="prMD" type="number" step="1" min="-30" max="30" placeholder="Por defecto" inputmode="decimal"></div>
+      <div><label for="prPR">Velocidad (2 a 6)</label><input id="prPR" type="number" step="1" min="2" max="6" placeholder="Por defecto" inputmode="decimal"></div>
       <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="prFill" checked style="width:22px;min-height:22px">Repetir la última para llenar la fila</label>
     </div></details>
     <h4 class="sub-h">Diseño</h4>
@@ -614,11 +614,11 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div class="prLmBox"><label for="prBMod">Grosor de barra</label><select id="prBMod"><option value="0">Automático</option><option value="1">Fino</option><option value="2">Normal</option><option value="3">Grueso</option></select></div>
     </div>
     <details><summary class="small" style="min-height:40px;display:flex;align-items:center;font-weight:600">Ajustes avanzados de la impresora (ZPL)</summary>
-    <p class="small" style="margin:0">“Como está” no cambia nada en la impresora. Solo cambia lo que elijas.</p>
+    <p class="small" style="margin:0">“Por defecto” deja la impresora como ya está configurada. Solo cambia lo que elijas.</p>
     <div class="map">
-      <div><label for="prXMN">Tipo de papel</label><select id="prXMN"><option value="">Como está</option><option value="Y">Etiquetas con espacio</option><option value="M">Con marca negra</option><option value="N">Continuo (sin espacios)</option></select></div>
-      <div><label for="prXMT">Método</label><select id="prXMT"><option value="">Como está</option><option value="T">Con cinta (transferencia)</option><option value="D">Térmico directo (sin cinta)</option></select></div>
-      <div><label for="prXMM">Al terminar</label><select id="prXMM"><option value="">Como está</option><option value="T">Para cortar a mano</option><option value="P">Despegar (peel)</option><option value="C">Cortador</option><option value="R">Rebobinar</option></select></div>
+      <div><label for="prXMN">Tipo de papel</label><select id="prXMN"><option value="">Por defecto</option><option value="Y">Etiquetas con espacio</option><option value="M">Con marca negra</option><option value="N">Continuo (sin espacios)</option></select></div>
+      <div><label for="prXMT">Método</label><select id="prXMT"><option value="">Por defecto</option><option value="T">Con cinta (transferencia)</option><option value="D">Térmico directo (sin cinta)</option></select></div>
+      <div><label for="prXMM">Al terminar</label><select id="prXMM"><option value="">Por defecto</option><option value="T">Para cortar a mano</option><option value="P">Despegar (peel)</option><option value="C">Cortador</option><option value="R">Rebobinar</option></select></div>
       <div><label for="prXTA">Ajuste del corte (mm)</label><input id="prXTA" type="number" step="0.1" min="-15" max="15" placeholder="0" inputmode="decimal"></div>
       <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="prXPO" style="width:22px;min-height:22px">Imprimir de cabeza (180°)</label>
     </div>
@@ -679,7 +679,8 @@ h2{overflow-wrap:anywhere}
 html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
 /* Filas que solo tienen botones: columnas iguales (no quedan escalonados ni de anchos distintos) */
 html:not(.en-pc) .row.btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--bw,150px),100%),1fr));gap:8px}
-html:not(.en-pc) .row.btnrow>button{width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:not(.en-pc) .row.btnrow>button{width:100%;min-width:0;padding-block:8px;line-height:1.3;overflow-wrap:break-word}
+html:not(.en-pc) summary.small{padding-block:6px;line-height:1.35}
 #themeSeg button,#fontSeg button{flex:1 1 0;padding:0 4px;min-width:0}
 .sub-h{margin:10px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
 input,select,textarea{border-radius:var(--rf,12px)}
@@ -2595,7 +2596,7 @@ for(const id of ['cusDither','cusInv','cusTh']) $(id).addEventListener('input',c
 $('cusImgX').onclick=()=>{ S.cusImg=null; S.cusGF=null; $('cusImgBox').classList.add('hide'); $('cusTxt').disabled=false; $('cusType').disabled=false; cusInfo(); };
 $('cusAdd').onclick=async()=>{ const it=cusItem(); if(!it) return; if(!prReady()) return status('Configura la impresora en Más › Impresora directa.','bad'); const n=it.n; for(let i=0;i<n;i++) S.pq.push({c:it.c,d:'',loc:'',id:null,noBar:it.noBar,img:it.img||null,bc:it.bc||''}); pqSave(); status(`${n} ${n===1?'etiqueta añadida':'etiquetas añadidas'} a la lista (${S.pq.length} en total).`,'ok'); };
 $('cusPrint').onclick=()=>{ const it=cusItem(); if(it) printNow([it]); };
-// Opciones que también tiene la PC (Más opciones de la etiqueta y Ajustes avanzados): vacío = como está
+// Opciones que también tiene la PC (Más opciones de la etiqueta y Ajustes avanzados): vacío = por defecto
 const numOr=(v,d)=>v===''||v==null||isNaN(+v)?d:+v;
 function prExtraForm(){ return { head:numOr($('prHead').value,104), md:$('prMD').value===''?null:numOr($('prMD').value,null), pr:$('prPR').value===''?null:numOr($('prPR').value,null), fill:$('prFill').checked, xMN:$('prXMN').value, xMT:$('prXMT').value, xMM:$('prXMM').value, xTA:$('prXTA').value===''?'':numOr($('prXTA').value,''), xPO:$('prXPO').checked }; }
 function prExtraLoad(c){ $('prHead').value=c.head??104; $('prMD').value=c.md??''; $('prPR').value=c.pr??''; $('prFill').checked=c.fill!==false; $('prXMN').value=c.xMN||''; $('prXMT').value=c.xMT||''; $('prXMM').value=c.xMM||''; $('prXTA').value=c.xTA??''; $('prXPO').checked=!!c.xPO; }
@@ -2741,6 +2742,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.5','En Impresora directa, las opciones avanzadas que dejan la impresora como está ahora dicen «Por defecto». Los botones con texto largo ya no se cortan en pantallas angostas.'],
   ['9.7.4','Se quitó el botón fijo del rollo doble: las medidas del rollo se eligen en Tamaño guardado. Tu lista de tamaños queda en el teléfono y se lleva al evento que abras, para usar las mismas etiquetas en otros eventos. Cada tamaño guarda ancho, alto, etiquetas por fila, separación, margen y posición.'],
   ['9.7.3','Impresora directa tiene las mismas opciones y nombres que en la PC (cabezal, oscuridad, velocidad y ajustes avanzados), y se comparten con la PC y los teléfonos de red. Puedes guardar con nombre tamaños de etiqueta, impresoras y diseños, y renombrarlos o borrarlos. Los teléfonos de la misma sesión usan la misma impresora de red; los de Bluetooth no se cambian. El formato de código arriba y barra ahora se llama “Código arriba + barra”.'],
   ['9.7.2','La lista de impresión es de cada base: al cambiar de base no se mezclan etiquetas de otro inventario, y al volver siguen ahí.'],

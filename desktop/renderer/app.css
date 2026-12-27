@@ -266,10 +266,10 @@ button{overflow-wrap:break-word}
   #tbl td input[type=number]{width:100%}
 }
 /* Panel derecho: si la ventana es baja se desplaza lo de arriba; el total y los botones de imprimir quedan siempre a la vista */
-#t-imprimir>aside.side>.card{overflow-y:auto;overflow-x:hidden}
+#t-imprimir>aside.side>.card{overflow-y:auto;overflow-x:hidden;padding-bottom:0}
 #t-imprimir>aside.side>.card>*{flex-shrink:0}
 #t-imprimir #prev{flex-shrink:1}
-.prnfoot{position:sticky;bottom:-14px;margin:0 -14px -14px;padding:8px 14px 14px;background:var(--card);z-index:3}
+.prnfoot{position:sticky;bottom:0;margin:0 -14px;padding:8px 14px 14px;background:var(--card);z-index:3}
 #bInfo:empty{display:none}
 /* Diseño: el código de prueba no ensancha la pantalla */
 #dTry{width:260px}
@@ -279,6 +279,8 @@ button{overflow-wrap:break-word}
 #hTbl td .row{gap:6px}#hTbl td button{padding:6px 11px;font-size:13px;min-height:34px}
 @media (max-width:1500px){#hTbl td .row{flex-wrap:wrap!important}#hTbl th:nth-child(6){width:206px!important}}
 @media (max-width:920px){#hTbl th:nth-child(6){width:122px!important}#hTbl th:nth-child(1){width:88px}#hTbl th:nth-child(4){width:76px}}
+/* Secciones plegables: lo de adentro lleva el mismo espacio que el resto de la tarjeta (botones, campos y cuadros no quedan pegados) */
+.card details:not(.apick):not(.addm)>:not(summary):not(p){margin-top:12px}
 /* Pantallas de ajustes: la tarjeta no queda pegada a la barra de desplazamiento */
 .col.narrow{padding-right:6px}
 .grid4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.grid4>*{justify-content:flex-end}
@@ -297,11 +299,12 @@ dialog{min-width:min(420px,calc(100vw - 32px));max-width:min(720px,calc(100vw - 
 @media (max-width:1000px){
   main.tab{padding:12px;gap:12px}
   #t-imprimir>aside.side,#t-diseno>aside.side{width:278px}
+  .acts3{grid-template-columns:auto auto auto;gap:5px}.acts3 button{font-size:12px;padding:6px 3px}
   #t-imprimir .srcs{grid-template-columns:repeat(2,minmax(0,1fr))}#t-imprimir .srcs button{min-height:0;padding:8px 12px}
 }
 @media (max-height:640px){
   .card{padding:12px}.col,.side{gap:10px}
   #t-imprimir #prev{min-height:84px}
-  .prnfoot{margin:0 -12px -12px;bottom:-12px;padding:6px 12px 12px}.prnfoot button.big{min-height:44px;font-size:16px;margin:6px 0}
+  .prnfoot{margin:0 -12px;padding:6px 12px 12px}.prnfoot button.big{min-height:44px;font-size:16px;margin:6px 0}
   #t-imprimir aside.side .row:first-child label{flex-direction:row;align-items:center;gap:8px}#t-imprimir aside.side .row:first-child label select{flex:1 1 0;min-width:0;order:2}
 }
