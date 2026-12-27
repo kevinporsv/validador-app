@@ -79,16 +79,23 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <div class="lg-pw"><input id="lgKey" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 dígitos" required><button type="button" id="lgEye" aria-label="Mostrar la clave">👁</button></div>
     <p id="lgLink" class="lg-note hide" style="margin:2px 0 0;text-align:left"></p>
     <label for="lgWho">Tu nombre</label>
-    <input id="lgWho" autocomplete="name" placeholder="Ej. Kevin">
+    <input id="lgWho" autocomplete="off" placeholder="Ej. Kevin Portillo">
+    <button type="button" id="lgWhoLast" class="hide" style="justify-self:start;padding:6px 12px;font-size:14px"></button>
     <p id="lgMsg" class="lg-msg" role="alert"></p>
     <button type="submit" class="pri lg-go">Entrar</button>
     <p class="lg-note">La sesión queda guardada en este teléfono hasta que toques <b>Cerrar sesión</b> (Más › Acceso al inventario).</p>
     <details class="lg-more"><summary>Otras opciones</summary><button type="button" id="lgSkip">Usar sin iniciar sesión (datos sin proteger)</button></details>
   </form>
 </div>
+<div id="asSheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="asT"><div class="ses-card">
+  <h3 id="asT">¿Pasar los registros a Kevin Portillo?</h3><p id="asMsg" class="small" style="margin:0"></p><div id="asList"></div>
+  <button type="button" class="pri" id="asGo">Pasar los marcados a Kevin Portillo</button><button type="button" id="asLater">Ahora no</button><button type="button" id="asNever">No cambiar nada</button>
+</div></div>
 <div id="sesSheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="sesT"><div class="ses-card">
   <h3 id="sesT">Sesión</h3><div id="sesInfo"></div>
   <button type="button" class="pri" id="sesSwitch">Cambiar de inventario</button>
+  <button type="button" id="sesWho">Cambiar de persona</button>
+  <button type="button" id="sesAsUndo" class="hide">Deshacer el cambio de nombres</button>
   <button type="button" id="sesShare">Compartir acceso por WhatsApp</button>
   <button type="button" id="sesOut" class="danger">Cerrar sesión</button>
   <button type="button" id="sesClose">Volver</button>
@@ -712,6 +719,8 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #login .lg-msg{color:light-dark(#b91c1c,#f87171);min-height:1.2em;margin:4px 0 0;font-weight:600}
 #sesBtn{flex:none;width:40px;height:40px;border-radius:999px;background:var(--navy2);border:0;display:grid;place-items:center;padding:0;margin-left:8px}
 #sesBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+#asSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#asSheet.hide{display:none}
+#asSheet .ses-card{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}#asSheet h3{margin:0;font-size:20px}#asSheet button{min-height:48px;font-size:16px}#asList label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}#asList input{width:22px;height:22px;flex:none;margin-top:2px}
 #sesSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sesSheet.hide{display:none}
 #sesSheet .ses-card{width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #sesSheet h3{margin:0;font-size:20px}#sesInfo{display:grid;gap:4px;font-size:15px;margin-bottom:6px}#sesInfo b{font-weight:700}
@@ -956,7 +965,7 @@ function presetFor(v){ if(v==='generico'||v==='moto') return JSON.parse(JSON.str
 function setRules(r){ S.rules=Object.assign({}, E.PRESETS.generico, r||{}); if(!r||!('types' in r)) S.rules.types=JSON.parse(JSON.stringify(E.PRESETS.moto.types)); renderRules(); }
 const cType = c => E.codeType(c, S.rules);
 const SYM={code_128:'Code 128',code_39:'Code 39',code_93:'Code 93',codabar:'Codabar',ean_13:'EAN-13',ean_8:'EAN-8',upc_a:'UPC-A',upc_e:'UPC-E',itf:'ITF',qr_code:'QR',data_matrix:'Data Matrix',pdf417:'PDF417',aztec:'Aztec'};
-const who = () => $('who').value.trim() || 'Sin nombre';
+const who = () => $('who').value.trim() || String(lsGet('who','')||'').trim() || 'Sin nombre';
 const dayKey = t => { const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const dayLbl = k => { const [y,m,d]=k.split('-'); return new Date(+y,+m-1,+d).toLocaleDateString('es',{weekday:'short',day:'2-digit',month:'2-digit'}); };
 
@@ -980,8 +989,8 @@ async function loadInvRules(id){
   if(S.cur===id) setRules(r||E.PRESETS.moto);
 }
 async function saveInvRules(id,r){
-  if(S.db) await S.db.doc(`inventarios/${id}/cfg/reglas`).set({id:'reglas',rules:r,t:Date.now()}); else lsSet('rules:'+id,r);
-  cliSet('/cfg/reglas',{id:'reglas',rules:r,t:Date.now(),de:lsGet('who','')||''});
+  if(S.db) await S.db.doc(`inventarios/${id}/cfg/reglas`).set({id:'reglas',rules:r,t:Date.now(),by:who()}); else lsSet('rules:'+id,r);
+  cliSet('/cfg/reglas',{id:'reglas',rules:r,t:Date.now(),de:who()});
 }
 function renderRules(){
   $('rTitle').textContent = S.meta?`Reglas de “${S.meta.nombre}”`:'Reglas de conversión';
@@ -1030,7 +1039,7 @@ addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ s
 function renderInvs(){
   const sel=$('invSel'); const cur=S.cur;
   sel.innerHTML = S.invs.length? S.invs.map(i=>`<option value="${esc(i.id)}" ${i.id===cur?'selected':''}>${esc(i.nombre)}</option>`).join('') : '<option value="">Sin inventario: ve a Bases</option>';
-  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos · ${bodegasOf(i).length>1?bodegasOf(i).length+' bodegas':(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')+' con existencia'} · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?bodegasOf(i).map(b=>`<div class="small">Existencias ${esc(b.b)}: ${esc(b.archivo||'archivo de stock')} (${(b.filas||0).toLocaleString('es')} filas, ${(b.con||0).toLocaleString('es')} con existencia) · ${esc(fmtTime(b.creado))}</div>`).join(''):'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
+  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos${i.por?' · subida por '+esc(i.por):''} · ${bodegasOf(i).length>1?bodegasOf(i).length+' bodegas':(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')+' con existencia'} · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?bodegasOf(i).map(b=>`<div class="small">Existencias ${esc(b.b)}: ${esc(b.archivo||'archivo de stock')} (${(b.filas||0).toLocaleString('es')} filas, ${(b.con||0).toLocaleString('es')} con existencia) · ${esc(fmtTime(b.creado))}${b.por?' · '+esc(b.por):''}</div>`).join(''):'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
 }
 $('invList').onclick=async e=>{ const u=e.target.closest('[data-use]'), d=e.target.closest('[data-del]');
   if(u){ selectInv(u.dataset.use); location.hash='#validar'; }
@@ -1128,22 +1137,25 @@ async function putCnt(entry){
   const k=entry.id; S.cnt.set(k,entry); render();
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/conteo/${k}`).set(entry); else await IDB.set('cnt:'+S.cur,Object.fromEntries(S.cnt)); }catch(e){ status('No se guardó el conteo: '+e.message,'bad'); }
 }
-async function delCnt(k){
+// Constancia de lo que alguien quita a mano (no de los cambios internos como mover de ubicación o deshacer)
+async function delLog(tipo,e){ if(!e||!S.cur) return; const o={tipo,id:String(e.id||''),c:String(e.c||e.lab||''),d:String(e.d||''),loc:String(e.loc||''),qty:+e.qty||+e.n||0,t:Date.now(),by:who()};
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/borrados/${o.t.toString(36)}${Math.random().toString(36).slice(2,7)}`).set(o); else { const a=lsGet('borrados:'+S.cur,[])||[]; a.unshift(o); lsSet('borrados:'+S.cur,a.slice(0,500)); } }catch{} }
+async function delCnt(k,log){ if(log) delLog('conteo',S.cnt.get(k));
   S.cnt.delete(k); render();
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/conteo/${k}`).delete(); else await IDB.set('cnt:'+S.cur,Object.fromEntries(S.cnt)); }catch(e){ status('No se borró: '+e.message,'bad'); }
 }
 const cntTotal=c=>{ const k=E.key(c); let t=0; for(const e of S.cnt.values()) if(E.key(e.c)===k) t+=(+e.qty||0); return t; };
-async function delReg(k){
+async function delReg(k,log){ if(log) delLog('registro',S.reg.get(k));
   S.reg.delete(k); render();
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/reg/${k}`).delete(); else await IDB.set('reg:'+S.cur,Object.fromEntries(S.reg)); }catch(e){ status('No se borró: '+e.message,'bad'); }
 }
 async function putLearn(label,row){
-  const id='L'+docId(label); const v={id,lab:String(label),c:String(row.c),d:String(row.d??''),t:Date.now()};
+  const id='L'+docId(label); const v={id,lab:String(label),c:String(row.c),d:String(row.d??''),t:Date.now(),by:who()};
   S.learn.set(E.key(label),v);
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).set(v); else { const o=lsGet('learn:'+S.cur,{}); o[id]=v; lsSet('learn:'+S.cur,o); } }catch{}
   S.cliLearn.set(E.key(label),v); cliSet(`/aprend/${id}`,v);
 }
-async function delLearn(id){
+async function delLearn(id){ for(const v of S.learn.values()) if(v.id===id){ delLog('aprendido',{...v,c:v.lab,d:'= '+v.c}); break; }
   for(const [k,v] of S.learn) if(v.id===id) S.learn.delete(k); for(const [k,v] of S.cliLearn) if(v.id===id) S.cliLearn.delete(k); cliDel(`/aprend/${id}`);
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).delete(); else { const o=lsGet('learn:'+S.cur,{}); delete o[id]; lsSet('learn:'+S.cur,o); } }catch{}
   renderRules();
@@ -1381,7 +1393,7 @@ $('queueList').onclick=async ev=>{
   if(ev.target.closest('[data-qok],[data-qdel],[data-qpick]') && !await needPin()) return;
   const pick=ev.target.closest('[data-qpick]');
   if(ev.target.closest('[data-qok]')){ await putReg({...e,rev:Date.now(),revBy:who()}); status('Confirmado.','ok'); }
-  else if(ev.target.closest('[data-qdel]')){ if(await ask(`¿Descartar ${e.c}${e.loc?' en '+e.loc:''}? Se quita del registro.`)){ await delReg(e.id); status('Descartado.','ok'); } }
+  else if(ev.target.closest('[data-qdel]')){ if(await ask(`¿Descartar ${e.c}${e.loc?' en '+e.loc:''}? Se quita del registro.`)){ await delReg(e.id,true); status('Descartado.','ok'); } }
   else if(pick){ const m=S.qmap.get(e.id)[+pick.dataset.qpick]; if(!m) return;
     if(!await ask(`¿El encargado confirma que es ${m.row.c} (${m.row.d})? Se cambia en el registro y la app recordará la equivalencia.`)) return;
     const id=docId(m.row.c)+'__'+(E.norm(e.loc)||'SINUBIC');
@@ -1425,7 +1437,7 @@ async function moveLoc(old){
   if(!LOC_RE.test(nv)&&!await ask(`"${nv}" no tiene forma de ubicación (ej. A02D0803). ¿Usarla de todos modos?`)) return;
   let n=0;
   for(const e of list){ const nid=e.id.replace(/__[^_]*$/,'')+'__'+(E.norm(nv)||'SINUBIC'); const prev=S.reg.get(nid);
-    const ne={...e,id:nid,loc:nv}; if(prev&&prev!==e) ne.n=(+prev.n||1)+(+e.n||1);
+    const ne={...e,id:nid,loc:nv,edBy:who(),edT:Date.now()}; if(prev&&prev!==e) ne.n=(+prev.n||1)+(+e.n||1);
     await putReg(ne); if(nid!==e.id) await delReg(e.id); n++; }
   status(`${n} registro(s) pasaron de ${old||'(sin ubicación)'} a ${nv}.`,'ok');
 }
@@ -1447,8 +1459,8 @@ $('regq').oninput=regReset; $('regf').onchange=regReset; $('regd').onchange=regR
 const regGo=e=>{ const b=e.target.closest('[data-pg]'); if(!b||b.disabled) return; S.regPage=+b.dataset.pg; renderReg(); $('regPgTop').scrollIntoView({block:'start',behavior:'smooth'}); };
 $('regPgTop').onclick=regGo; $('regPgBot').onclick=regGo;
 function printReg(e,add){ if(!e) return; const it={c:e.c,d:e.d,loc:e.loc,n:1,id:e.id}; return add?queueAdd([it]):printNow([it]); }
-$('regTable').onclick=async e=>{ const bp=e.target.closest('[data-rprint]'); if(bp) return printReg(S.reg.get(bp.dataset.rprint)); const bb=e.target.closest('[data-rbar]'); if(bb) return showBar(S.reg.get(bb.dataset.rbar)); const b=e.target.closest('[data-rdel]'); if(b&&await needPin()&&await ask('¿Quitar este registro?')) delReg(b.dataset.rdel); };
-function showBar(e){ if(!e) return; S.bar=e; $('bcCode').textContent=e.c; $('bcDesc').textContent=e.d||''; $('bcInfo').textContent=[e.loc&&('Ubicación '+e.loc),e.ty||cType(e.c),e.n>1?e.n+' etiquetas':'',e.imp?'impresa':'sin imprimir',e.ver?'verificada':''].filter(Boolean).join(' · ');
+$('regTable').onclick=async e=>{ const bp=e.target.closest('[data-rprint]'); if(bp) return printReg(S.reg.get(bp.dataset.rprint)); const bb=e.target.closest('[data-rbar]'); if(bb) return showBar(S.reg.get(bb.dataset.rbar)); const b=e.target.closest('[data-rdel]'); if(b&&await needPin()&&await ask('¿Quitar este registro?')) delReg(b.dataset.rdel,true); };
+function showBar(e){ if(!e) return; S.bar=e; $('bcCode').textContent=e.c; $('bcDesc').textContent=e.d||''; $('bcInfo').textContent=[e.loc&&('Ubicación '+e.loc),e.ty||cType(e.c),e.n>1?e.n+' etiquetas':'',e.by&&e.by!=='Sin nombre'?'registró '+e.by:'',e.imp?'impresa'+(e.impBy?' por '+e.impBy:''):'sin imprimir',e.ver?'verificada'+(e.verBy?' por '+e.verBy:''):'',e.edBy?'cambió '+e.edBy:''].filter(Boolean).join(' · ');
   $('bcPrRow').classList.toggle('hide',!(prReady()&&e.st!=='nc')); delete $('bcAdd').dataset.inq; pqUI();
   $('bcDlg').classList.remove('hide'); try{ JsBarcode($('bcBig'),e.c,{format:'CODE128',width:2.4,height:90,fontSize:18,margin:8}); }catch{ $('bcInfo').textContent+=' · No se pudo dibujar la barra.'; } $('bcClose').focus(); }
 $('bcClose').onclick=()=>{ $('bcDlg').classList.add('hide'); S.bar=null; };
@@ -1598,11 +1610,11 @@ function setMode(m){ S.recMode=m==='rec'&&S.rec&&S.rec.size>0; S.mode=(m==='coun
 $('modeSeg').onclick=e=>{ const b=e.target.closest('[data-mode]'); if(b){ setMode(b.dataset.mode); $('result').innerHTML=''; status(S.mode==='count'?'Modo contar: cada lectura suma la cantidad al total del código (sin ubicación).':'Modo etiquetar.','ok'); } };
 window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',title:'Primero escanea un código',count:false});
   if(L.kind==='cnt'){ const e=S.cnt.get(L.id); if(!e) return; const q=Math.max(0,(+e.qty||0)+d);
-    if(q===0){ delCnt(e.id); S.lastDone=null; return nativeCard({kind:'warn',title:'Conteo quitado',code:e.c,desc:e.d,count:false}); }
+    if(q===0){ delCnt(e.id,true); S.lastDone=null; return nativeCard({kind:'warn',title:'Conteo quitado',code:e.c,desc:e.d,count:false}); }
     const people={...(e.people||{})}; const w=who(); people[w]=Math.max(0,(people[w]||0)+(q-(+e.qty||0))); if(!people[w]) delete people[w];
-    putCnt({...e,qty:q,people,t:Date.now()}); nativeCard({kind:'ok',title:`Cantidad: ${q}`,code:e.c,desc:e.d,extra:`Contado ${q}${e.q!=null&&e.q!==''?' / Sistema '+e.q:''}`,count:false}); }
+    putCnt({...e,qty:q,people,t:Date.now(),edBy:who()}); nativeCard({kind:'ok',title:`Cantidad: ${q}`,code:e.c,desc:e.d,extra:`Contado ${q}${e.q!=null&&e.q!==''?' / Sistema '+e.q:''}`,count:false}); }
   else { const e=S.reg.get(L.id); if(!e) return; const n=Math.max(1,(e.n||1)+d); if(n===(e.n||1)) return;
-    putReg({...e,n,imp:d>0?false:e.imp}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
+    putReg({...e,n,imp:d>0?false:e.imp,edBy:who(),edT:Date.now()}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
 $('verify').onchange=()=>{ setVerifyUI(); $('result').innerHTML=''; focusQ(); };
 $('who').value=lsGet('who',''); $('who').onchange=()=>lsSet('who',$('who').value.trim());
 // El nombre ya se pone al iniciar sesión: aquí solo se pide si falta
@@ -2099,7 +2111,7 @@ async function saveStock(id,rows,bName){
     for(let n=0;n<chunks;n++){ const part=rows.slice(n*CHUNK,(n+1)*CHUNK).map(r=>[r.c,r.d,r.q,r.u]); await S.db.doc(`inventarios/${id}/stock/${pre}c${String(n).padStart(4,'0')}`).set({id:pre+'c'+n,r:part}); status(`Guardando existencias de ${name}… ${Math.round((n+1)/chunks*100)}%`); }
     for(let n=chunks;n<old;n++) S.db.doc(`inventarios/${id}/stock/${pre}c${String(n).padStart(4,'0')}`).delete();
   }
-  const nb={b:name,pre,chunks,creado,filas:rows.length,con:new Set(rows.filter(r=>+r.q>0).map(r=>E.key(r.c))).size,archivo:S.parsed?.name||''};
+  const nb={b:name,pre,chunks,creado,por:who(),filas:rows.length,con:new Set(rows.filter(r=>+r.q>0).map(r=>E.key(r.c))).size,archivo:S.parsed?.name||''};
   if(b) Object.assign(b,nb); else bods.push(nb);
   const nm={...meta,bodegas:bods,stockChunks:bods.reduce((a,x)=>a+x.chunks,0),stockCreado:creado,stockFilas:bods.reduce((a,x)=>a+(x.filas||0),0),stockNombre:bods.map(x=>x.b).join(' + '),stockConExist:nb.con};
   await IDB.set(bKey(id,nb),rows);
@@ -2126,7 +2138,7 @@ $('btnSaveBase').onclick=async()=>{
     $('btnSaveBase').disabled=false; return;
   }
   const name=$('mName').value.trim()||'Inventario'; const id='inv'+Date.now(); const chunks=Math.ceil(rows.length/CHUNK);
-  const meta={id,nombre:name,creado:Date.now(),filas:rows.length,conExist:rows.filter(r=>+r.q>0).length,chunks};
+  const meta={id,nombre:name,creado:Date.now(),por:who(),filas:rows.length,conExist:rows.filter(r=>+r.q>0).length,chunks};
   $('btnSaveBase').disabled=true;
   let rules=presetFor($('mPreset').value);
   if(!rules){ const src=$('mPreset').value.slice(5); if(S.db){ try{ const sn=await S.db.doc(`inventarios/${src}/cfg/reglas`).get(); rules=sn.exists?sn.data().rules:E.PRESETS.moto; }catch{ rules=E.PRESETS.generico; } } else rules=lsGet('rules:'+src,E.PRESETS.generico); }
@@ -2156,7 +2168,7 @@ async function exportXlsx(fname,quiet){
   try{
     await loadScript(XLSX_URL);
     const regs=[...S.reg.values()].sort((a,b)=>a.t-b.t);
-    const rowOut=e=>({Código:e.c,Descripción:e.d,Existencia:e.q,Ubicación:e.loc,Estado:TAG[e.st]||e.st,Tipo:e.ty||cType(e.c),'Etiqueta leída':e.lab,'Tipo de barra':e.sym||'',Etiquetas:e.n,Impresa:e.imp?'Sí':'No',Verificada:e.ver?'Sí':'No',Quién:e.by||'',Confirmado:e.rev?'Sí':'',Fecha:new Date(e.t).toLocaleString('es')});
+    const rowOut=e=>({Código:e.c,Descripción:e.d,Existencia:e.q,Ubicación:e.loc,Estado:TAG[e.st]||e.st,Tipo:e.ty||cType(e.c),'Etiqueta leída':e.lab,'Tipo de barra':e.sym||'',Etiquetas:e.n,Impresa:e.imp?'Sí':'No','Impresa por':e.impBy||'',Verificada:e.ver?'Sí':'No',Quién:e.by||'','Cambió':e.edBy||'',Confirmado:e.rev?'Sí':'',Fecha:new Date(e.t).toLocaleString('es')});
     const done=new Set(regs.filter(e=>e.st!=='nc').map(e=>E.key(e.c)));
     const hq=stats().hasQ; const pend=S.ix.rows.filter(r=>(hq?+r.q>0:true)&&!done.has(E.key(r.c))).map(r=>({Código:r.c,Descripción:r.d,Existencia:r.q,Ubicación:r.u}));
     const s=stats();
@@ -2216,7 +2228,7 @@ $('btnLM').onclick=async()=>{
       }
     }
     const ok=await save(name,data);
-    if(ok){ for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now()}); status(`${list.length} códigos (${rows.reduce((a,r)=>a+(+r.CANTIDAD||1),0)} etiquetas) en el archivo y marcados como impresos.`,'ok'); }
+    if(ok){ for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now(),impBy:who()}); status(`${list.length} códigos (${rows.reduce((a,r)=>a+(+r.CANTIDAD||1),0)} etiquetas) en el archivo y marcados como impresos.`,'ok'); }
   }catch(err){ status('No se pudo generar el archivo: '+err.message,'bad'); }
 };
 $('btnPdf').onclick=async()=>{
@@ -2238,7 +2250,7 @@ $('btnPdf').onclick=async()=>{
       if(opt!=='code'){ pdf.setFont('helvetica','normal'); pdf.setFontSize(Math.min(8,H*0.26)); const line=(opt==='descloc'&&e.loc?e.loc+' · ':'')+String(e.d||''); pdf.text(line.slice(0,48),W/2,bh+1.5+H*0.25,{align:'center',maxWidth:W-2}); }
     } }
     const ok=await save(`Etiquetas ${new Date().toLocaleDateString('es').replace(/\//g,'-')}.pdf`,pdf.output('blob'));
-    if(ok){ for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now()}); status(`${count} etiquetas en el PDF y marcadas como impresas.`,'ok'); }
+    if(ok){ for(const e of list) if(!e.imp) await putReg({...e,imp:true,impT:Date.now(),impBy:who()}); status(`${count} etiquetas en el PDF y marcadas como impresas.`,'ok'); }
   }catch(err){ status('No se pudo generar el PDF: '+err.message,'bad'); }
 };
 
@@ -2536,7 +2548,7 @@ function pqUI(){ const n=S.pq.length;
   $('pqTxt').textContent=`${n} ${n===1?'etiqueta':'etiquetas'} en la lista`; $('pqGo').textContent='Imprimir'; }
 async function pqPrint(slots){ if(!slots.length) return true;
   const ok=await printItems(slots.map(x=>({c:x.c,d:x.d,loc:x.loc,n:1,noBar:!!x.noBar,img:x.img||null,bc:x.bc||''})));
-  if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now()}); } }
+  if(ok){ const done=new Set(slots.map(x=>x.id).filter(Boolean)); for(const id of done){ const e=S.reg.get(id); if(e&&!e.imp) await putReg({...e,imp:true,impT:Date.now(),impBy:who()}); } }
   return ok; }
 // Lista de impresión: se van añadiendo etiquetas y salen todas al tocar Imprimir.
 // Si la última fila queda incompleta (rollo de 2 o más por fila), se repite la última etiqueta para no dejar una en blanco.
@@ -2742,6 +2754,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.6','Al iniciar sesión se escribe el nombre de quien usa el teléfono (con un botón para el último), y en Sesión › Cambiar de persona se cambia sin volver a escribir el Auth. El nombre queda en registros, conteos, recuentos, cambios, borrados, impresiones, bases, reglas, tamaños y diseños. Historial de la PC muestra la persona y el equipo aparte.'],
   ['9.7.5','En Impresora directa, las opciones avanzadas que dejan la impresora como está ahora dicen «Por defecto». Los botones con texto largo ya no se cortan en pantallas angostas.'],
   ['9.7.4','Se quitó el botón fijo del rollo doble: las medidas del rollo se eligen en Tamaño guardado. Tu lista de tamaños queda en el teléfono y se lleva al evento que abras, para usar las mismas etiquetas en otros eventos. Cada tamaño guarda ancho, alto, etiquetas por fila, separación, margen y posición.'],
   ['9.7.3','Impresora directa tiene las mismas opciones y nombres que en la PC (cabezal, oscuridad, velocidad y ajustes avanzados), y se comparten con la PC y los teléfonos de red. Puedes guardar con nombre tamaños de etiqueta, impresoras y diseños, y renombrarlos o borrarlos. Los teléfonos de la misma sesión usan la misma impresora de red; los de Bluetooth no se cambian. El formato de código arriba y barra ahora se llama “Código arriba + barra”.'],
@@ -2922,7 +2935,7 @@ $('repSend').onclick=()=>{ if(!S.cur) return; const day=S.per==='ayer'?dayKey(Da
 // ===== Más como menú: cada sección abre su propia pantalla (como Bases y Reglas) =====
 /* ---------- Recuento de diferencias ---------- */
 async function putRec(e){ S.rec.set(e.id,e); recUI(); render(); try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/recuento/${e.id}`).set(e); else await IDB.set('rec:'+S.cur,Object.fromEntries(S.rec)); }catch(err){ status('No se guardó el recuento: '+err.message,'bad'); } }
-async function delRec(k){ S.rec.delete(k); recUI(); render(); try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/recuento/${k}`).delete(); else await IDB.set('rec:'+S.cur,Object.fromEntries(S.rec)); }catch{} }
+async function delRec(k,log){ if(log) delLog('recuento',S.rec.get(k)); S.rec.delete(k); recUI(); render(); try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/recuento/${k}`).delete(); else await IDB.set('rec:'+S.cur,Object.fromEntries(S.rec)); }catch{} }
 function recUI(){ const n=S.rec?S.rec.size:0, pend=[...(S.rec?.values()||[])].filter(e=>e.st==='pend').length;
   $('modeRec').classList.toggle('hide',!n); $('recCount').textContent=pend?`(${pend})`:'';
   if(!n&&S.recMode){ setMode('count'); } }
@@ -2959,11 +2972,11 @@ $('recBody').onclick=async ev=>{ const b=ev.target.closest('button'); if(!b) ret
   if(!await needPin()) return;
   if(b.dataset.ruse){ await recUse(e); status(`${e.c}: quedó el recuento (${e.qty2}).`,'ok'); }
   else if(b.dataset.rkeep){ await putRec({...e,st:'keep'}); status(`${e.c}: quedó el conteo 1 (${e.c1}).`,'ok'); }
-  else { await delRec(id); status(`${e.c} se quitó de la lista de recuento.`,''); } };
+  else { await delRec(id,true); status(`${e.c} se quitó de la lista de recuento.`,''); } };
 $('recUseAll').onclick=async()=>{ const d=[...S.rec.values()].filter(e=>e.st==='done'); if(!d.length){ status('No hay recuentos terminados por aplicar.',''); return; }
   if(!await ask(`¿Usar el recuento en ${d.length} código${d.length===1?'':'s'}? El conteo de cada uno se reemplaza por lo recontado.`)||!await needPin()) return;
   for(const e of d) await recUse(e); status(`Listo: ${d.length} código${d.length===1?'':'s'} con el recuento.`,'ok'); };
-$('recClear').onclick=async()=>{ if(!S.rec.size) return; if(!await ask('¿Vaciar la lista de recuento? No cambia los conteos.')||!await needPin()) return; for(const k of [...S.rec.keys()]) await delRec(k); status('Lista de recuento vacía.',''); };
+$('recClear').onclick=async()=>{ if(!S.rec.size) return; if(!await ask('¿Vaciar la lista de recuento? No cambia los conteos.')||!await needPin()) return; for(const k of [...S.rec.keys()]) await delRec(k,true); status('Lista de recuento vacía.',''); };
 ['recF','recQ'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
 
 /* ---------- Áreas por persona ---------- */
@@ -3170,7 +3183,7 @@ const dsShDoc=id=>CLI?null:S.db.doc(`${PC_PATH}/disenos/${id}`);
 async function dsShPut(x){ if(CLI) await cliSet(`/disenos/${x.id}`,x); else await dsShDoc(x.id).set(x); }
 async function dsShDel(x){ if(CLI) await cliDel(`/disenos/${x.id}`); else await dsShDoc(x.id).delete(); }
 $('dsShList').addEventListener('click',async e=>{ const r=e.target.closest('[data-dshr]'), d=e.target.closest('[data-dshd]'); if(!r&&!d) return; e.stopPropagation(); const x=S.dsSh[+(r||d).dataset[r?'dshr':'dshd']]; if(!x) return;
-  if(r){ const nm=(await askText('Renombrar diseño','Nuevo nombre',nameFix(x.nombre),true)||'').trim(); if(!nm||nm===x.nombre) return; try{ await dsShPut({...x,nombre:nm,t:Date.now()}); status(`Renombrado: ${nm}.`,'ok'); dsShList(); }catch(err){ status('No se pudo renombrar: '+(err.message||err),'bad'); } }
+  if(r){ const nm=(await askText('Renombrar diseño','Nuevo nombre',nameFix(x.nombre),true)||'').trim(); if(!nm||nm===x.nombre) return; try{ await dsShPut({...x,nombre:nm,t:Date.now(),edBy:who()}); status(`Renombrado: ${nm}.`,'ok'); dsShList(); }catch(err){ status('No se pudo renombrar: '+(err.message||err),'bad'); } }
   else { if(!await ask(`¿Borrar el diseño guardado “${nameFix(x.nombre)}” en todos los equipos? El diseño que usas ahora no cambia.`)) return; try{ await dsShDel(x); status('Diseño borrado.','ok'); dsShList(); }catch(err){ status('No se pudo borrar: '+(err.message||err),'bad'); } } },true);
 $('dsShList').onclick=e=>{ const b=e.target.closest('[data-dsh]'); if(!b) return; const x=S.dsSh[+b.dataset.dsh]; if(!x) return;
   try{ S.ds=JSON.parse(x.els).map(e=>{ const o={...e}; delete o.rot; delete o.cond; return o; }); }catch{ return status('El diseño compartido está dañado.','bad'); }
@@ -3183,7 +3196,7 @@ $('dsShare').onclick=async()=>{ if(!S.db) return status('Sin conexión a la nube
 $('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if($('dsShBox').open) dsShList(); });
 
 // ===== Inicio de sesión: código del inventario + clave de 6 dígitos (queda guardado en el teléfono) =====
-function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=lsGet('cliente','')||''; $('lgStore').value=lsGet('tienda','')||''; $('lgWho').value=lsGet('who','')||''; S.lgLink=null; S.lgEdit=false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
+function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=lsGet('cliente','')||''; $('lgStore').value=lsGet('tienda','')||''; $('lgWho').value=''; { const lw=String(lsGet('who','')||'').trim(); $('lgWhoLast').textContent=lw?`Soy ${lw}`:''; $('lgWhoLast').classList.toggle('hide',!lw); } S.lgLink=null; S.lgEdit=false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
 // El designator y la tienda van con el Auth y el CCode: se guardan en la nube del evento la primera vez y después se llenan solos.
 const lgKeyOf=(c,k)=>{ const t=`${c}-${k}`; return t.length>=12?t:`INVENTARIO-${t}`; };
 const lgRaw=()=>Promise.race([window.claude.use('dbLegacy'),new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')),8000))]);
@@ -3220,7 +3233,7 @@ $('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.tr
   if(n===0&&!await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía.\n\nSi alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío.\n\n¿Es un inventario nuevo y quieres crearlo?`)) { $('lgKey').value=''; $('lgKey').focus(); return m('Revisa el CCode y vuelve a intentar.'); }
   if(!(lk&&lk.cliente===des&&String(lk.tienda||'')===st)) await lgLinkSave(c,k,des,st,w);
   if(lsGet('equipo','')!==`${c}-${k}`) lsSet('curInv',''); lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('sinAcceso',false); location.reload(); };
-$('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); };
+$('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); const w=$('lgWho').value.trim(); if(w) setWho(w); else if(!String(lsGet('who','')||'').trim()) askWho(true); else setTimeout(asCheck,800); };
 $('teamSwitch').onclick=lgShow;
 if(!window.TEAM&&!lsGet('sinAcceso',false)) lgShow();
 
@@ -3233,6 +3246,15 @@ function sesOpen(){ sesRender(); $('sesSheet').classList.remove('hide'); }
 const sesCloseSheet=()=>$('sesSheet').classList.add('hide');
 $('sesBtn').onclick=sesOpen; $('sesClose').onclick=sesCloseSheet; $('sesSheet').onclick=e=>{ if(e.target===$('sesSheet')) sesCloseSheet(); };
 $('sesSwitch').onclick=()=>{ sesCloseSheet(); lgShow(); };
+$('lgWhoLast').onclick=()=>{ $('lgWho').value=String(lsGet('who','')||'').trim(); $('lgWhoLast').classList.add('hide'); };
+// Quién usa el teléfono: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth.
+// Lo ya registrado se queda con el nombre que tenía.
+function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
+  if(EN_PC) try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:v}},'*'); }catch{} try{ setTimeout(asCheck,800); }catch{} }
+async function askWho(force){ for(let i=0;i<20;i++){ const v=(await askText(force?'¿Quién usa este teléfono?':'Cambiar de persona',force?'Escribe tu nombre. Queda en todo lo que registres, cuentes e imprimas.':'Escribe el nombre de quien va a usar el teléfono. Lo ya registrado se queda con el nombre que tenía.',force?'':'',true)||'').trim(); if(v){ setWho(v); status(`Ahora se registra como ${v}.`,'ok'); return v; } if(!force) return null; } return null; }
+$('sesWho').onclick=()=>{ sesCloseSheet(); askWho(false); };
+if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='persona'&&m.who&&m.who!==lsGet('who','')){ lsSet('who',String(m.who)); $('who').value=String(m.who); try{ sesRender(); }catch{} } });
+if((window.TEAM||lsGet('sinAcceso',false))&&!EN_PC&&!String(lsGet('who','')||'').trim()) setTimeout(()=>askWho(true),600);
 $('sesShare').onclick=()=>{ sesCloseSheet(); $('teamShare').click(); };
 $('sesOut').onclick=()=>{ sesCloseSheet(); $('teamOut').click(); };
 sesRender();
@@ -3250,7 +3272,7 @@ function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.c
   const nota=!cur?'':S.phAll?`<p class="small" style="margin:0">Se ven todas las bases. <a href="#" data-phall="0">Ver solo las de “${esc((S.meta&&S.meta.nombre)||'esta base')}”</a></p>`:otras?`<p class="small" style="margin:0">Solo lo impreso con “${esc((S.meta&&S.meta.nombre)||'esta base')}”. Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-phall="1">Verlas también</a></p>`:'';
   box.innerHTML=nota+(rows.length?rows.map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(j.err||'incompleto')}</span></div>
-    <span class="small">${esc(j.pc||'PC')} · ${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''}</span>
+    <span class="small">${j.by?`<b>${esc(j.by)}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
     ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):`<p class="small">${cur&&!S.phAll&&S.phHist.length?'No hay impresiones de la PC con esta base.':'No hay impresiones de la PC con esta sesión.'}</p>`); }
 $('phLoad').onclick=phLoad; $('phQ').oninput=phRender;
@@ -3614,7 +3636,7 @@ const TAM_K=['w','h','across','gap','ml','head','dx','dy'], TAM_G=['w','h','acro
 const tamN=v=>Math.round((+v||0)*100)/100;
 const tamSig=it=>[nameFix(it.name),tamN(it.w),tamN(it.h),tamN(it.across||1)].join('|');
 const tamGeo=(a,b)=>TAM_G.every(k=>Math.abs((+(a[k]??(k==='across'?1:0))||0)-(+(b[k]??(k==='across'?1:0))||0))<0.011);
-const tamClean=it=>{ const o={name:(nameFix(String(it&&it.name||'').trim())||'Tamaño').slice(0,60),t:+(it&&it.t)||0}; for(const k of TAM_K) if(it&&it[k]!=null&&it[k]!==''&&!isNaN(+it[k])) o[k]=+it[k]; return o; };
+const tamClean=it=>{ const o={name:(nameFix(String(it&&it.name||'').trim())||'Tamaño').slice(0,60),t:+(it&&it.t)||0}; for(const k of TAM_K) if(it&&it[k]!=null&&it[k]!==''&&!isNaN(+it[k])) o[k]=+it[k]; if(it&&it.by) o.by=String(it.by).slice(0,60); return o; };
 const tamFree=(list,nm)=>{ if(!list.some(x=>x.name===nm)) return nm; for(let i=2;;i++){ const n=`${nm} (${i})`; if(!list.some(x=>x.name===n)) return n; } };
 function tamDelMerge(a,b){ const m=new Map(); for(const d of [...(a||[]),...(b||[])]){ if(!d||!d.s) continue; const o=m.get(String(d.s)); if(!o||(+d.t||0)>o.t) m.set(String(d.s),{s:String(d.s),t:+d.t||0}); } return [...m.values()].sort((x,y)=>y.t-x.t).slice(0,300); }
 function tamMerge(local,ldel,remote,rdel,sameEv,syncT){
@@ -3663,8 +3685,8 @@ for(const [k,L] of Object.entries(EVL)){
   $(L.sel+'Save').onclick=async()=>{ $('prSave').click(); const c=prCfg(); const def=k==='tamanos'?`${c.w} × ${c.h} mm · ${c.across||1} por fila`:(c.conn==='bt'?(c.btName||'Bluetooth'):c.conn==='pc'?'La PC':`Red ${c.ip||''}`);
     const nm=(await askText(`Guardar ${L.what}`,`Nombre para ${k==='tamanos'?'este tamaño':'esta impresora (por ejemplo, Bodega 1)'}`,def,true)||'').trim(); if(!nm) return;
     const items=evList(k).filter(x=>nameFix(x.name)!==nm); if(items.length!==evList(k).length&&!await ask(`Ya hay ${k==='tamanos'?'un tamaño':'una impresora'} “${nm}”. ¿Reemplazarlo?`)) return;
-    if(k==='tamanos'){ const now=Date.now(), old=evList(k).filter(x=>nameFix(x.name)===nm); await tamChange([...items,tamClean({name:nm,...evPick({...c,head:c.head??104},L.keys),t:now})],old.map(x=>({s:tamSig(x),t:now-1}))); }
-    else { items.push({name:nm,...evPick({...c,head:c.head??104,fill:c.fill!==false},L.keys)}); await evListSet(k,items); } status(`Guardado: ${nm}${k==='tamanos'?' (queda en este equipo para otros eventos'+(window.TEAM?' y en los equipos de este evento)':')'):window.TEAM?' (en todos los equipos del evento)':''}.`,'ok'); };
+    if(k==='tamanos'){ const now=Date.now(), old=evList(k).filter(x=>nameFix(x.name)===nm); await tamChange([...items,tamClean({name:nm,...evPick({...c,head:c.head??104},L.keys),t:now,by:who()})],old.map(x=>({s:tamSig(x),t:now-1}))); }
+    else { items.push({name:nm,by:who(),...evPick({...c,head:c.head??104,fill:c.fill!==false},L.keys)}); await evListSet(k,items); } status(`Guardado: ${nm}${k==='tamanos'?' (queda en este equipo para otros eventos'+(window.TEAM?' y en los equipos de este evento)':')'):window.TEAM?' (en todos los equipos del evento)':''}.`,'ok'); };
   $(L.sel+'Ren').onclick=async()=>{ const old=$(L.sel).value; if(!old) return; const nm=(await askText('Renombrar',`Nuevo nombre para “${old}”`,old,true)||'').trim(); if(!nm||nm===old) return;
     if(evList(k).some(x=>nameFix(x.name)===nm)) return status(`Ya hay uno llamado “${nm}”.`,'bad');
     if(k==='tamanos'){ const now=Date.now(), was=evList(k).filter(x=>x.name===old); await tamChange(evList(k).map(x=>x.name===old?{...x,name:nm,t:now+1}:x),was.map(x=>({s:tamSig(x),t:now}))); }
@@ -3673,6 +3695,78 @@ for(const [k,L] of Object.entries(EVL)){
     if(k==='tamanos'){ const now=Date.now(); await tamChange(evList(k).filter(x=>x.name!==old),evList(k).filter(x=>x.name===old).map(x=>({s:tamSig(x),t:now}))); }
     else await evListSet(k,evList(k).filter(x=>nameFix(x.name)!==old)); status(`Borrado: ${old}.`,'ok'); }; }
 addEventListener('hashchange',()=>{ if(location.hash==='#mas/printer') try{ evListsUI(); }catch{} });
+// ===== Aviso de una sola vez (9.7.6): pasar lo ya registrado al nombre de quien lo hizo =====
+// Solo sale a quien entra como «Kevin Portillo» (con el PIN de cada inventario que lo tenga). Él elige los nombres.
+// Antes de cambiar guarda una copia en la nube (cfg/respaldoNombres_*) que se puede restaurar. Solo cambia campos de nombre.
+const AS_TO='Kevin Portillo', asNorm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase(), asIsTo=v=>asNorm(v)===asNorm(AS_TO);
+const asKey=v=>{ const t=String(v??'').trim(); return !t||t==='Sin nombre'?'':t; };
+const asLooksMine=k=>!k||/^kevin(\s|$)/i.test(k)||/^(desktop|laptop)-/i.test(k)||/^(pc|tel[eé]fono)$/i.test(k);
+const AS_F={reg:['by','revBy','verBy','impBy','edBy'],conteo:['by','edBy'],recuento:['by'],aprend:['by'],historial:['by']};
+const asWait=(p,ms=20000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('sin respuesta del servidor')),ms))]);
+const asGetCol=async p=>{ const c=S.db.collection(p); return asWait(c.getServer?c.getServer():c.get()); };
+const asGetDoc=async p=>{ const d=S.db.doc(p); return asWait(d.getServer?d.getServer():d.get()); };
+// Lo que cambiaría en un documento con los nombres elegidos (sel: Set de claves; '' = sin nombre)
+function asPlan(col,v,sel){ const nw={}, old={}; const hit=x=>sel.has(asKey(x))&&!asIsTo(x);
+  for(const f of AS_F[col]||[]){ const x=v[f]; if(f==='by'){ const k=asKey(x)||(col==='historial'?String(v.pc||''):''); if(sel.has(k)&&!asIsTo(x)){ old[f]=x??null; nw[f]=AS_TO; } } else if(asKey(x)&&hit(x)){ old[f]=x; nw[f]=AS_TO; } }
+  if(col==='conteo'&&v.people&&typeof v.people==='object'){ const p={}; let ch=false; for(const [k,q] of Object.entries(v.people)){ const t=hit(k)?AS_TO:k; if(t!==k) ch=true; p[t]=(p[t]||0)+(+q||0); } if(ch){ old.people=v.people; nw.people=p; } }
+  if(col==='conteo'&&v.recuento&&hit(v.recuento.by)){ old.recuento=v.recuento; nw.recuento={...v.recuento,by:AS_TO}; }
+  return Object.keys(nw).length?{old,nw}:null; }
+const asSpaces=()=>[...(S.invs||[]).filter(i=>i&&i.id&&!String(i.id).startsWith('_')).map(i=>({id:i.id,nombre:i.nombre||i.id,base:`inventarios/${i.id}`,cols:['reg','conteo','recuento','aprend']})),{id:'_pc',nombre:'Historial de la PC',base:PC_PATH,cols:['historial']}];
+async function asScan(){ const names=new Map(), todo=[];
+  for(const sp of asSpaces()){ const fl=await asGetDoc(`${sp.base}/cfg/asignaNombres`); const f=fl.exists?fl.data():null; if(f&&(f.estado==='hecho'||f.estado==='restaurado'||f.estado==='no')) continue;
+    const docs=[]; for(const col of sp.cols){ const sn=await asGetCol(`${sp.base}/${col}`); for(const d of sn.docs) docs.push({col,id:d.id,v:d.data()}); }
+    for(const d of docs){ const v=d.v; let k=asKey(v.by); if(d.col==='historial'&&!k) k=String(v.pc||''); if(asIsTo(k)) continue;
+      const o=names.get(k)||{reg:0,cnt:0,imp:0,otros:0,spaces:new Set()}; o[d.col==='reg'?'reg':d.col==='conteo'?'cnt':d.col==='historial'?'imp':'otros']++; o.spaces.add(sp.nombre); names.set(k,o);
+      for(const f of (AS_F[d.col]||[]).slice(1)){ const x=asKey(v[f]); if(x&&!asIsTo(x)&&!names.has(x)) names.set(x,{reg:0,cnt:0,imp:0,otros:1,spaces:new Set([sp.nombre])}); } }
+    todo.push({sp,docs,flag:f}); }
+  return {names,todo}; }
+function asLabel(k){ return k===''?'Sin nombre':/^(desktop|laptop)-/i.test(k)?`${k} (nombre de la PC)`:k; }
+async function asRun(sel){ const run=Date.now().toString(36); let n=0, tot=0;
+  const plan=S.as.todo.map(t=>({...t,ch:t.docs.map(d=>({d,p:asPlan(d.col,d.v,sel)})).filter(x=>x.p)})); plan.forEach(t=>tot+=t.ch.length);
+  for(const t of plan){ if(!t.ch.length){ await S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'hecho',t:Date.now(),by:who(),runs:(t.flag&&t.flag.runs)||[]}); continue; }
+    // 1) copia completa antes de tocar nada
+    const items=t.ch.map(x=>({col:x.d.col,id:x.d.id,old:x.p.old,nw:x.p.nw})); const parts=Math.ceil(items.length/800);
+    for(let i=0;i<parts;i++) await asWait(S.db.doc(`${t.sp.base}/cfg/respaldoNombres_${run}_${i}`).set({run,i,parts,t:Date.now(),by:who(),items:items.slice(i*800,(i+1)*800)}));
+    const runs=[...((t.flag&&t.flag.runs)||[]),{run,parts}];
+    await asWait(S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'en curso',t:Date.now(),by:who(),runs}));
+    // 2) solo los campos de nombre, documento por documento
+    for(const x of t.ch){ await S.db.doc(`${t.sp.base}/${x.d.col}/${x.d.id}`).set({...x.d.v,...x.p.nw}); n++; if(n%25===0) $('asMsg').textContent=`Cambiando… ${n} de ${tot}`; }
+    await asWait(S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'hecho',t:Date.now(),by:who(),runs})); }
+  lsSet('asHecho:'+(window.TEAM||'sin-sesion'),true); return n; }
+async function asUndo(){ if(!await ask('¿Devolver los nombres como estaban antes del cambio? Solo se restaura lo que no se volvió a cambiar después.')) return; let n=0;
+  try{ for(const sp of asSpaces()){ const fl=await asGetDoc(`${sp.base}/cfg/asignaNombres`); const f=fl.exists?fl.data():null; if(!f||!(f.runs||[]).length) continue;
+      for(const r of [...f.runs].reverse()) for(let i=0;i<r.parts;i++){ const b=await asGetDoc(`${sp.base}/cfg/respaldoNombres_${r.run}_${i}`); if(!b.exists) continue;
+        for(const it of b.data().items||[]){ const ref=`${sp.base}/${it.col}/${it.id}`, cur=await asGetDoc(ref); if(!cur.exists) continue; const v=cur.data(), o={...v}; let ch=false;
+          for(const [k,val] of Object.entries(it.nw||{})) if(JSON.stringify(v[k])===JSON.stringify(val)){ if(it.old[k]==null) delete o[k]; else o[k]=it.old[k]; ch=true; }
+          if(ch){ await S.db.doc(ref).set(o); n++; } } }
+      await S.db.doc(`${sp.base}/cfg/asignaNombres`).set({...f,estado:'restaurado',tRest:Date.now()}); }
+    lsSet('asHecho:'+(window.TEAM||'sin-sesion'),false); $('sesAsUndo').classList.add('hide'); status(`Listo: ${n} registros volvieron a su nombre anterior.`,'ok');
+  }catch(e){ status('No se pudo terminar de restaurar ('+(e.message||e)+'). Vuelve a intentarlo con internet: lo ya restaurado no se repite.','bad'); } }
+async function asCheck(){ if(EN_PC||S.asBusy||!asIsTo(lsGet('who',''))) return; if(!window.TEAM&&!lsGet('sinAcceso',false)) return; S.asBusy=true;
+  try{ for(let i=0;i<40&&!(S.db&&S.invs&&S.invs.length);i++) await new Promise(r=>setTimeout(r,500)); if(!S.db) return; const r=await asScan(); if(!r.names.size){ if(r.todo.length) for(const t of r.todo) await S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'hecho',t:Date.now(),by:who(),runs:(t.flag&&t.flag.runs)||[]}); return; }
+    S.as=r; const ks=[...r.names.keys()].sort((a,b)=>(asLooksMine(b)-asLooksMine(a))||a.localeCompare(b));
+    $('asMsg').textContent=`Lo ya registrado tiene estos nombres${r.todo.length>2?` en ${r.todo.length-1} inventarios`:''}. Marca los que son tuyos y la app los pasa a Kevin Portillo. Los que no marques se quedan igual. Antes guarda una copia para poder deshacerlo.`;
+    $('asList').innerHTML=ks.map(k=>{ const o=r.names.get(k), parts=[o.reg?`${o.reg} registros`:'',o.cnt?`${o.cnt} conteos`:'',o.imp?`${o.imp} impresiones en la PC`:'',o.otros?`${o.otros} más`:''].filter(Boolean).join(' · ');
+      return `<label><input type="checkbox" data-as="${esc(k)}" ${asLooksMine(k)?'checked':''}><span><b>${esc(asLabel(k))}</b><br><span class="small">${esc(parts)} · ${esc([...o.spaces].join(', '))}</span></span></label>`; }).join('');
+    $('asSheet').classList.remove('hide');
+  }catch(e){ /* sin internet: se vuelve a preguntar la próxima vez */ } finally{ S.asBusy=false; } }
+$('asLater').onclick=()=>$('asSheet').classList.add('hide');
+$('asNever').onclick=async()=>{ $('asSheet').classList.add('hide'); if(!await ask('¿Dejar todos los nombres como están? Este aviso no vuelve a salir.')){ $('asSheet').classList.remove('hide'); return; }
+  try{ for(const t of S.as.todo) await S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'no',t:Date.now(),by:who(),runs:(t.flag&&t.flag.runs)||[]}); status('Listo, no se cambió nada.','ok'); }catch(e){ status('No se pudo guardar: '+(e.message||e),'bad'); } };
+$('asGo').onclick=async()=>{ const sel=new Set([...document.querySelectorAll('#asList [data-as]:checked')].map(i=>i.dataset.as)); if(!sel.size) return status('Marca al menos un nombre.','bad');
+  $('asSheet').classList.add('hide');
+  // PIN de cada inventario que lo tenga
+  for(const t of S.as.todo){ if(t.sp.id==='_pc') continue; let pin=null; try{ const d=await asGetDoc(`${t.sp.base}/cfg/seguridad`); pin=d.exists?d.data().pin:null; }catch{}
+    if(!pin) continue; let ok=false; for(let i=0;i<3&&!ok;i++){ const p=await askPin(`${i?'PIN incorrecto. ':''}PIN de “${t.sp.nombre}” para cambiar los nombres.`); if(p==null) break; ok=(await sha(p))===pin; }
+    if(!ok) return status(`Sin el PIN de “${t.sp.nombre}” no se cambió nada.`,'bad'); }
+  const lst=[...sel].map(asLabel).join(', ');
+  if(!await ask(`Se pasan a Kevin Portillo los registros de: ${lst}. Solo cambia el nombre; fechas, impresiones y conteos quedan igual. ¿Seguir?`)) return;
+  status('Guardando la copia y cambiando los nombres…');
+  try{ const n=await asRun(sel); $('sesAsUndo').classList.remove('hide'); status(`Listo: ${n} registros ahora dicen Kevin Portillo. Si algo no cuadra: Sesión › Deshacer el cambio de nombres.`,'ok'); }
+  catch(e){ status('Se cortó a la mitad ('+(e.message||e)+'). Lo ya cambiado queda guardado con su copia; al volver a entrar con internet la app pregunta por lo que falta.','bad'); } };
+$('sesAsUndo').onclick=()=>{ sesCloseSheet(); asUndo(); };
+if(lsGet('asHecho:'+(window.TEAM||'sin-sesion'),false)) $('sesAsUndo').classList.remove('hide');
+setTimeout(()=>{ try{ asCheck(); }catch{} },4000);
 window.evStart=evStart; evUI(); evPrnUI(); dsOptLabel(); try{ evListsUI(); }catch{} try{ if(!evOn()) tamFix(); }catch{}
 }
 </script>

@@ -358,7 +358,7 @@ async function send(data) {
 }
 
 // ---- historial ----
-async function histAdd(job) { job.pc = job.pc || S.pcName || 'PC'; S.hist = S.hist || []; S.hist.unshift(job); histUp(job); if (S.hist.length > 300) S.hist.length = 300; if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist)); if (!$('t-historial').classList.contains('hide')) renderHist(); }
+async function histAdd(job) { job.pc = job.pc || S.pcName || 'PC'; job.by = job.by || S.cfg.who || ''; S.hist = S.hist || []; S.hist.unshift(job); histUp(job); if (S.hist.length > 300) S.hist.length = 300; if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist)); if (!$('t-historial').classList.contains('hide')) renderHist(); }
 function packItems(list) { const m = new Map(); for (const it of list) { const k = [it.c, it.d, it.loc, it.q, it.qd || '', it.serie || ''].join('\u0001'); const v = m.get(k); if (v) v.n++; else m.set(k, { c: it.c, d: it.d || '', loc: it.loc || '', q: it.q ?? '', sku: it.sku || '', by: it.by || '', qd: it.qd || '', img: it.img || '', serie: it.serie || '', n: 1 }); } return [...m.values()]; }
 
 // La base de cada impresión: el inventario de los registros (si vienen de la app) o la base elegida en esta PC
@@ -367,7 +367,7 @@ function baseTag() { const v = S.src === 'app' && S.app.inv ? 'inv:' + S.app.inv
   if (v === 'xls' && S.baseLocal) return { base: 'xls:' + S.baseLocal.name, baseN: 'Excel: ' + S.baseLocal.name };
   return { base: '', baseN: '' }; }
 const curBase = () => { const v = S.cfg.baseSel || ''; return v.startsWith('inv:') ? v : v === 'xls' && S.baseLocal ? 'xls:' + S.baseLocal.name : ''; };
-async function printList(list, { onDone, label, base } = {}) {
+async function printList(list, { onDone, label, base, by } = {}) {
   const c = S.cfg; if (!list.length) return msg('No hay etiquetas seleccionadas.', 'bad');
   if (c.con === 'usb' && !c.name && X) { showTab('impresora'); return msg('Primero elige la impresora (pestaña Impresora).', 'bad'); }
   await Promise.all([...new Set(list.map(designFor))].map(preloadImgs));
@@ -391,7 +391,7 @@ async function printList(list, { onDone, label, base } = {}) {
   finally {
     done = Math.min(list.length, sent * Math.max(1, +c.across || 1));
     if (ser && done) { S.cfg.serie = { ...(S.cfg.serie || {}), next: (+(S.cfg.serie || {}).next || 1) + done * (+(S.cfg.serie || {}).step || 1) }; save(); serieUI(); }
-    if (sent || err) histAdd({ id: uid(), t: Date.now(), src: label || srcLabel(), dis: d0 ? d0.name : '', disId: d0 ? d0.id : '', els: list.some(i => i.qd) ? null : (d0 ? JSON.parse(JSON.stringify(d0.els.map(({ _bb, _hid, ...e }) => e))) : null), total: list.length, sent: done, ok, err, items: packItems(list), size: `${c.w}×${c.h}`, ask: S.askVals || null, base: bt.base, baseN: bt.baseN });
+    if (sent || err) histAdd({ id: uid(), t: Date.now(), src: label || srcLabel(), dis: d0 ? d0.name : '', disId: d0 ? d0.id : '', els: list.some(i => i.qd) ? null : (d0 ? JSON.parse(JSON.stringify(d0.els.map(({ _bb, _hid, ...e }) => e))) : null), total: list.length, sent: done, ok, err, items: packItems(list), size: `${c.w}×${c.h}`, ask: S.askVals || null, base: bt.base, baseN: bt.baseN, by: by || S.cfg.who || '' });
     setTimeout(() => prog.classList.add('hide'), 1200); bar.style.width = '0'; btn.textContent = 'Imprimir'; btn.onclick = doPrint; refreshTotals();
   }
   if (c.con === 'pdf' && S.pdfBuf && S.pdfBuf.length) await pdfPrueba(S.pdfBuf.join(''), c);
@@ -649,7 +649,7 @@ function appMerge() { const list = appList(), have = new Map(S.items.filter(i =>
   if (nuevos) msg(`${nuevos} ${nuevos === 1 ? 'registro nuevo' : 'registros nuevos'} de los teléfonos en la lista.`, 'ok'); }
 async function markPrinted() {
   const ids = [...new Set(S.items.filter(i => i.sel && !i.hidden && i._reg).map(i => i._reg))]; if (!ids.length || !S.app.db) return;
-  let ok = 0; for (const id of ids) { try { await S.app.db.doc(invPath(`/${S.app.inv}/reg/${id}`)).update({ imp: true, impT: Date.now() }); ok++; } catch (e) { } }
+  let ok = 0; for (const id of ids) { try { await S.app.db.doc(invPath(`/${S.app.inv}/reg/${id}`)).update({ imp: true, impT: Date.now(), impBy: S.cfg.who || '' }); ok++; } catch (e) { } }
   msg(`✓ Impresas y marcadas en la app (${ok}).`, 'ok'); const r = S.app.reg; ids.forEach(id => { const x = r.find(y => y._id === id); if (x) x.imp = true; }); if ($('aNoImp').checked) appFilter();
 }
 $('aLoad').onclick = appLoad; $('aInv').onchange = appLoad; $('aDay').onchange = appFilter; $('aWho').onchange = appFilter; $('aNoImp').onchange = appFilter;
@@ -673,7 +673,7 @@ const dsPath = (p = '') => S.cfg.cliente ? `equipos/CLIENTE-${S.cfg.cliente}-CON
 async function fbReady() { if (S.app.db) return true; await fbConnect(); return !!S.app.db; }
 async function shareDesign() { const d = cur(); if (!(await fbReady())) return msg('Primero conecta con la app.', 'bad');
   const rotOrCond = d.els.some(e => e.rot || (e.cond && e.cond.op));
-  try { await S.app.db.doc(dsPath(`/${d.id}`)).set({ id: d.id, nombre: d.name, w: S.cfg.w, h: S.cfg.h, els: JSON.stringify(toPhone(d.els)), pc: JSON.stringify(d.els.map(({ _bb, _hid, ...e }) => e)), t: Date.now(), de: 'PC' });
+  try { await S.app.db.doc(dsPath(`/${d.id}`)).set({ id: d.id, nombre: d.name, w: S.cfg.w, h: S.cfg.h, els: JSON.stringify(toPhone(d.els)), pc: JSON.stringify(d.els.map(({ _bb, _hid, ...e }) => e)), t: Date.now(), de: S.cfg.who || 'PC' });
     msg(`✓ “${d.name}” guardado en todos los equipos (en la app: Diseño de etiqueta › Diseños guardados).${rotOrCond ? ' Nota: el teléfono no gira elementos ni usa “mostrar solo si”.' : ''}`, 'ok'); shList(); } catch (e) { msg('No se pudo compartir: ' + e.message, 'bad'); } }
 async function shList() { const box = $('shList'); if (!S.app.db) { box.innerHTML = '<p class="muted">Conecta primero.</p>'; return; }
   try { const sn = await S.app.db.collection(dsPath()).get(); S.shared = sn.docs.map(x => x.data()).sort((a, b) => (b.t || 0) - (a.t || 0));
@@ -683,7 +683,7 @@ $('shList').onclick = async ev => { const b = ev.target.closest('[data-sh]'); if
   if (b.dataset.sh === 'use') { let els; try { els = x.pc ? JSON.parse(x.pc) : fromPhone(JSON.parse(x.els)); } catch (e) { return msg('El diseño compartido está dañado.', 'bad'); }
     const ex = S.designs.find(d => d.id === x.id); if (ex) { if (!(await ask(`Ya tienes “${ex.name}”. ¿Reemplazarlo con el compartido?`))) return; ex.els = els; ex.name = x.nombre || ex.name; } else S.designs.push({ id: x.id || uid(), name: x.nombre || 'Del teléfono', els });
     S.edit = x.id; save(); fillDesignSel(); showTab('diseno'); msg(`✓ Diseño “${x.nombre}” traído.${x.w && (+x.w !== +S.cfg.w || +x.h !== +S.cfg.h) ? ` Ojo: se hizo para ${x.w}×${x.h} mm y tu etiqueta es ${S.cfg.w}×${S.cfg.h} mm.` : ''}`, 'ok'); }
-  if (b.dataset.sh === 'ren') { const nm = String(await ask('Nuevo nombre para el diseño', nameFix(x.nombre)) || '').trim(); if (!nm || nm === x.nombre) return; try { await S.app.db.doc(dsPath(`/${x.id}`)).set({ ...x, nombre: nm, t: Date.now() }); shList(); msg(`Renombrado: ${nm}.`, 'ok'); } catch (e) { msg('No se pudo renombrar: ' + e.message, 'bad'); } }
+  if (b.dataset.sh === 'ren') { const nm = String(await ask('Nuevo nombre para el diseño', nameFix(x.nombre)) || '').trim(); if (!nm || nm === x.nombre) return; try { await S.app.db.doc(dsPath(`/${x.id}`)).set({ ...x, nombre: nm, t: Date.now(), edBy: S.cfg.who || '' }); shList(); msg(`Renombrado: ${nm}.`, 'ok'); } catch (e) { msg('No se pudo renombrar: ' + e.message, 'bad'); } }
   if (b.dataset.sh === 'del' && await ask(`¿Borrar el diseño guardado “${nameFix(x.nombre)}” en todos los equipos? El diseño que usas ahora no cambia.`)) { await S.app.db.doc(dsPath(`/${x.id}`)).delete(); shList(); } };
 $('shSend').onclick = shareDesign; $('dShare').onclick = shareDesign; $('shRefresh').onclick = async () => { if (await fbReady()) shList(); };
 // Impresiones que mandan los teléfonos: la PC las imprime y avisa al teléfono
@@ -724,7 +724,7 @@ async function pcRecvRun() {
     const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
     if (!list.length) throw new Error('sin etiquetas');
     msg(`Imprimiendo lo que mandó ${j.by || 'un teléfono'} (${list.length})…`);
-    const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: `Teléfono: ${j.by || 'sin nombre'}`, base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }));
+    const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: `Teléfono: ${j.by || 'sin nombre'}`, by: j.by || '', base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }));
     await ref.set(r && r.ok ? { estado: 'impreso', impT: Date.now() } : { estado: 'error', err: (r && r.err) || 'no se imprimió' }, { merge: true });
   } catch (e) { try { await ref.set({ estado: 'error', err: e.message || String(e) }, { merge: true }); } catch (x) { } }
   S.jobBusy = false; setTimeout(pcRecvRun, 300);
@@ -755,7 +755,7 @@ async function evPush(which, force) { if (!evOn() || !S.app.db) return 0; const 
     if (k === 'diseno') { if (!d.id) continue; let els = []; try { els = JSON.parse(d.pc); } catch (e) { }
       d.els = JSON.stringify(toPhone(els)); d.usar = true; d.opt = 'design'; if (d.pc.length + d.els.length > 900000) { msg('El diseño es muy grande para pasarlo a los teléfonos: usa imágenes más pequeñas.', 'bad'); continue; } }
     S.ev.sig[k] = s;
-    try { await S.app.db.doc(evP(k)).set({ ...d, t: Date.now(), dev: evDev(), de: S.pcName || 'PC' }); n++; } catch (e) { S.ev.sig[k] = null; } }
+    try { await S.app.db.doc(evP(k)).set({ ...d, t: Date.now(), dev: evDev(), de: S.cfg.who || S.pcName || 'PC', equipo: S.pcName || '' }); n++; } catch (e) { S.ev.sig[k] = null; } }
   evUI(); return n; }
 // Aplica lo que llegó de un teléfono o de otra PC. Devuelve qué cambió.
 function evApply(id, d) { if (!d || d.dev === evDev()) return []; const ch = []; S.ev.applying = true;
@@ -860,7 +860,7 @@ $('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.valu
 
 
 // ---------------- inicio de sesión (mismo código del inventario y clave que en los teléfonos) ----------------
-function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgWho').value = S.cfg.who || ''; $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; S.lgLink = null; S.lgEdit = false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
+function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgWho').value = ''; { const lw = String(S.cfg.who || '').trim(); $('lgWhoLast').textContent = lw ? `Soy ${lw}` : ''; $('lgWhoLast').classList.toggle('hide', !lw); } $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; S.lgLink = null; S.lgEdit = false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
 ['lgDes', 'lgCode', 'lgStore', 'fbTeam'].forEach(id => $(id).addEventListener('input', e => { const i = e.target, p = i.selectionStart, v = i.value.toUpperCase().replace(/\s+/g, ''); if (v !== i.value) { i.value = v; try { i.setSelectionRange(p, p); } catch (x) { } } }));
 // El designator y la tienda van con el Auth y el CCode: la primera vez se escriben y después se llenan solos
 let lgLk = 0;
@@ -899,10 +899,16 @@ $('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?
 // ---------------- sesión siempre a mano (arriba a la derecha) ----------------
 function sesRender() { const c = S.cfg, m = String(c.team || '').match(/^(.*?)(?:-\d{6})?$/), auth = m ? m[1] : '';
   $('sesChip').textContent = c.team ? '👤 ' + ([c.cliente, c.tienda ? 'Tienda ' + c.tienda : ''].filter(Boolean).join(' · ') || auth) : '👤 Sin sesión'; $('sesChip').title = c.team ? `Sesión: ${[c.cliente, c.tienda && 'Tienda ' + c.tienda, auth].filter(Boolean).join(' · ')} (clic para cambiar o cerrar)` : 'Iniciar sesión';
-  $('sesInfo').innerHTML = c.team ? `${c.cliente ? `<span>Cliente: <b>${esc(c.cliente)}</b></span>` : ''}${c.tienda ? `<span>Tienda: <b>${esc(c.tienda)}</b></span>` : ''}<span>Auth: <b>${esc(auth)}</b></span>` : '<span>No has iniciado sesión.</span>';
+  $('sesInfo').innerHTML = c.team ? `${c.who ? `<span>Persona: <b>${esc(c.who)}</b></span>` : ''}${c.cliente ? `<span>Cliente: <b>${esc(c.cliente)}</b></span>` : ''}${c.tienda ? `<span>Tienda: <b>${esc(c.tienda)}</b></span>` : ''}<span>Auth: <b>${esc(auth)}</b></span>` : '<span>No has iniciado sesión.</span>';
   $('sesOut').classList.toggle('hide', !c.team); $('sesSwitch').textContent = c.team ? 'Cambiar de inventario' : 'Iniciar sesión';
   $('sesLine').innerHTML = c.team ? `Sesión: ${c.cliente ? `<b>${esc(c.cliente)}</b> · ` : ''}${c.tienda ? `Tienda <b>${esc(c.tienda)}</b> · ` : ''}Auth <b>${esc(auth)}</b>` : 'No has iniciado sesión.'; $('sesSwitch2').textContent = $('sesSwitch').textContent; $('fbOut').classList.toggle('hide', !c.team); }
 $('sesSwitch2').onclick = () => lgShow();
+$('lgWhoLast').onclick = () => { $('lgWho').value = String(S.cfg.who || '').trim(); $('lgWhoLast').classList.add('hide'); };
+// Quién usa la PC: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth. Lo ya registrado se queda como estaba.
+async function setWhoPc(force) { for (let i = 0; i < 20; i++) { const v = String(await ask(force ? '¿Quién usa esta PC? Escribe tu nombre: queda en todo lo que imprimas y guardes.' : 'Nombre de quien va a usar la PC. Lo ya registrado se queda con el nombre que tenía.', '') || '').trim().slice(0, 60);
+    if (v) { S.cfg.who = v; save(true); movilSesion(); try { if ($('movilF').src) $('movilF').contentWindow.postMessage({ app: 'programa', tipo: 'persona', who: v }, '*'); } catch (e) { } sesRender(); msg(`Ahora se registra como ${v}.`, 'ok'); return v; }
+    if (!force) return null; } return null; }
+$('sesWhoPc').onclick = () => { $('sesBox').open = false; setWhoPc(false); };
 $('sesSwitch').onclick = () => { $('sesBox').open = false; lgShow(); };
 $('sesOut').onclick = () => { $('sesBox').open = false; $('fbOut').click(); };
 document.addEventListener('click', e => { if ($('sesBox').open && !$('sesBox').contains(e.target)) $('sesBox').open = false; });
@@ -911,10 +917,10 @@ document.addEventListener('click', e => { if ($('sesBox').open && !$('sesBox').c
 // ---------------- historial compartido (la PC lo guarda en la sesión; el teléfono y otras PC lo ven) ----------------
 const histPath = (p = '') => invPath('/_pc/historial' + p);
 function histDoc(j) { const items = JSON.stringify(j.items || []), els = j.els ? JSON.stringify(j.els) : null; const big = items.length + (els ? els.length : 0) > 800000;
-  return { id: j.id, t: j.t, src: j.src || '', dis: j.dis || '', base: j.base || '', baseN: j.baseN || '', total: j.total || 0, sent: j.sent || 0, ok: !!j.ok, err: j.err || '', size: j.size || '', pc: j.pc || 'PC', items: big ? '[]' : items, els: big ? null : els, ask: j.ask ? JSON.stringify(j.ask) : null, corto: big }; }
+  return { id: j.id, t: j.t, src: j.src || '', dis: j.dis || '', base: j.base || '', baseN: j.baseN || '', total: j.total || 0, sent: j.sent || 0, ok: !!j.ok, err: j.err || '', size: j.size || '', pc: j.pc || 'PC', by: j.by || '', items: big ? '[]' : items, els: big ? null : els, ask: j.ask ? JSON.stringify(j.ask) : null, corto: big }; }
 async function histUp(j) { try { if (S.app.db) await S.app.db.doc(histPath(`/${j.id}`)).set(histDoc(j)); } catch (e) { } }
 function histMerge(remote) { const have = new Map((S.hist || []).map(j => [j.id, j]));
-  for (const r of remote) { if (have.has(r.id)) continue; let items = [], els = null, ask = null; try { items = JSON.parse(r.items || '[]'); els = r.els ? JSON.parse(r.els) : null; ask = r.ask ? JSON.parse(r.ask) : null; } catch (e) { } have.set(r.id, { ...r, items, els, ask, _remoto: true }); }
+  for (const r of remote) { if (have.has(r.id)) { const l = have.get(r.id); if (r.by && l.by !== r.by) l.by = r.by; continue; } let items = [], els = null, ask = null; try { items = JSON.parse(r.items || '[]'); els = r.els ? JSON.parse(r.els) : null; ask = r.ask ? JSON.parse(r.ask) : null; } catch (e) { } have.set(r.id, { ...r, items, els, ask, _remoto: true }); }
   S.hist = [...have.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 300); if (!$('t-historial').classList.contains('hide')) renderHist(); }
 async function histSync() { if (!S.app.db) return; try { const sn = await S.app.db.collection(histPath()).get(); histMerge(sn.docs.map(d => d.data()));
     const mine = new Set(sn.docs.map(d => d.id)); for (const j of (S.hist || []).filter(j => !j._remoto && !mine.has(j.id)).slice(0, 50)) histUp(j); } catch (e) { } }
@@ -959,7 +965,7 @@ window.pcLocalPrint = async job => {
   const items = (job.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: job.by || '', n: 1, ...(els ? { _els: els } : {}) })));
   if (!items.length) return { ok: false, err: 'sin etiquetas' };
   const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
-  const r = await printList(list, { label: 'Validador (esta PC)', base: job.base ? { base: job.base, baseN: job.baseN || '' } : null }); return r || { ok: false, err: 'no se imprimió' }; };
+  const r = await printList(list, { label: 'Validador (esta PC)', by: job.by || S.cfg.who || '', base: job.base ? { base: job.base, baseN: job.baseN || '' } : null }); return r || { ok: false, err: 'no se imprimió' }; };
 
 
 // ---------------- PDF de prueba: lo que saldría en la impresora, sacado del mismo ZPL ----------------
@@ -1208,7 +1214,7 @@ const STK = ['w', 'h', 'across', 'gap', 'ml', 'head', 'dx', 'dy'], STG = ['w', '
 const tamN = v => Math.round((+v || 0) * 100) / 100;
 const tamSig = it => [nameFix(it.name), tamN(it.w), tamN(it.h), tamN(it.across || 1)].join('|');
 const tamGeo = (a, b) => STG.every(k => Math.abs((+(a[k] ?? (k === 'across' ? 1 : 0)) || 0) - (+(b[k] ?? (k === 'across' ? 1 : 0)) || 0)) < 0.011);
-const tamClean = it => { const o = { name: (nameFix(String(it && it.name || '').trim()) || 'Tamaño').slice(0, 60), t: +(it && it.t) || 0 }; for (const k of STK) if (it && it[k] != null && it[k] !== '' && !isNaN(+it[k])) o[k] = +it[k]; return o; };
+const tamClean = it => { const o = { name: (nameFix(String(it && it.name || '').trim()) || 'Tamaño').slice(0, 60), t: +(it && it.t) || 0 }; for (const k of STK) if (it && it[k] != null && it[k] !== '' && !isNaN(+it[k])) o[k] = +it[k]; if (it && it.by) o.by = String(it.by).slice(0, 60); return o; };
 const tamFree = (list, nm) => { if (!list.some(x => x.name === nm)) return nm; for (let i = 2; ; i++) { const n = `${nm} (${i})`; if (!list.some(x => x.name === n)) return n; } };
 function tamDelMerge(a, b) { const m = new Map(); for (const d of [...(a || []), ...(b || [])]) { if (!d || !d.s) continue; const o = m.get(String(d.s)); if (!o || (+d.t || 0) > o.t) m.set(String(d.s), { s: String(d.s), t: +d.t || 0 }); } return [...m.values()].sort((x, y) => y.t - x.t).slice(0, 300); }
 function tamMerge(local, ldel, remote, rdel, sameEv, syncT) {
@@ -1227,7 +1233,7 @@ async function tamSync(doc) { // doc: lo que hay en la nube del evento (undefine
   try { if (doc === undefined) { const r = S.app.db.doc(evP('tamanos')); let sn; try { sn = await r.get({ source: 'server' }); } catch (e) { sn = await r.get(); } doc = sn.exists ? dec(sn.data()) : null; }
     const sy = S.cfg.tamSync || {}, m = tamMerge(S.cfg.stocks, S.cfg.tamDel, doc && Array.isArray(doc.items) ? doc.items : null, doc && doc.del, sy.ev === S.cfg.team, +sy.t || 0);
     S.cfg.stocks = m.items; S.cfg.tamDel = m.del; S.cfg.tamSync = { ev: S.cfg.team, t: Date.now() }; S.ev.tamReady = true; save(true);
-    if (m.push) await S.app.db.doc(evP('tamanos')).set({ items: m.items, del: m.del, t: Date.now(), dev: evDev(), de: S.pcName || 'PC' });
+    if (m.push) await S.app.db.doc(evP('tamanos')).set({ items: m.items, del: m.del, t: Date.now(), dev: evDev(), de: S.cfg.who || S.pcName || 'PC' });
   } catch (e) { msg('No se pudo guardar en la nube del evento: ' + e.message, 'bad'); }
   try { stocksUI(); } catch (e) { } tamFix(); }
 // Una vez por PC: el tamaño con las medidas que hoy imprime bien guarda también su posición; si la lista está vacía, se agrega.
@@ -1246,7 +1252,7 @@ function useStock(name) { const s = S.cfg.stocks.find(x => x.name === name); if 
 $('stSel').onchange = () => useStock($('stSel').value); $('pStock').onchange = () => useStock($('pStock').value);
 $('stSave').onclick = async () => { const c = S.cfg, nm = String(await ask('Nombre para este tamaño', `${tamN(c.w)} × ${tamN(c.h)} mm · ${c.across || 1} por fila`) || '').trim(); if (!nm) return;
   const old = S.cfg.stocks.filter(s => s.name === nm); if (old.length && !(await ask(`Ya hay un tamaño “${nm}”. ¿Reemplazarlo?`))) return; const now = Date.now();
-  await tamChange([...S.cfg.stocks.filter(s => s.name !== nm), { name: nm, ...Object.fromEntries(STK.map(k => [k, +c[k]])), t: now }], old.map(x => ({ s: tamSig(x), t: now - 1 })));
+  await tamChange([...S.cfg.stocks.filter(s => s.name !== nm), { name: nm, ...Object.fromEntries(STK.map(k => [k, +c[k]])), t: now, by: S.cfg.who || '' }], old.map(x => ({ s: tamSig(x), t: now - 1 })));
   msg(`Guardado: ${nm} (queda en esta PC para otros eventos${evOn() ? ' y en los equipos de este evento' : ''}).`, 'ok'); };
 $('stRen').onclick = async () => { const old = $('stSel').value; if (!old) return; const nm = String(await ask(`Nuevo nombre para “${old}”`, old) || '').trim(); if (!nm || nm === old) return;
   if (S.cfg.stocks.some(s => s.name === nm)) return msg(`Ya hay un tamaño “${nm}”.`, 'bad'); const now = Date.now();
@@ -1278,7 +1284,7 @@ function renderHist() {
   const q = $('hq').value.trim().toUpperCase(), cur = curBase(), all = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + (j.baseN || '') + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
   const rows = cur && !S.histAll ? all.filter(j => j.base === cur) : all, otras = all.filter(j => j.base !== cur).length, bn = (baseTag().base === cur ? baseTag().baseN : '') || 'esta base';
   $('hBase').innerHTML = !cur ? 'Sin base elegida: se ven todas las impresiones.' : S.histAll ? `Se ven todas las bases. <a href="#" data-hall="0">Ver solo las de “${esc(bn)}”</a>` : `Solo lo impreso con “${esc(bn)}”.${otras ? ` Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-hall="1">Verlas también</a>` : ''}`;
-  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(j.src)}${j.pc || (!cur || S.histAll) ? `<div class="muted small">${esc(j.pc || '')}${!cur || S.histAll ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
+  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(j.by)}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}${j.pc || (!cur || S.histAll) ? `<div class="muted small">${j.pc ? 'equipo ' + esc(j.pc) : ''}${!cur || S.histAll ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
     <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${cur && !S.histAll && (S.hist || []).length ? 'No hay impresiones con esta base.' : 'Aún no hay impresiones.'}</td></tr>`;
 }
@@ -1301,7 +1307,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
-  cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
+  cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (!String(S.cfg.who || '').trim()) setTimeout(() => setWhoPc(true), 800); if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();
