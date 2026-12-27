@@ -1,6 +1,6 @@
 {
-  "versionCode": 104,
-  "versionName": "9.6.12",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.6.12/validador.apk",
-  "notas": "App 9.6.12: aviso de la cámara completo"
+  "versionCode": 105,
+  "versionName": "9.7.0",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.0/validador.apk",
+  "notas": "App 9.7.0 y PC 2.4.0: mismo diseño y ajustes en teléfono y PC; el Auth recuerda designator y tienda"
 }
