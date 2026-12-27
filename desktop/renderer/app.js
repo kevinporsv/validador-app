@@ -478,6 +478,17 @@ $('apList').onchange = () => { const on = [...$('apList').querySelectorAll('inpu
 $('apAll').onclick = () => { $('fArea').value = ''; renderTable(); areaList(); };
 $('apNone').onclick = () => { $('fArea').value = '-'; $('apList').querySelectorAll('input').forEach(x => x.checked = false); renderTable(); };
 document.addEventListener('click', e => { document.querySelectorAll('.apick').forEach(d => { if (d.open && !d.contains(e.target)) d.open = false; }); });
+// Los menús se abren junto a su botón pero siempre dentro de la ventana (antes ensanchaban la pantalla y quedaban cortados)
+function apAcomoda(d) { const b = d.querySelector('.apbox'), s = d.querySelector('summary'); if (!d.open || !b || !s) return;
+  b.classList.add('fijo'); b.style.maxHeight = 'none'; const r = s.getBoundingClientRect(), W = document.documentElement.clientWidth, H = window.innerHeight, m = 8, top0 = (document.querySelector('header.top') || s).getBoundingClientRect().bottom;
+  if (r.bottom < top0 || r.top > H) { d.open = false; return; }
+  b.style.width = Math.min(340, W - 2 * m) + 'px'; const h = Math.min(b.scrollHeight + 2, 380), abajo = H - r.bottom - 4 - m, arriba = r.top - 4 - top0 - 4;
+  const sube = abajo < Math.min(h, 200) && arriba > abajo, alto = Math.max(120, Math.min(h, sube ? arriba : abajo)); b.style.maxHeight = alto + 'px';
+  b.style.left = Math.max(m, Math.min(r.left, W - m - b.offsetWidth)) + 'px'; b.style.top = (sube ? r.top - 4 - Math.min(alto, b.offsetHeight) : r.bottom + 4) + 'px'; }
+const apTodos = () => document.querySelectorAll('details.apick[open]').forEach(apAcomoda);
+document.querySelectorAll('details.apick').forEach(d => d.addEventListener('toggle', () => apAcomoda(d)));
+window.addEventListener('resize', apTodos); document.addEventListener('scroll', e => { if (!(e.target.closest && e.target.closest('.apbox'))) apTodos(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.apick[open]').forEach(d => { d.open = false; d.querySelector('summary').focus(); }); });
 $('fSel').onchange = () => { const v = $('fSel').checked; S.items.forEach(i => { if (!i.hidden) i.sel = v; }); renderTable(); };
 $('porFila').onchange = () => { S.cfg.porFila = $('porFila').value; save(); $('qOpts').classList.toggle('hide', S.cfg.porFila === '1'); applyQty(); };
 $('qMax').oninput = () => { S.cfg.qMax = $('qMax').value; save(); applyQty(); }; $('qZero').onchange = () => { S.cfg.qZero = $('qZero').checked; save(); applyQty(); };

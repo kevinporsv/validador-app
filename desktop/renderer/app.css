@@ -178,7 +178,7 @@ main.tab{margin-left:var(--side)}
 #t-imprimir>.col{overflow:auto;padding-right:4px}
 #t-imprimir .card.grow{flex:none;min-height:0}
 #t-imprimir .tblwrap{flex:none;overflow:visible;max-height:none;min-height:0}
-#t-imprimir .tblwrap thead th{position:sticky;top:-14px;z-index:2;background:#f8fafc;box-shadow:0 1px 0 var(--line)}
+#t-imprimir .tblwrap thead th{position:sticky;top:0;z-index:2;background:#f8fafc;box-shadow:0 1px 0 var(--line)}
 /* Derecha: siempre a la vista, sin barra; solo la vista previa se desplaza y el botón Imprimir no se esconde */
 #t-imprimir>aside.side{width:330px;flex:none;overflow:hidden}
 #t-imprimir>aside.side>.card{flex:1;min-height:0;overflow:hidden}
@@ -238,3 +238,70 @@ main.tab{margin-left:var(--side)}
 kbd{font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--zone,#eef2f7);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--ink)}
 table.kb td{padding:7px 8px;vertical-align:middle}table.kb td:first-child{white-space:nowrap;width:1%}
 #pcJobs button{min-height:28px;padding:2px 8px;font-size:12px}#pcJobs td:last-child{white-space:nowrap;text-align:right}
+
+/* ===== Que todo quepa: ventanas chicas, zoom de Windows y textos largos ===== */
+/* Menús que se abren (Elegir áreas, Más opciones, Más): app.js los acomoda dentro de la ventana, sin empujar ni cortarse */
+.apbox.fijo{position:fixed;right:auto;z-index:75;overscroll-behavior:contain}
+.apbox .row{gap:8px}
+#apList{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}#apList label{min-width:0;overflow-wrap:anywhere}
+.row{min-width:0}.row>*{max-width:100%}.row>label.chk{min-height:38px}.row>span.small{align-self:center}
+.stage{place-items:safe center}
+button{overflow-wrap:break-word}
+/* Imprimir: la tabla nunca es más ancha que su tarjeta; códigos y descripciones largas bajan de renglón */
+#t-imprimir .tblwrap{container-type:inline-size;border-radius:10px}
+#tbl{table-layout:fixed}
+#tbl th:nth-child(1){width:38px!important}#tbl th:nth-child(2){width:32%}#tbl th:nth-child(4){width:86px}#tbl th:nth-child(5){width:64px!important}#tbl th:nth-child(6){width:92px!important}
+#tbl td{overflow-wrap:anywhere}
+@container (max-width:560px){
+  #tbl,#tbl tbody{display:block}
+  #t-imprimir #tbl thead{display:block;position:sticky;top:0;z-index:2}
+  #t-imprimir .tblwrap thead th{position:static;padding:8px 6px}
+  #tbl tr{display:grid;grid-template-columns:32px minmax(0,1fr) 62px 50px 78px;align-items:center;border-bottom:1px solid var(--line)}
+  #tbl tr>*{border-bottom:0;width:auto!important}
+  #tbl th:nth-child(3){display:none}
+  #tbl td{padding:5px 6px}
+  #tbl td:nth-child(1){grid-area:1/1}#tbl td:nth-child(2){grid-area:1/2}#tbl td:nth-child(4){grid-area:1/3}#tbl td:nth-child(5){grid-area:1/4}#tbl td:nth-child(6){grid-area:1/5}
+  #tbl td:nth-child(3){grid-area:2/2/3/-1;color:var(--mute);font-size:13px;padding-top:0}#tbl td:nth-child(3):empty{display:none}
+  #tbl td[colspan]{grid-area:1/1/2/-1}
+  #tbl td input[type=number]{width:100%}
+}
+/* Panel derecho: si la ventana es baja se desplaza lo de arriba; el total y los botones de imprimir quedan siempre a la vista */
+#t-imprimir>aside.side>.card{overflow-y:auto;overflow-x:hidden}
+#t-imprimir>aside.side>.card>*{flex-shrink:0}
+#t-imprimir #prev{flex-shrink:1}
+.prnfoot{position:sticky;bottom:-14px;margin:0 -14px -14px;padding:8px 14px 14px;background:var(--card);z-index:3}
+#bInfo:empty{display:none}
+/* Diseño: el código de prueba no ensancha la pantalla */
+#dTry{width:260px}
+/* Historial: columnas medidas; los botones pasan al renglón de abajo si no caben */
+#hTbl{table-layout:fixed}#hTbl td{overflow-wrap:anywhere}#hTbl td button{white-space:nowrap}
+#hTbl th:nth-child(1){width:104px}#hTbl th:nth-child(3){width:16%}#hTbl th:nth-child(4){width:84px}#hTbl th:nth-child(5){width:18%}#hTbl th:nth-child(6){width:326px!important}
+#hTbl td .row{gap:6px}#hTbl td button{padding:6px 11px;font-size:13px;min-height:34px}
+@media (max-width:1500px){#hTbl td .row{flex-wrap:wrap!important}#hTbl th:nth-child(6){width:206px!important}}
+@media (max-width:920px){#hTbl th:nth-child(6){width:122px!important}#hTbl th:nth-child(1){width:88px}#hTbl th:nth-child(4){width:76px}}
+/* Pantallas de ajustes: la tarjeta no queda pegada a la barra de desplazamiento */
+.col.narrow{padding-right:6px}
+.grid4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.grid4>*{justify-content:flex-end}
+.mini td{overflow-wrap:anywhere}
+/* Inicio de sesión: si no cabe a lo alto se puede bajar hasta “Entrar” */
+#login{overflow:auto;place-items:safe center}
+@media (max-height:760px){#login{padding:12px 20px}#login form{padding:16px 22px;gap:7px}#login .lg-logo{width:46px;height:46px}#login input{min-height:40px;font-size:16px}#login form>p.muted{font-size:13px}}
+/* Cuadros emergentes */
+dialog{min-width:min(420px,calc(100vw - 32px));max-width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}
+#zplDlg{width:min(720px,calc(100vw - 32px))}#zplTxt{max-height:calc(100vh - 190px)}
+#askTxt{overflow-wrap:anywhere;max-width:560px}#askIn{width:100%}
+.ses-menu{max-height:calc(100vh - 76px);overflow:auto;overflow-wrap:anywhere}
+/* La app del teléfono dentro del programa ocupa lo que queda, también con un aviso arriba */
+#t-movil{overflow:hidden}#movilF{height:100%}
+.banner{flex-wrap:wrap}
+@media (max-width:1000px){
+  main.tab{padding:12px;gap:12px}
+  #t-imprimir>aside.side,#t-diseno>aside.side{width:278px}
+  #t-imprimir .srcs{grid-template-columns:repeat(2,minmax(0,1fr))}#t-imprimir .srcs button{min-height:0;padding:8px 12px}
+}
+@media (max-height:640px){
+  .card{padding:12px}.col,.side{gap:10px}
+  #t-imprimir #prev{min-height:84px}
+  .prnfoot{margin:0 -12px -12px;bottom:-12px;padding:6px 12px 12px}.prnfoot button.big{min-height:44px;font-size:16px;margin:6px 0}
+  #t-imprimir aside.side .row:first-child label{flex-direction:row;align-items:center;gap:8px}#t-imprimir aside.side .row:first-child label select{flex:1 1 0;min-width:0;order:2}
+}
