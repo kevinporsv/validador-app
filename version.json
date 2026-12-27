@@ -1,6 +1,6 @@
 {
-  "versionCode": 105,
-  "versionName": "9.7.0",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.0/validador.apk",
-  "notas": "App 9.7.0 y PC 2.4.0: mismo diseño y ajustes en teléfono y PC; el Auth recuerda designator y tienda"
+  "versionCode": 106,
+  "versionName": "9.7.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.1/validador.apk",
+  "notas": "App 9.7.1 y PC 2.4.1: el historial de la PC se filtra por la base elegida"
 }
