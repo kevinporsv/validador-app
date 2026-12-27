@@ -357,7 +357,13 @@ async function send(data) {
 async function histAdd(job) { job.pc = job.pc || S.pcName || 'PC'; S.hist = S.hist || []; S.hist.unshift(job); histUp(job); if (S.hist.length > 300) S.hist.length = 300; if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist)); if (!$('t-historial').classList.contains('hide')) renderHist(); }
 function packItems(list) { const m = new Map(); for (const it of list) { const k = [it.c, it.d, it.loc, it.q, it.qd || '', it.serie || ''].join('\u0001'); const v = m.get(k); if (v) v.n++; else m.set(k, { c: it.c, d: it.d || '', loc: it.loc || '', q: it.q ?? '', sku: it.sku || '', by: it.by || '', qd: it.qd || '', img: it.img || '', serie: it.serie || '', n: 1 }); } return [...m.values()]; }
 
-async function printList(list, { onDone, label } = {}) {
+// La base de cada impresión: el inventario de los registros (si vienen de la app) o la base elegida en esta PC
+function baseTag() { const v = S.src === 'app' && S.app.inv ? 'inv:' + S.app.inv : (S.cfg.baseSel || '');
+  if (v.startsWith('inv:')) { const m = (S.app.invs || []).find(i => i.id === v.slice(4)); return { base: v, baseN: m ? (m.nombre || m.id) : v.slice(4) }; }
+  if (v === 'xls' && S.baseLocal) return { base: 'xls:' + S.baseLocal.name, baseN: 'Excel: ' + S.baseLocal.name };
+  return { base: '', baseN: '' }; }
+const curBase = () => { const v = S.cfg.baseSel || ''; return v.startsWith('inv:') ? v : v === 'xls' && S.baseLocal ? 'xls:' + S.baseLocal.name : ''; };
+async function printList(list, { onDone, label, base } = {}) {
   const c = S.cfg; if (!list.length) return msg('No hay etiquetas seleccionadas.', 'bad');
   if (c.con === 'usb' && !c.name && X) { showTab('impresora'); return msg('Primero elige la impresora (pestaña Impresora).', 'bad'); }
   await Promise.all([...new Set(list.map(designFor))].map(preloadImgs));
@@ -365,7 +371,7 @@ async function printList(list, { onDone, label } = {}) {
   const prog = $('prog'), bar = prog.firstElementChild; prog.classList.remove('hide'); S.stop = false;
   const btn = $('goPrint'); btn.textContent = 'Detener'; btn.onclick = () => { S.stop = true; };
   let sent = 0, ok = false, err = '', done = 0; if (c.con === 'pdf') S.pdfBuf = [];
-  const ser = usesSerie(list), d0 = designFor(list[0]);
+  const ser = usesSerie(list), d0 = designFor(list[0]), bt = base && base.base ? base : baseTag();
   try {
     for (let i = 0; i < rows.length; i += batch) {
       if (S.stop) { err = 'detenido'; msg(`Detenido: se enviaron ${sent} de ${rows.length} filas.`, 'bad'); break; }
@@ -381,7 +387,7 @@ async function printList(list, { onDone, label } = {}) {
   finally {
     done = Math.min(list.length, sent * Math.max(1, +c.across || 1));
     if (ser && done) { S.cfg.serie = { ...(S.cfg.serie || {}), next: (+(S.cfg.serie || {}).next || 1) + done * (+(S.cfg.serie || {}).step || 1) }; save(); serieUI(); }
-    if (sent || err) histAdd({ id: uid(), t: Date.now(), src: label || srcLabel(), dis: d0 ? d0.name : '', disId: d0 ? d0.id : '', els: list.some(i => i.qd) ? null : (d0 ? JSON.parse(JSON.stringify(d0.els.map(({ _bb, _hid, ...e }) => e))) : null), total: list.length, sent: done, ok, err, items: packItems(list), size: `${c.w}×${c.h}`, ask: S.askVals || null });
+    if (sent || err) histAdd({ id: uid(), t: Date.now(), src: label || srcLabel(), dis: d0 ? d0.name : '', disId: d0 ? d0.id : '', els: list.some(i => i.qd) ? null : (d0 ? JSON.parse(JSON.stringify(d0.els.map(({ _bb, _hid, ...e }) => e))) : null), total: list.length, sent: done, ok, err, items: packItems(list), size: `${c.w}×${c.h}`, ask: S.askVals || null, base: bt.base, baseN: bt.baseN });
     setTimeout(() => prog.classList.add('hide'), 1200); bar.style.width = '0'; btn.textContent = 'Imprimir'; btn.onclick = doPrint; refreshTotals();
   }
   if (c.con === 'pdf' && S.pdfBuf && S.pdfBuf.length) await pdfPrueba(S.pdfBuf.join(''), c);
@@ -683,7 +689,7 @@ async function pcRecvRun() {
     const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
     if (!list.length) throw new Error('sin etiquetas');
     msg(`Imprimiendo lo que mandó ${j.by || 'un teléfono'} (${list.length})…`);
-    const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: `Teléfono: ${j.by || 'sin nombre'}` }));
+    const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: `Teléfono: ${j.by || 'sin nombre'}`, base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }));
     await ref.set(r && r.ok ? { estado: 'impreso', impT: Date.now() } : { estado: 'error', err: (r && r.err) || 'no se imprimió' }, { merge: true });
   } catch (e) { try { await ref.set({ estado: 'error', err: e.message || String(e) }, { merge: true }); } catch (x) { } }
   S.jobBusy = false; setTimeout(pcRecvRun, 300);
@@ -782,6 +788,7 @@ function baseUI() { const sel = $('bSel'), cur = S.cfg.baseSel || '';
   $('bBod').innerHTML = '<option value="">Todas (suma)</option>' + bods.map(b => `<option value="${esc(b.pre || '_')}">${esc(b.b)}</option>`).join('');
   $('bBod').value = S.cfg.baseBod || ''; $('bBodL').classList.toggle('hide', bods.length < 2);
   $('bInfo').dataset.ex = bods.length === 1 ? `Existencias: ${bods[0].b}` : bods.length > 1 ? `Existencias: ${S.cfg.baseBod ? (bods.find(b => (b.pre || '_') === S.cfg.baseBod) || {}).b || '' : 'suma de ' + bods.length + ' bodegas'}` : 'Sin base de existencias';
+  try { if (!$('t-historial').classList.contains('hide')) renderHist(); } catch (e) { }
   $('bInfo').textContent = S.base.size ? `${[...S.base.values()].filter(v => v._src !== 'xls').length.toLocaleString('es')} códigos en la base${cur.startsWith('inv:') && $('bInfo').dataset.ex ? ' · ' + $('bInfo').dataset.ex : ''}` : ''; }
 async function baseSelect(v, bod) {
   if (v === '__con') { if (!(await fbReady())) { msg('No se pudo conectar. Revisa el código de equipo en “Conexión con la app”.', 'bad'); } baseUI(); return; }
@@ -864,7 +871,7 @@ document.addEventListener('click', e => { if ($('sesBox').open && !$('sesBox').c
 // ---------------- historial compartido (la PC lo guarda en la sesión; el teléfono y otras PC lo ven) ----------------
 const histPath = (p = '') => invPath('/_pc/historial' + p);
 function histDoc(j) { const items = JSON.stringify(j.items || []), els = j.els ? JSON.stringify(j.els) : null; const big = items.length + (els ? els.length : 0) > 800000;
-  return { id: j.id, t: j.t, src: j.src || '', dis: j.dis || '', total: j.total || 0, sent: j.sent || 0, ok: !!j.ok, err: j.err || '', size: j.size || '', pc: j.pc || 'PC', items: big ? '[]' : items, els: big ? null : els, ask: j.ask ? JSON.stringify(j.ask) : null, corto: big }; }
+  return { id: j.id, t: j.t, src: j.src || '', dis: j.dis || '', base: j.base || '', baseN: j.baseN || '', total: j.total || 0, sent: j.sent || 0, ok: !!j.ok, err: j.err || '', size: j.size || '', pc: j.pc || 'PC', items: big ? '[]' : items, els: big ? null : els, ask: j.ask ? JSON.stringify(j.ask) : null, corto: big }; }
 async function histUp(j) { try { if (S.app.db) await S.app.db.doc(histPath(`/${j.id}`)).set(histDoc(j)); } catch (e) { } }
 function histMerge(remote) { const have = new Map((S.hist || []).map(j => [j.id, j]));
   for (const r of remote) { if (have.has(r.id)) continue; let items = [], els = null, ask = null; try { items = JSON.parse(r.items || '[]'); els = r.els ? JSON.parse(r.els) : null; ask = r.ask ? JSON.parse(r.ask) : null; } catch (e) { } have.set(r.id, { ...r, items, els, ask, _remoto: true }); }
@@ -912,7 +919,7 @@ window.pcLocalPrint = async job => {
   const items = (job.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: job.by || '', n: 1, ...(els ? { _els: els } : {}) })));
   if (!items.length) return { ok: false, err: 'sin etiquetas' };
   const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
-  const r = await printList(list, { label: 'Validador (esta PC)' }); return r || { ok: false, err: 'no se imprimió' }; };
+  const r = await printList(list, { label: 'Validador (esta PC)', base: job.base ? { base: job.base, baseN: job.baseN || '' } : null }); return r || { ok: false, err: 'no se imprimió' }; };
 
 
 // ---------------- PDF de prueba: lo que saldría en la impresora, sacado del mismo ZPL ----------------
@@ -1185,18 +1192,20 @@ $('prDel').onclick = async () => { const nm = $('prSel').value; if (!nm) return;
 document.querySelectorAll('input[name=modo]').forEach(r => r.onchange = () => { S.cfg.modo = r.value; save(); });
 // ---------------- historial ----------------
 function renderHist() {
-  const q = $('hq').value.trim().toUpperCase(), rows = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
-  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(j.src)}${j.pc ? `<div class="muted small">${esc(j.pc)}</div>` : ''}</td><td>${esc(j.dis || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
+  const q = $('hq').value.trim().toUpperCase(), cur = curBase(), all = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + (j.baseN || '') + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
+  const rows = cur && !S.histAll ? all.filter(j => j.base === cur) : all, otras = all.filter(j => j.base !== cur).length, bn = (baseTag().base === cur ? baseTag().baseN : '') || 'esta base';
+  $('hBase').innerHTML = !cur ? 'Sin base elegida: se ven todas las impresiones.' : S.histAll ? `Se ven todas las bases. <a href="#" data-hall="0">Ver solo las de “${esc(bn)}”</a>` : `Solo lo impreso con “${esc(bn)}”.${otras ? ` Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-hall="1">Verlas también</a>` : ''}`;
+  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(j.src)}${j.pc || (!cur || S.histAll) ? `<div class="muted small">${esc(j.pc || '')}${!cur || S.histAll ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(j.dis || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
     <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
-    <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">Aún no hay impresiones.</td></tr>';
+    <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${cur && !S.histAll && (S.hist || []).length ? 'No hay impresiones con esta base.' : 'Aún no hay impresiones.'}</td></tr>`;
 }
 function jobList(j, from = 0) { const out = []; for (const it of j.items) for (let i = 0; i < it.n; i++) out.push({ ...it, n: 1, _els: j.els || undefined, ask: j.ask || null }); return out.slice(from).map((it, i, a) => ({ ...it, idx: i + 1, tot: a.length })); }
 $('hTbl').onclick = async ev => { const b = ev.target.closest('[data-ha]'); if (!b) return; const j = (S.hist || []).find(x => x.id === b.closest('tr').dataset.h); if (!j) return;
-  if (b.dataset.ha === 're') { if (await ask(`¿Reimprimir las ${j.total} etiquetas del ${new Date(j.t).toLocaleString('es-SV')}?`)) printList(jobList(j), { label: 'Reimpresión: ' + j.src }); }
-  if (b.dataset.ha === 'rest') printList(jobList(j, j.sent), { label: 'Lo que faltó: ' + j.src });
+  if (b.dataset.ha === 're') { if (await ask(`¿Reimprimir las ${j.total} etiquetas del ${new Date(j.t).toLocaleString('es-SV')}?`)) printList(jobList(j), { label: 'Reimpresión: ' + j.src, base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }); }
+  if (b.dataset.ha === 'rest') printList(jobList(j, j.sent), { label: 'Lo que faltó: ' + j.src, base: j.base ? { base: j.base, baseN: j.baseN || '' } : null });
   if (b.dataset.ha === 'load') { S.src = 'hist'; document.querySelectorAll('.srcs button').forEach(x => x.classList.remove('on')); document.querySelectorAll('.card.src').forEach(c => c.classList.add('hide')); setItems(j.items.map(it => ({ ...it }))); showTab('imprimir'); msg(`Cargadas las etiquetas de la impresión del ${new Date(j.t).toLocaleString('es-SV')}: elige cuáles y toca Imprimir.`, 'ok'); }
 };
-$('hq').oninput = renderHist;
+$('hq').oninput = renderHist; $('hBase').onclick = e => { const a = e.target.closest('[data-hall]'); if (!a) return; e.preventDefault(); S.histAll = a.dataset.hall === '1'; renderHist(); };
 $('hClear').onclick = async () => { if (!(await ask('¿Borrar todo el historial de impresiones?'))) return; S.hist = []; if (X) X.guardar('historial', []); else localStorage.setItem('historial', '[]'); renderHist(); };
 // ---------------- guardar como PDF ----------------
 $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) return; if (!(await askBefore(list))) return; list = labelsList(); const c = S.cfg;

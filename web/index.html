@@ -467,7 +467,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   </div>
   <div class="card" id="phCard">
     <h3 style="font-size:20px;margin:0">Historial de impresiones de la PC</h3>
-    <p class="small" style="margin:0">Lo que se imprimió en el programa de la PC con esta sesión. Puedes mandarlo a imprimir otra vez en la PC.</p>
+    <p class="small" style="margin:0">Lo que se imprimió en el programa de la PC con la base (inventario) elegida arriba. Puedes mandarlo a imprimir otra vez en la PC.</p>
     <div class="row"><input id="phQ" placeholder="Buscar código" style="flex:1"><button type="button" id="phLoad">Actualizar</button></div>
     <div id="phList"><p class="small">Toca Actualizar.</p></div>
   </div>
@@ -1015,7 +1015,7 @@ async function listInvs(){
 
 async function selectInv(id){
   const meta=S.invs.find(i=>i.id===id); if(!meta) return;
-  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); status(`Cargando "${meta.nombre}"…`);
+  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
   S.metaLoaded=JSON.stringify([meta.creado,meta.stockCreado||0]);
   let rows=null; const ck='rows:'+id+':'+meta.creado;
   rows=await IDB.get(ck);
@@ -2687,6 +2687,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.1','El historial de la PC muestra solo lo impreso con la base elegida arriba, igual en la PC. Las impresiones de antes no tienen base guardada: se ven con “Verlas también”.'],
   ['9.7.0','El teléfono y la PC con la misma sesión usan el mismo diseño de etiqueta, el mismo tamaño y las mismas opciones (Más › Sincronizar). Al iniciar sesión solo se piden el Auth, el CCode y tu nombre: el designator y la tienda quedan guardados con el Auth desde la primera vez.'],
   ['9.6.12','El aviso de la cámara se ve completo (hasta dos líneas y más corto).'],
   ['9.6.11','Con Barras+Texto, si la cámara lee algo que no es un código o no está en la base, ahora lo avisa en pantalla.'],
@@ -3084,12 +3085,12 @@ const PC_PATH='inventarios/_pc';
 async function pcSend(items,total){
   if(EN_PC){ // Dentro del programa de la PC: se imprime directo en la impresora de esta PC
     const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1)})); if(!lst.length){ status('Las imágenes se imprimen desde Imprimir › Etiqueta suelta.','bad'); return false; }
-    const c=prCfg(); try{ const r=await pcAsk('imprimir',{items:lst,by:$('who').value||'',els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null}); if(r&&r.ok){ status(`✓ ${total} etiquetas impresas en esta PC.`,'ok'); prSound('done'); return true; } status('No se imprimió: '+((r&&r.err)||'revisa la impresora en la pestaña Impresora'),'bad'); return false; }catch(e){ status('No se imprimió: '+(e.message||e),'bad'); return false; } }
+    const c=prCfg(); try{ const r=await pcAsk('imprimir',{items:lst,by:$('who').value||'',els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()}); if(r&&r.ok){ status(`✓ ${total} etiquetas impresas en esta PC.`,'ok'); prSound('done'); return true; } status('No se imprimió: '+((r&&r.err)||'revisa la impresora en la pestaña Impresora'),'bad'); return false; }catch(e){ status('No se imprimió: '+(e.message||e),'bad'); return false; } }
   if(!S.db){ status('Sin conexión a la nube: no se puede mandar a la PC.','bad'); return false; }
   const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),q:(()=>{ const ks=S.ix?S.ix.byKey.get(E.key(i.c)):null; const r=ks&&ks.length?S.ix.rows[ks[0]]:null; return r?.q??''; })()}));
   if(!lst.length){ status('Las imágenes se imprimen solo con impresora directa, no por la PC.','bad'); return false; }
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6), c=prCfg();
-  const job={id,t:Date.now(),by:$('who').value||'',estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null};
+  const job={id,t:Date.now(),by:$('who').value||'',estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set(job); }catch(e){ status('No se pudo mandar a la PC: '+(e.message||e),'bad'); return false; }
   status(`${total} etiquetas mandadas a la PC. Esperando que las imprima…`,'ok'); prSound('sent'); pcWatch(id,total); return true; }
 async function pcWatch(id,total){ const t0=Date.now(); let last='';
@@ -3175,18 +3176,22 @@ S.phHist=[];
 async function phLoad(){ const box=$('phList'); if(!S.db){ box.innerHTML='<p class="small">Sin conexión a la nube.</p>'; return; } box.innerHTML='<p class="small">Cargando…</p>';
   try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/historial`).get(),12000,'tiempo'); S.phHist=sn.docs.map(d=>d.data()).sort((a,b)=>(b.t||0)-(a.t||0)).slice(0,100); phRender(); }
   catch(e){ box.innerHTML=`<p class="small">No se pudo leer: ${esc(e.message||e)}</p>`; } }
-function phRender(){ const q=E.key($('phQ').value||''), box=$('phList');
-  const rows=S.phHist.map((j,i)=>{ let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{} return {j,i,it}; }).filter(x=>!q||x.it.some(o=>E.key(o.c||'').includes(q)));
-  box.innerHTML=rows.length?rows.map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
+// La base de cada impresión es el inventario elegido cuando se imprimió (las de antes de la 9.7.1 no la tienen)
+function phBase(){ return S.cur?{base:'inv:'+S.cur,baseN:(S.meta&&S.meta.nombre)||''}:{base:'',baseN:''}; }
+function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.cur?'inv:'+S.cur:'';
+  const all=S.phHist.map((j,i)=>{ let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{} return {j,i,it}; }).filter(x=>!q||x.it.some(o=>E.key(o.c||'').includes(q)));
+  const rows=cur&&!S.phAll?all.filter(x=>x.j.base===cur):all, otras=all.length-all.filter(x=>x.j.base===cur).length;
+  const nota=!cur?'':S.phAll?`<p class="small" style="margin:0">Se ven todas las bases. <a href="#" data-phall="0">Ver solo las de “${esc((S.meta&&S.meta.nombre)||'esta base')}”</a></p>`:otras?`<p class="small" style="margin:0">Solo lo impreso con “${esc((S.meta&&S.meta.nombre)||'esta base')}”. Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-phall="1">Verlas también</a></p>`:'';
+  box.innerHTML=nota+(rows.length?rows.map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(j.err||'incompleto')}</span></div>
-    <span class="small">${esc(j.pc||'PC')} · ${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(j.dis)}`:''}</span>
+    <span class="small">${esc(j.pc||'PC')} · ${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(j.dis)}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''}</span>
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
-    ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):'<p class="small">No hay impresiones de la PC con esta sesión.</p>'; }
+    ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):`<p class="small">${cur&&!S.phAll&&S.phHist.length?'No hay impresiones de la PC con esta base.':'No hay impresiones de la PC con esta sesión.'}</p>`); }
 $('phLoad').onclick=phLoad; $('phQ').oninput=phRender;
-$('phList').onclick=async e=>{ const b=e.target.closest('[data-ph]'); if(!b) return; const j=S.phHist[+b.dataset.ph]; if(!j) return; let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{}
+$('phList').onclick=async e=>{ const a=e.target.closest('[data-phall]'); if(a){ e.preventDefault(); S.phAll=a.dataset.phall==='1'; phRender(); return; } const b=e.target.closest('[data-ph]'); if(!b) return; const j=S.phHist[+b.dataset.ph]; if(!j) return; let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{}
   const total=it.reduce((a,o)=>a+(+o.n||1),0); if(!await ask(`¿Mandar a la PC las ${total} etiquetas impresas el ${new Date(j.t).toLocaleString('es-SV')}? Salen con el mismo diseño.`)) return;
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set({id,t:Date.now(),by:$('who').value||lsGet('who','')||'',estado:'pendiente',items:it.map(o=>({c:String(o.c||''),d:o.d||'',loc:o.loc||'',q:o.q??'',n:Math.max(1,+o.n||1)})),pcEls:j.els||null,de:'historial'}); status(`${total} etiquetas mandadas a la PC.`,'ok'); pcWatch(id,total); }
+  try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set({id,t:Date.now(),by:$('who').value||lsGet('who','')||'',estado:'pendiente',items:it.map(o=>({c:String(o.c||''),d:o.d||'',loc:o.loc||'',q:o.q??'',n:Math.max(1,+o.n||1)})),pcEls:j.els||null,de:'historial',base:j.base||'',baseN:j.baseN||''}); status(`${total} etiquetas mandadas a la PC.`,'ok'); pcWatch(id,total); }
   catch(err){ status('No se pudo mandar: '+(err.message||err),'bad'); } };
 window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/phist'&&!S.phHist.length) phLoad(); });
 if(EN_PC){ $('phCard').classList.add('hide'); const o=document.querySelector('#prConn option[value="pc"]'); if(o) o.textContent='Esta PC (la impresora de Validador Etiquetas)'; document.documentElement.classList.add('en-pc'); }
