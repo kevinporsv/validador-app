@@ -32,8 +32,10 @@ function ask(t, def) {
 const LM = { w: 50.01, h: 25.02, across: 2, gap: 2.56, ml: 2.01, head: 104, dpi: 203, dx: 0, dy: 0, md: 0, pr: 4, fill: true };
 const DEF_CFG = { con: 'usb', name: '', ip: '192.168.1.104', port: 9100, ...LM, dis: '', porFila: '1', team: '', fbCfg: '', fbMark: true, fbBase: true, qZero: true };
 
+// Nombres viejos que mencionaban LabelMatrix se muestran con el nombre nuevo (no cambia cómo imprime)
+const nameFix = n => String(n ?? '').replace(/^Como LabelMatrix$/, 'Código arriba + barra').replace(/\s*\((?:como )?LabelMatrix\)/gi, '');
 const DEF_DESIGNS = () => [
-  { id: 'lm', name: 'Como LabelMatrix', els: [
+  { id: 'lm', name: 'Código arriba + barra', els: [
     { t: 'text', txt: '{c}', x: 1, y: 2.5, w: 48, pt: 12, al: 'c', lines: 1, fit: 1 },
     { t: 'bar', bcid: 'code128', txt: '{c}', x: 1, y: 8, w: 48, h: 10.9, al: 'c' }] },
   { id: 'qr', name: 'QR + código y descripción', els: [
@@ -51,7 +53,8 @@ async function loadAll() {
   const c = X ? await X.leer('ajustes') : JSON.parse(localStorage.getItem('ajustes') || 'null');
   S.cfg = { ...DEF_CFG, ...(c || {}) };
   const d = X ? await X.leer('disenos') : JSON.parse(localStorage.getItem('disenos') || 'null');
-  S.designs = Array.isArray(d) && d.length ? d : DEF_DESIGNS();
+  S.designs = Array.isArray(d) && d.length ? d : DEF_DESIGNS(); S.designs.forEach(x => { x.name = nameFix(x.name); });
+  if (Array.isArray(S.cfg.stocks)) S.cfg.stocks.forEach(x => { x.name = nameFix(x.name); }); if (Array.isArray(S.cfg.printers)) S.cfg.printers.forEach(x => { x.nombre = nameFix(x.nombre); });
   if (!S.designs.some(x => x.id === S.cfg.dis)) S.cfg.dis = S.designs[0].id;
   S.edit = S.cfg.dis;
 }
@@ -670,16 +673,17 @@ async function fbReady() { if (S.app.db) return true; await fbConnect(); return 
 async function shareDesign() { const d = cur(); if (!(await fbReady())) return msg('Primero conecta con la app.', 'bad');
   const rotOrCond = d.els.some(e => e.rot || (e.cond && e.cond.op));
   try { await S.app.db.doc(dsPath(`/${d.id}`)).set({ id: d.id, nombre: d.name, w: S.cfg.w, h: S.cfg.h, els: JSON.stringify(toPhone(d.els)), pc: JSON.stringify(d.els.map(({ _bb, _hid, ...e }) => e)), t: Date.now(), de: 'PC' });
-    msg(`✓ “${d.name}” ya está en los teléfonos (Imprimir › Diseño › Diseños compartidos).${rotOrCond ? ' Nota: el teléfono no gira elementos ni usa “mostrar solo si”.' : ''}`, 'ok'); shList(); } catch (e) { msg('No se pudo compartir: ' + e.message, 'bad'); } }
+    msg(`✓ “${d.name}” guardado en todos los equipos (en la app: Diseño de etiqueta › Diseños guardados).${rotOrCond ? ' Nota: el teléfono no gira elementos ni usa “mostrar solo si”.' : ''}`, 'ok'); shList(); } catch (e) { msg('No se pudo compartir: ' + e.message, 'bad'); } }
 async function shList() { const box = $('shList'); if (!S.app.db) { box.innerHTML = '<p class="muted">Conecta primero.</p>'; return; }
   try { const sn = await S.app.db.collection(dsPath()).get(); S.shared = sn.docs.map(x => x.data()).sort((a, b) => (b.t || 0) - (a.t || 0));
-    box.innerHTML = S.shared.length ? S.shared.map((x, i) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(x.nombre || 'Diseño')}</b> <span class="muted small">· ${esc(x.de || '')} · ${esc(x.w || '?')}×${esc(x.h || '?')} mm · ${new Date(x.t || 0).toLocaleDateString('es-SV')}</span></span><span class="row" style="flex-wrap:nowrap"><button type="button" data-sh="use" data-i="${i}">Traer a la PC</button><button type="button" data-sh="del" data-i="${i}">Quitar</button></span></div>`).join('') : '<p class="muted">Todavía no hay diseños compartidos.</p>';
+    box.innerHTML = S.shared.length ? S.shared.map((x, i) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(nameFix(x.nombre) || 'Diseño')}</b> <span class="muted small">· ${esc(x.de || '')} · ${esc(x.w || '?')}×${esc(x.h || '?')} mm · ${new Date(x.t || 0).toLocaleDateString('es-SV')}</span></span><span class="row" style="flex-wrap:nowrap"><button type="button" data-sh="use" data-i="${i}">Usar</button><button type="button" data-sh="ren" data-i="${i}">Renombrar</button><button type="button" data-sh="del" data-i="${i}">Borrar</button></span></div>`).join('') : '<p class="muted">Todavía no hay diseños guardados.</p>';
   } catch (e) { box.innerHTML = `<p class="muted">No se pudo leer: ${esc(e.message)}</p>`; } }
 $('shList').onclick = async ev => { const b = ev.target.closest('[data-sh]'); if (!b) return; const x = S.shared[+b.dataset.i]; if (!x) return;
   if (b.dataset.sh === 'use') { let els; try { els = x.pc ? JSON.parse(x.pc) : fromPhone(JSON.parse(x.els)); } catch (e) { return msg('El diseño compartido está dañado.', 'bad'); }
     const ex = S.designs.find(d => d.id === x.id); if (ex) { if (!(await ask(`Ya tienes “${ex.name}”. ¿Reemplazarlo con el compartido?`))) return; ex.els = els; ex.name = x.nombre || ex.name; } else S.designs.push({ id: x.id || uid(), name: x.nombre || 'Del teléfono', els });
     S.edit = x.id; save(); fillDesignSel(); showTab('diseno'); msg(`✓ Diseño “${x.nombre}” traído.${x.w && (+x.w !== +S.cfg.w || +x.h !== +S.cfg.h) ? ` Ojo: se hizo para ${x.w}×${x.h} mm y tu etiqueta es ${S.cfg.w}×${S.cfg.h} mm.` : ''}`, 'ok'); }
-  if (b.dataset.sh === 'del' && await ask(`¿Quitar “${x.nombre}” de los compartidos?`)) { await S.app.db.doc(dsPath(`/${x.id}`)).delete(); shList(); } };
+  if (b.dataset.sh === 'ren') { const nm = String(await ask('Nuevo nombre para el diseño', nameFix(x.nombre)) || '').trim(); if (!nm || nm === x.nombre) return; try { await S.app.db.doc(dsPath(`/${x.id}`)).set({ ...x, nombre: nm, t: Date.now() }); shList(); msg(`Renombrado: ${nm}.`, 'ok'); } catch (e) { msg('No se pudo renombrar: ' + e.message, 'bad'); } }
+  if (b.dataset.sh === 'del' && await ask(`¿Borrar el diseño guardado “${nameFix(x.nombre)}” en todos los equipos? El diseño que usas ahora no cambia.`)) { await S.app.db.doc(dsPath(`/${x.id}`)).delete(); shList(); } };
 $('shSend').onclick = shareDesign; $('dShare').onclick = shareDesign; $('shRefresh').onclick = async () => { if (await fbReady()) shList(); };
 // Impresiones que mandan los teléfonos: la PC las imprime y avisa al teléfono
 S.jobs = []; S.jobBusy = false; S.jobSeen = new Set();
@@ -731,6 +735,8 @@ $('pcRecv').onchange = () => { S.cfg.pcRecv = $('pcRecv').checked; save(); S.cfg
 // sesion guarda el designator y la tienda de este Auth y CCode. La impresora de cada PC y la base de cada bodega no se comparten.
 const EV_SEC = ['diseno', 'etiqueta', 'pc'];
 const EV_PCK = ['porFila', 'qZero', 'fbMark', 'fbBase'];
+const EV_ETQ = ['across', 'gap', 'ml', 'head', 'dpi', 'dx', 'dy', 'md', 'pr', 'fill', 'xMN', 'xMT', 'xMM', 'xTA', 'xPO'];
+const evEq = (a, b) => typeof a === 'number' || typeof b === 'number' ? Math.abs((+a || 0) - (+b || 0)) < 0.001 && (a == null) === (b == null) : String(a ?? '') === String(b ?? '');
 const EV_PCDEF = { porFila: '1', qZero: true, fbMark: true, fbBase: true };
 const EV_PCTXT = { porFila: 'etiquetas por código', qZero: 'existencia en cero', fbMark: 'marcar impresas', fbBase: 'usar la base del inventario' };
 S.ev = { unsub: null, team: '', sig: {}, applying: false, tSeen: {}, t: null, ready: false };
@@ -740,13 +746,13 @@ function evDev() { if (!S.cfg.evDev) S.cfg.evDev = 'p' + uid() + uid(); return S
 const evClean = els => (els || []).map(({ _bb, _hid, ...e }) => e);
 function evLocal() { const d = S.designs.find(x => x.id === S.cfg.dis) || S.designs[0];
   const pc = {}; EV_PCK.forEach(k => pc[k] = S.cfg[k] ?? EV_PCDEF[k]);
-  return { diseno: { id: d ? d.id : '', nombre: d ? d.name : '', pc: JSON.stringify(evClean(d ? d.els : [])) }, etiqueta: { w: +S.cfg.w, h: +S.cfg.h }, pc }; }
+  return { diseno: { id: d ? d.id : '', nombre: d ? d.name : '', pc: JSON.stringify(evClean(d ? d.els : [])) }, etiqueta: { w: +S.cfg.w, h: +S.cfg.h, ...Object.fromEntries(EV_ETQ.filter(k => S.cfg[k] != null && S.cfg[k] !== '').map(k => [k, S.cfg[k]])) }, pc }; }
 const evSig = o => JSON.stringify(o);
 function evQueue() { if (!evOn() || S.ev.applying || !S.ev.ready) return; clearTimeout(S.ev.t); S.ev.t = setTimeout(() => evPush(), 1500); }
 async function evPush(which, force) { if (!evOn() || !S.app.db) return 0; const L = evLocal(); let n = 0;
   for (const k of which || EV_SEC) { const s = evSig(L[k]); if (!force && S.ev.sig[k] === s) continue; let d = { ...L[k] };
     if (k === 'diseno') { if (!d.id) continue; let els = []; try { els = JSON.parse(d.pc); } catch (e) { }
-      d.els = JSON.stringify(toPhone(els)); d.usar = true; if (d.pc.length + d.els.length > 900000) { msg('El diseño es muy grande para pasarlo a los teléfonos: usa imágenes más pequeñas.', 'bad'); continue; } }
+      d.els = JSON.stringify(toPhone(els)); d.usar = true; d.opt = 'design'; if (d.pc.length + d.els.length > 900000) { msg('El diseño es muy grande para pasarlo a los teléfonos: usa imágenes más pequeñas.', 'bad'); continue; } }
     S.ev.sig[k] = s;
     try { await S.app.db.doc(evP(k)).set({ ...d, t: Date.now(), dev: evDev(), de: S.pcName || 'PC' }); n++; } catch (e) { S.ev.sig[k] = null; } }
   evUI(); return n; }
@@ -759,7 +765,8 @@ function evApply(id, d) { if (!d || d.dev === evDev()) return []; const ch = [];
         if (!x) { x = { id: did, name: d.nombre || 'Diseño del evento', els }; S.designs.push(x); } else if (!same) { x.els = els; if (d.nombre) x.name = d.nombre; }
         if (!same || S.cfg.dis !== did) { S.cfg.dis = did; S.edit = did; ch.push(`el diseño “${x.name}”`); } } }
     if (id === 'etiqueta') { let m = false; for (const k of ['w', 'h']) { const v = +d[k]; if (v > 0 && Math.abs(v - (+S.cfg[k] || 0)) > 0.2) { S.cfg[k] = Math.round(v * 100) / 100; m = true; } }
-      if (m) ch.push(`la etiqueta de ${S.cfg.w}×${S.cfg.h} mm`); }
+      if (m) ch.push(`la etiqueta de ${S.cfg.w}×${S.cfg.h} mm`);
+      let o = false; for (const k of EV_ETQ) { if (d[k] === undefined || d[k] === null) continue; if (!evEq(d[k], S.cfg[k])) { S.cfg[k] = d[k]; o = true; } } if (o) ch.push('las opciones de la etiqueta'); }
     if (id === 'pc') for (const k of EV_PCK) if (d[k] !== undefined && d[k] !== (S.cfg[k] ?? EV_PCDEF[k])) { S.cfg[k] = d[k]; ch.push(EV_PCTXT[k]); }
   } finally { S.ev.applying = false; }
   S.ev.sig[id] = evSig(evLocal()[id]); return ch; }
@@ -767,6 +774,11 @@ function evStop() { if (S.ev.unsub) S.ev.unsub(); S.ev.unsub = null; S.ev.team =
 function evStart() { if (!evOn() || !S.app.db) { evStop(); return; } if (S.ev.unsub && S.ev.team === S.cfg.team) return; evStop(); S.ev.team = S.cfg.team;
   S.ev.unsub = S.app.db.collection(evP()).onSnapshot(sn => { const have = new Map(sn.docs.map(x => [x.id, dec(x.data())])), ch = []; let de = '';
     for (const [id, d] of have) { if (!EV_SEC.includes(id)) continue; const t = +d.t || 0; if (t <= (S.ev.tSeen[id] || 0)) continue; S.ev.tSeen[id] = t; const c = evApply(id, d); if (c.length) { ch.push(...c); de = d.de || de; } }
+    const tam = have.get('tamanos');
+    if (!S.ev.ready) { const loc = Array.isArray(S.cfg.stocks) ? S.cfg.stocks : [], rem = tam && Array.isArray(tam.items) ? tam.items : null;
+      if (!rem) { if (loc.length) stocksPush(); } else { const extra = loc.filter(x => !rem.some(y => nameFix(y.name) === nameFix(x.name))); S.cfg.stocks = [...rem, ...extra].map(x => ({ ...x, name: nameFix(x.name) })); if (extra.length) stocksPush(); try { stocksUI(); } catch (e) { } } }
+    else if (tam && Array.isArray(tam.items) && (+tam.t || 0) > (S.ev.tSeen.tamanos || 0) && tam.dev !== evDev()) { S.cfg.stocks = tam.items.map(x => ({ ...x, name: nameFix(x.name) })); save(true); try { stocksUI(); } catch (e) { } }
+    if (tam) S.ev.tSeen.tamanos = Math.max(S.ev.tSeen.tamanos || 0, +tam.t || 0);
     if (!S.ev.ready) { S.ev.ready = true; const L = evLocal(); EV_SEC.forEach(k => { if (S.ev.sig[k] === undefined) S.ev.sig[k] = evSig(L[k]); });
       const ses = have.get('sesion');
       if (ses && ses.cliente && (!S.cfg.cliente || S.ev.adoptSes) && (ses.cliente !== S.cfg.cliente || (ses.tienda || '') !== (S.cfg.tienda || ''))) { S.cfg.cliente = ses.cliente; S.cfg.tienda = ses.tienda || ''; ch.push('el cliente del evento'); }
@@ -994,7 +1006,7 @@ function cfgToUI() { const c = S.cfg;
   { const m = String(c.team || '').match(/^(.*)-(\d{6})$/); $('fbTeam').value = m ? m[1] : (c.team || ''); $('fbKey').value = m ? m[2] : ''; } $('fbCfg').value = c.fbCfg || ''; $('fbMark').checked = c.fbMark !== false; $('fbBase').checked = c.fbBase !== false;
   conUI(); chip(); }
 function conUI() { const c = S.cfg.con; $('cUsb').classList.toggle('hide', c === 'red' || c === 'pdf'); $('cRed').classList.toggle('hide', c !== 'red');
-  $('cHelp').textContent = c === 'pdf' ? 'PDF de prueba: no imprime nada. Hace el mismo ZPL que iría a la impresora y lo dibuja en un PDF (una página por fila, del ancho del cabezal, con los bordes de cada etiqueta en gris) para revisar tamaño, márgenes y corrimiento antes de gastar etiquetas.' : c === 'usb' ? 'USB: los comandos ZPL van directo a la cola de Windows (modo RAW), sin pasar por LabelMatrix. Elige la Honeywell de la lista.' : c === 'red' ? 'Red: se conecta a la impresora por su IP en el puerto 9100.' : 'Driver: cada fila se manda como imagen al driver de Windows. Úsalo solo si el modo USB no imprime; configura en el driver el tamaño de la página igual al de la fila.'; }
+  $('cHelp').textContent = c === 'pdf' ? 'PDF de prueba: no imprime nada. Hace el mismo ZPL que iría a la impresora y lo dibuja en un PDF (una página por fila, del ancho del cabezal, con los bordes de cada etiqueta en gris) para revisar tamaño, márgenes y corrimiento antes de gastar etiquetas.' : c === 'usb' ? 'USB: los comandos ZPL van directo a la cola de Windows (modo RAW), sin pasar por otro programa. Elige la Honeywell de la lista.' : c === 'red' ? 'Red: se conecta a la impresora por su IP en el puerto 9100.' : 'Driver: cada fila se manda como imagen al driver de Windows. Úsalo solo si el modo USB no imprime; configura en el driver el tamaño de la página igual al de la fila.'; }
 function chip() { try { sesRender(); } catch (e) { } try { printersUI(); } catch (e) { } const c = S.cfg; $('prnChip').title = 'Impresora elegida'; $('prnChip').textContent = c.con === 'pdf' ? 'PDF de prueba (no imprime)' : c.con === 'red' ? `Red · ${c.ip}` : (c.name ? (c.con === 'driver' ? 'Driver · ' : 'USB · ') + c.name : 'Sin impresora elegida'); }
 async function loadPrinters() {
   if (!X) { $('pName').innerHTML = '<option>(solo en Windows)</option>'; return; }
@@ -1012,7 +1024,7 @@ const num = (id, k) => $(id).oninput = () => { const v = parseFloat($(id).value)
 $('eDpi').onchange = () => { S.cfg.dpi = +$('eDpi').value; save(); refreshTotals(); };
 $('eFill').onchange = () => { S.cfg.fill = $('eFill').checked; save(); refreshTotals(); };
 $('pIp').oninput = () => { S.cfg.ip = $('pIp').value.trim(); save(); chip(); }; $('pPort').oninput = () => { S.cfg.port = +$('pPort').value || 9100; save(); };
-$('eLM').onclick = () => { Object.assign(S.cfg, LM); save(); cfgToUI(); msg('Medidas de LabelMatrix puestas: 50.01 × 25.02 mm, 2 por fila.', 'ok'); };
+$('eLM').onclick = () => { Object.assign(S.cfg, LM); save(); cfgToUI(); msg('Rollo doble puesto: 50.01 × 25.02 mm, 2 por fila.', 'ok'); };
 $('eTest').onclick = () => { const c = S.cfg, test = { id: '__t', els: [{ t: 'box', x: 0.3, y: 0.3, w: c.w - 0.6, h: c.h - 0.6, lw: 0.3 }, { t: 'line', x: c.w / 2, y: 0.3, h: c.h - 0.6, lw: 0.2, vert: 1 }, { t: 'line', x: 0.3, y: c.h / 2, w: c.w - 0.6, lw: 0.2 }, { t: 'text', txt: 'PRUEBA {n}', x: 1, y: 1.5, w: c.w - 2, pt: 9, b: 1, al: 'c' }, { t: 'text', txt: `${c.w}×${c.h} mm · dx ${c.dx} · dy ${c.dy}`, x: 1, y: c.h - 5, w: c.w - 2, pt: 6, al: 'c' }] };
   const its = Array.from({ length: c.across }, (_, i) => ({ c: 'PRUEBA', d: '', idx: i + 1, _test: 1 }));
   window.__test = test; printList(its.map(i => ({ ...i, qd: '__test' })));
@@ -1194,21 +1206,27 @@ $('fDup').onchange = () => { S.cfg.dedupe = $('fDup').checked; save(); refreshTo
 $('rFrom').oninput = $('rTo').oninput = () => { S.cfg.rFrom = $('rFrom').value; S.cfg.rTo = $('rTo').value; save(); refreshTotals(); };
 // ---------------- tamaños guardados ----------------
 const STK = ['w', 'h', 'across', 'gap', 'ml', 'head', 'dpi'];
-function stocksUI() { if (!Array.isArray(S.cfg.stocks) || !S.cfg.stocks.length) S.cfg.stocks = [{ name: '50 × 25 mm · 2 por fila (LabelMatrix)', ...Object.fromEntries(STK.map(k => [k, LM[k]])) }];
-  const curName = (S.cfg.stocks.find(s => STK.every(k => +s[k] === +S.cfg[k])) || {}).name || '';
+function stocksUI() { if (!Array.isArray(S.cfg.stocks) || !S.cfg.stocks.length) S.cfg.stocks = [{ name: '50 × 25 mm · 2 por fila', ...Object.fromEntries(STK.map(k => [k, LM[k]])) }];
+  const curName = (S.cfg.stocks.find(s => STK.every(k => s[k] == null || Math.abs(+s[k] - +S.cfg[k]) < 0.001)) || {}).name || '';
   const o = (curName ? '' : '<option value="">(medidas sin guardar)</option>') + S.cfg.stocks.map(s => `<option ${s.name === curName ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   $('stSel').innerHTML = o; $('pStock').innerHTML = o; }
-function useStock(name) { const s = S.cfg.stocks.find(x => x.name === name); if (!s) return; STK.forEach(k => S.cfg[k] = +s[k]); save(); cfgToUI(); S.zoomSet = false; refreshTotals(); msg(`Etiqueta: ${name}`, 'ok'); }
+function useStock(name) { const s = S.cfg.stocks.find(x => x.name === name); if (!s) return; STK.forEach(k => { if (s[k] != null && !isNaN(+s[k])) S.cfg[k] = +s[k]; }); save(); cfgToUI(); S.zoomSet = false; refreshTotals(); msg(`Etiqueta: ${name}`, 'ok'); }
 $('stSel').onchange = () => useStock($('stSel').value); $('pStock').onchange = () => useStock($('pStock').value);
-$('stSave').onclick = async () => { const c = S.cfg, nm = await ask('Nombre para este tamaño', `${c.w} × ${c.h} mm · ${c.across} por fila`); if (!nm) return; S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); S.cfg.stocks.push({ name: nm, ...Object.fromEntries(STK.map(k => [k, +c[k]])) }); save(); stocksUI(); };
-$('stDel').onclick = async () => { const nm = $('stSel').value; if (!nm || S.cfg.stocks.length < 2) return; if (await ask(`¿Eliminar el tamaño “${nm}”?`)) { S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); save(); stocksUI(); } };
+// Los tamaños guardados son del evento: se ven en la PC y en los teléfonos de la sesión (nube: _pc/ajustes/tamanos)
+async function stocksPush() { if (!evOn() || !S.app.db) return; try { await S.app.db.doc(evP('tamanos')).set({ items: S.cfg.stocks.map(x => ({ ...x })), t: Date.now(), dev: evDev(), de: S.pcName || 'PC' }); } catch (e) { msg('No se pudo guardar en la nube del evento: ' + e.message, 'bad'); } }
+$('stSave').onclick = async () => { const c = S.cfg, nm = String(await ask('Nombre para este tamaño', `${c.w} × ${c.h} mm · ${c.across} por fila`) || '').trim(); if (!nm) return;
+  if (S.cfg.stocks.some(s => s.name === nm) && !(await ask(`Ya hay un tamaño “${nm}”. ¿Reemplazarlo?`))) return;
+  S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); S.cfg.stocks.push({ name: nm, ...Object.fromEntries(STK.map(k => [k, +c[k]])) }); save(); stocksUI(); stocksPush(); };
+$('stRen').onclick = async () => { const old = $('stSel').value; if (!old) return; const nm = String(await ask(`Nuevo nombre para “${old}”`, old) || '').trim(); if (!nm || nm === old) return;
+  if (S.cfg.stocks.some(s => s.name === nm)) return msg(`Ya hay un tamaño “${nm}”.`, 'bad'); S.cfg.stocks.forEach(s => { if (s.name === old) s.name = nm; }); save(); stocksUI(); stocksPush(); };
+$('stDel').onclick = async () => { const nm = $('stSel').value; if (!nm || S.cfg.stocks.length < 2) return; if (await ask(`¿Borrar el tamaño guardado “${nm}”${S.cfg.team ? ' en todos los equipos del evento' : ''}? Lo que tienes puesto ahora no cambia.`)) { S.cfg.stocks = S.cfg.stocks.filter(s => s.name !== nm); save(); stocksUI(); stocksPush(); } };
 // ---------------- impresoras guardadas ----------------
 const PRK = ['con', 'name', 'ip', 'port', 'modo', 'dx', 'dy', 'md', 'pr', 'fill', ...STK];
 const prMatch = p => PRK.every(k => String(p[k] ?? '') === String(S.cfg[k] ?? ''));
 function printersUI() { const ps = Array.isArray(S.cfg.printers) ? S.cfg.printers : []; const cur = (ps.find(prMatch) || {}).nombre || '';
   const o = (cur ? '' : '<option value="">(sin guardar)</option>') + ps.map(p => `<option ${p.nombre === cur ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
   $('prSel').innerHTML = o || '<option value="">(ninguna guardada)</option>'; $('prQuick').innerHTML = o; $('prQuickL').classList.toggle('hide', ps.length < 2);
-  $('pcPrn').innerHTML = '<option value="">La impresora elegida en esta PC</option>' + ps.map(p => `<option ${p.nombre === S.cfg.pcPrn ? 'selected' : ''}>${esc(p.nombre)}</option>`).join(''); $('prDel').disabled = !cur; }
+  $('pcPrn').innerHTML = '<option value="">La impresora elegida en esta PC</option>' + ps.map(p => `<option ${p.nombre === S.cfg.pcPrn ? 'selected' : ''}>${esc(p.nombre)}</option>`).join(''); $('prDel').disabled = $('prRen').disabled = !cur; }
 function usePrinter(name) { const p = (S.cfg.printers || []).find(x => x.nombre === name); if (!p) return; PRK.forEach(k => { if (p[k] !== undefined) S.cfg[k] = p[k]; }); save(); cfgToUI(); S.bcCache && S.bcCache.clear(); refreshTotals(); printersUI(); msg(`Impresora: ${name}`, 'ok'); }
 async function withPrinter(name, fn) { const p = name && (S.cfg.printers || []).find(x => x.nombre === name); if (!p || prMatch(p)) return fn();
   const bak = Object.fromEntries(PRK.map(k => [k, S.cfg[k]])); PRK.forEach(k => { if (p[k] !== undefined) S.cfg[k] = p[k]; }); S.bcCache && S.bcCache.clear();
@@ -1217,6 +1235,8 @@ $('prSel').onchange = () => usePrinter($('prSel').value); $('prQuick').onchange 
 $('pcPrn').onchange = () => { S.cfg.pcPrn = $('pcPrn').value; save(); };
 $('prSave').onclick = async () => { const c = S.cfg; const def = c.con === 'red' ? `Red ${c.ip}` : c.con === 'pdf' ? 'PDF de prueba' : (c.name || 'Impresora'); const nm = await ask('Nombre para esta impresora (por ejemplo, Bodega 1)', def); if (!nm) return;
   S.cfg.printers = (S.cfg.printers || []).filter(p => p.nombre !== nm); S.cfg.printers.push({ ...Object.fromEntries(PRK.map(k => [k, c[k]])), nombre: nm }); save(); printersUI(); msg(`Impresora guardada: ${nm}`, 'ok'); };
+$('prRen').onclick = async () => { const old = $('prSel').value; if (!old) return; const nm = String(await ask(`Nuevo nombre para “${old}”`, old) || '').trim(); if (!nm || nm === old) return;
+  if ((S.cfg.printers || []).some(p => p.nombre === nm)) return msg(`Ya hay una impresora “${nm}”.`, 'bad'); S.cfg.printers.forEach(p => { if (p.nombre === old) p.nombre = nm; }); if (S.cfg.pcPrn === old) S.cfg.pcPrn = nm; save(); printersUI(); };
 $('prDel').onclick = async () => { const nm = $('prSel').value; if (!nm) return; if (await ask(`¿Eliminar la impresora guardada “${nm}”? No borra nada de Windows.`)) { S.cfg.printers = (S.cfg.printers || []).filter(p => p.nombre !== nm); if (S.cfg.pcPrn === nm) S.cfg.pcPrn = ''; save(); printersUI(); } };
 // ---------------- modo de impresión ----------------
 document.querySelectorAll('input[name=modo]').forEach(r => r.onchange = () => { S.cfg.modo = r.value; save(); });
@@ -1225,7 +1245,7 @@ function renderHist() {
   const q = $('hq').value.trim().toUpperCase(), cur = curBase(), all = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + (j.baseN || '') + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
   const rows = cur && !S.histAll ? all.filter(j => j.base === cur) : all, otras = all.filter(j => j.base !== cur).length, bn = (baseTag().base === cur ? baseTag().baseN : '') || 'esta base';
   $('hBase').innerHTML = !cur ? 'Sin base elegida: se ven todas las impresiones.' : S.histAll ? `Se ven todas las bases. <a href="#" data-hall="0">Ver solo las de “${esc(bn)}”</a>` : `Solo lo impreso con “${esc(bn)}”.${otras ? ` Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-hall="1">Verlas también</a>` : ''}`;
-  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(j.src)}${j.pc || (!cur || S.histAll) ? `<div class="muted small">${esc(j.pc || '')}${!cur || S.histAll ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(j.dis || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
+  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${esc(j.src)}${j.pc || (!cur || S.histAll) ? `<div class="muted small">${esc(j.pc || '')}${!cur || S.histAll ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
     <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${cur && !S.histAll && (S.hist || []).length ? 'No hay impresiones con esta base.' : 'Aún no hay impresiones.'}</td></tr>`;
 }

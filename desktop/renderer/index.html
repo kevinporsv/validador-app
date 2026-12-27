@@ -205,7 +205,7 @@
     <div class="card">
       <h2>Impresoras guardadas</h2>
       <p class="muted small" style="margin:0">Guarda cada impresora con su conexión, tamaño de etiqueta y ajustes (por ejemplo, una por bodega) y cambia entre ellas con un clic, aquí o en Imprimir.</p>
-      <div class="row"><label style="flex:1">Impresora <select id="prSel"></select></label><button type="button" id="prSave">Guardar esta impresora…</button><button type="button" id="prDel">Eliminar</button></div>
+      <div class="row"><label style="flex:1">Impresora guardada <select id="prSel"></select></label><button type="button" id="prSave">Guardar con nombre…</button><button type="button" id="prRen">Renombrar</button><button type="button" id="prDel">Borrar</button></div>
     </div>
     <div class="card">
       <h2>Cómo se conecta</h2>
@@ -216,8 +216,8 @@
         <label class="radio"><input type="radio" name="con" value="pdf"> <span><b>PDF de prueba</b> (simula la impresora, no gasta etiquetas)</span></label>
       </div>
       <div id="cUsb" class="row"><label style="flex:1">Impresora <select id="pName"></select></label><button type="button" id="pRef">Buscar impresoras</button></div>
-      <div id="cRed" class="row hide"><label>IP <input id="pIp" value="192.168.1.104"></label><label>Puerto <input id="pPort" value="9100" style="width:90px"></label><button type="button" id="pEstado">Ver estado</button></div>
-      <p class="muted small" id="cHelp">USB: se envían los comandos ZPL directo a la cola de Windows (modo RAW), sin pasar por LabelMatrix. Elige la Honeywell de la lista.</p>
+      <div id="cRed" class="row hide"><label>IP de la impresora <input id="pIp" value="192.168.1.104"></label><label>Puerto <input id="pPort" value="9100" style="width:90px"></label><button type="button" id="pEstado">Ver estado</button></div>
+      <p class="muted small" id="cHelp">USB: se envían los comandos ZPL directo a la cola de Windows (modo RAW), sin pasar por otro programa. Elige la Honeywell de la lista.</p>
     </div>
     <div class="card">
       <h2>Modo de impresión</h2>
@@ -229,22 +229,22 @@
     </div>
     <div class="card">
       <h2>Etiqueta</h2>
-      <div class="row"><label style="flex:1">Tamaños guardados <select id="stSel"></select></label><button type="button" id="stSave">Guardar este tamaño…</button><button type="button" id="stDel">Eliminar</button></div>
+      <div class="row"><label style="flex:1">Tamaño guardado <select id="stSel"></select></label><button type="button" id="stSave">Guardar con nombre…</button><button type="button" id="stRen">Renombrar</button><button type="button" id="stDel">Borrar</button></div>
       <div class="grid4">
-        <label>Ancho (mm) <input type="number" step="0.01" id="eW"></label>
-        <label>Alto (mm) <input type="number" step="0.01" id="eH"></label>
-        <label>Por fila <input type="number" min="1" max="4" id="eA"></label>
-        <label>Separación (mm) <input type="number" step="0.01" id="eG"></label>
+        <label>Ancho de la etiqueta (mm) <input type="number" step="0.01" id="eW"></label>
+        <label>Alto de la etiqueta (mm) <input type="number" step="0.01" id="eH"></label>
+        <label>Etiquetas por fila <input type="number" min="1" max="4" id="eA"></label>
+        <label>Separación entre etiquetas (mm) <input type="number" step="0.01" id="eG"></label>
         <label>Margen izquierdo (mm) <input type="number" step="0.01" id="eML"></label>
         <label>Ancho del cabezal (mm) <input type="number" step="0.1" id="eHead"></label>
         <label>Resolución <select id="eDpi"><option value="203">203 dpi</option><option value="300">300 dpi</option><option value="600">600 dpi</option></select></label>
-        <label>Corrimiento → (mm) <input type="number" step="0.05" id="eDx"></label>
-        <label>Corrimiento ↓ (mm) <input type="number" step="0.05" id="eDy"></label>
+        <label>Izquierda (−) o derecha (+) (mm) <input type="number" step="0.05" id="eDx"></label>
+        <label>Subir (−) o bajar (+) (mm) <input type="number" step="0.05" id="eDy"></label>
         <label>Oscuridad (−30 a 30) <input type="number" min="-30" max="30" id="eMD"></label>
         <label>Velocidad (2 a 6) <input type="number" min="2" max="6" id="ePR"></label>
         <label class="chk"><input type="checkbox" id="eFill" checked> Repetir la última para llenar la fila</label>
       </div>
-      <div class="row"><button type="button" id="eLM">Igual que LabelMatrix (50 × 25 mm, 2 por fila)</button><button type="button" class="pri" id="eTest">Imprimir prueba de alineación</button></div>
+      <div class="row"><button type="button" id="eLM">Rollo doble 50 × 25 mm</button><button type="button" class="pri" id="eTest">Imprimir prueba de alineación</button></div>
       <p class="muted small">Si sale corrida, ajusta “Corrimiento” (negativo = izquierda / arriba) e imprime la prueba otra vez.</p>
       <details class="help"><summary style="font-weight:600">Ajustes avanzados de la impresora</summary>
         <p class="muted small">“Como está” no cambia nada en la impresora. Solo cambia lo que elijas.</p>
@@ -319,9 +319,9 @@
       <table class="mini small hide" id="pcJobsT" style="width:100%"><thead><tr><th>Hora</th><th>De</th><th>Etiq.</th><th>Estado</th><th></th></tr></thead><tbody id="pcJobs"></tbody></table>
     </div>
     <div class="card">
-      <h2>Diseños compartidos</h2>
-      <p class="muted small">Pasa diseños entre esta PC y los teléfonos (en la app: Diseño de etiqueta › Diseños compartidos).</p>
-      <div class="row"><button type="button" class="pri" id="shSend">Compartir el diseño que estoy editando</button><button type="button" id="shRefresh">Actualizar lista</button></div>
+      <h2>Diseños guardados</h2>
+      <p class="muted small">Los diseños guardados con nombre se ven en esta PC y en los teléfonos (en la app: Diseño de etiqueta › Diseños guardados).</p>
+      <div class="row"><button type="button" class="pri" id="shSend">Guardar con nombre el diseño que estoy editando</button><button type="button" id="shRefresh">Actualizar lista</button></div>
       <div id="shList"><p class="muted">Conecta primero.</p></div>
     </div>
   </section>
