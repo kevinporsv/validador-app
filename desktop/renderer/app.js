@@ -596,23 +596,42 @@ async function appLoad() {
   const id = S.app.inv || $('aInv').value; if (!id) return; S.app.inv = id; S.app.regFor = id;
   msg('Trayendo registros…');
   try {
-    const snap = await S.app.db.collection(invPath(`/${id}/reg`)).get();
-    S.app.reg = snap.docs.map(d => ({ _id: d.id, ...dec(d.data()) })).filter(r => r.st !== 'nc');
-    const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-    const days = [...new Set(S.app.reg.map(r => day(r.t || 0)))].sort().reverse(), whos = [...new Set(S.app.reg.map(r => r.by || 'Sin nombre'))].sort();
-    const dv = $('aDay').value, wv = $('aWho').value;
-    $('aDay').innerHTML = '<option value="">Todos</option>' + days.map(d => `<option ${d === dv ? 'selected' : ''}>${d}</option>`).join('');
-    $('aWho').innerHTML = '<option value="">Todos</option>' + whos.map(w => `<option ${w === wv ? 'selected' : ''}>${esc(w)}</option>`).join('');
+    const w = await appWatch(id); if (w instanceof Error) throw w;
+    appOpts();
     await appBods(id); if (S.cfg.aBod != null) $('aBod').value = [...$('aBod').options].some(o => o.value === S.cfg.aBod) ? S.cfg.aBod : ''; appFilter();
   } catch (e) { msg('No se pudieron traer los registros: ' + e.message, 'bad'); }
 }
-function appFilter() {
-  const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const dv = $('aDay').value, wv = $('aWho').value, ni = $('aNoImp').checked, bv = $('aBod').value, inB = r => { if (!bv) return true; const s = S.app.bodOf && S.app.bodOf.get(K(r.c)); return !!(s && s.has(bv)); };
-  const list = S.app.reg.filter(r => (!dv || day(r.t || 0) === dv) && (!wv || (r.by || 'Sin nombre') === wv) && (!ni || !r.imp) && inB(r)).sort((a, b) => (b.t || 0) - (a.t || 0))
-    .map(r => ({ c: r.c, d: r.d, loc: r.loc, q: r.q ?? '', by: r.by, n: Math.max(1, +r.n || 1), _reg: r._id }));
+const regDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function appOpts() { const days = [...new Set(S.app.reg.map(r => regDay(r.t || 0)))].sort().reverse(), whos = [...new Set(S.app.reg.map(r => r.by || 'Sin nombre'))].sort();
+  const dv = $('aDay').value, wv = $('aWho').value;
+  $('aDay').innerHTML = '<option value="">Todos</option>' + days.map(d => `<option ${d === dv ? 'selected' : ''}>${d}</option>`).join('');
+  $('aWho').innerHTML = '<option value="">Todos</option>' + whos.map(w => `<option ${w === wv ? 'selected' : ''}>${esc(w)}</option>`).join(''); }
+// Los registros que pasan los filtros (día, quién, sin imprimir y bodega de la base elegida), los más nuevos primero
+function appList() { const dv = $('aDay').value, wv = $('aWho').value, ni = $('aNoImp').checked, bv = $('aBod').value, inB = r => { if (!bv) return true; const s = S.app.bodOf && S.app.bodOf.get(K(r.c)); return !!(s && s.has(bv)); };
+  return S.app.reg.filter(r => (!dv || regDay(r.t || 0) === dv) && (!wv || (r.by || 'Sin nombre') === wv) && (!ni || !r.imp) && inB(r)).sort((a, b) => (b.t || 0) - (a.t || 0))
+    .map(r => ({ c: r.c, d: r.d, loc: r.loc, q: r.q ?? '', by: r.by, n: Math.max(1, +r.n || 1), _nReg: Math.max(1, +r.n || 1), _reg: r._id })); }
+function appFilter() { const list = appList(), ni = $('aNoImp').checked;
   setItems(list); msg(`${list.length} registros${ni ? ' sin imprimir' : ''}.`, 'ok');
 }
+// Registros de la app en vivo: lo que registran los teléfonos aparece solo en la lista, sin quitar lo que ya marcaste o cambiaste
+function appUnwatch() { if (S.app.unsubReg) S.app.unsubReg(); S.app.unsubReg = null; S.app.watchFor = ''; S.app.watchTeam = ''; }
+function appWatch(id) { if (S.app.unsubReg && S.app.watchFor === id && S.app.watchTeam === S.cfg.team) return Promise.resolve(false);
+  appUnwatch(); const team = S.cfg.team; S.app.watchFor = id; S.app.watchTeam = team; let first = true;
+  return new Promise(res => { S.app.unsubReg = S.app.db.collection(invPath(`/${id}/reg`)).onSnapshot(snap => {
+      if (S.app.watchFor !== id || S.cfg.team !== team) { appUnwatch(); if (first) { first = false; res(new Error('se cambió de inventario')); } return; }
+      S.app.reg = snap.docs.map(d => ({ _id: d.id, ...dec(d.data()) })).filter(r => r.st !== 'nc');
+      if (first) { first = false; res(true); return; }
+      if (S.app.regFor === id) { try { appOpts(); if (S.src === 'app') appMerge(); } catch (e) { } }
+    }, e => { appUnwatch(); if (first) { first = false; res(e instanceof Error ? e : new Error(String(e))); } }); }); }
+function appMerge() { const list = appList(), have = new Map(S.items.filter(i => i._reg).map(i => [i._reg, i])), keep = new Set(list.map(x => x._reg)); let nuevos = 0, cambio = false;
+  const out = list.map(it => { const ex = have.get(it._reg);
+    if (!ex) { nuevos++; return { sel: true, ...it, _fixN: true }; }
+    for (const k of ['c', 'd', 'loc', 'q', 'by']) if (ex[k] !== it[k]) { ex[k] = it[k]; cambio = true; }
+    if (ex.n === ex._nReg && it._nReg !== ex._nReg) { ex.n = it._nReg; cambio = true; } ex._nReg = it._nReg; return ex; });
+  const otros = S.items.filter(i => !i._reg), quitados = S.items.filter(i => i._reg && !keep.has(i._reg)).length;
+  if (!nuevos && !quitados && !cambio) return;
+  S.items = [...out, ...otros].map((it, i) => Object.assign(it, { _i: i })); porFilaOpts(); areaList(); renderTable(); refreshTotals();
+  if (nuevos) msg(`${nuevos} ${nuevos === 1 ? 'registro nuevo' : 'registros nuevos'} de los teléfonos en la lista.`, 'ok'); }
 async function markPrinted() {
   const ids = [...new Set(S.items.filter(i => i.sel && !i.hidden && i._reg).map(i => i._reg))]; if (!ids.length || !S.app.db) return;
   let ok = 0; for (const id of ids) { try { await S.app.db.doc(invPath(`/${S.app.inv}/reg/${id}`)).update({ imp: true, impT: Date.now() }); ok++; } catch (e) { } }
@@ -853,7 +872,7 @@ $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').va
   if (!(lk && lk.cliente === des && String(lk.tienda || '') === st)) await lgLinkSave(c, k, des, st, who);
   S.cfg.lastTeam = c; S.cfg.cliente = des; S.cfg.tienda = st; S.cfg.who = who; S.cfg.sinAcceso = false; save(); if ($('movilF').src) movilCargar(true); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
 $('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
-$('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; try { evStop(); } catch (e) { } S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); movilSesion(); if ($('movilF').src) movilCargar(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
+$('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; try { evStop(); appUnwatch(); } catch (e) { } S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); movilSesion(); if ($('movilF').src) movilCargar(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
 
 // ---------------- sesión siempre a mano (arriba a la derecha) ----------------
