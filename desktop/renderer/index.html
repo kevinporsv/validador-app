@@ -305,6 +305,10 @@
     </div>
     <div class="card">
       <h2>Vínculo con los teléfonos</h2>
+      <label class="chk" style="font-size:15px"><input type="checkbox" id="evSync" checked> <b>Usar el mismo diseño y ajustes que los teléfonos</b></label>
+      <p class="muted small" style="margin:0">Con la misma sesión (Auth y CCode), esta PC y los teléfonos comparten el diseño de etiqueta que se usa para imprimir, el tamaño (ancho y alto) y las opciones de la app. No se comparten la impresora de cada equipo (USB o red, resolución, calibración, etiquetas por fila) ni la base de cada bodega. Estado: <b id="evSt">Apagado</b>.</p>
+      <div class="row"><button type="button" id="evSend">Pasar los ajustes de esta PC a todos</button></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:4px 0">
       <label class="chk" style="font-size:15px"><input type="checkbox" id="pcRecv"> <b>Recibir impresiones de los teléfonos</b></label>
       <p class="muted small">Estado: <b id="pcSt">Apagado</b>. Deja este programa abierto.</p>
       <details class="help"><summary class="small">¿Cómo se usa en el teléfono?</summary><p class="muted small">En la app: Más › Impresora directa › Conexión › <b>La PC con la impresora</b>, con el mismo código de equipo. Lo que impriman sale aquí, con el diseño elegido en esta PC (o con el del teléfono si allá usan “Imprimir con mi diseño”).</p></details>
@@ -323,10 +327,11 @@
 <div id="login" class="hide"><form id="lgForm" autocomplete="on">
   <svg class="lg-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
   <h2>Validador Etiquetas</h2><p class="muted" style="text-align:center;margin:0 0 8px">Inicia sesión con los datos del evento (los del correo de RGIS)</p>
-  <div class="row" style="flex-wrap:nowrap;gap:10px"><label style="flex:1">Designator (cliente)<input id="lgDes" autocomplete="organization" placeholder="Ej. TRADESVNG"></label><label style="width:110px">Tienda<input id="lgStore" placeholder="Ej. 1234"></label></div>
+  <div class="row hide" id="lgDesRow" style="flex-wrap:nowrap;gap:10px"><label style="flex:1">Designator (cliente)<input id="lgDes" autocomplete="organization" placeholder="Ej. TRADESVNG"></label><label style="width:110px">Tienda<input id="lgStore" placeholder="Ej. 1234"></label></div>
   <label>Tu nombre<input id="lgWho" autocomplete="name" placeholder="Ej. Kevin"></label>
   <label>Auth (código del inventario)<input id="lgCode" name="username" autocomplete="username" placeholder="Ej. T00167073"></label>
   <label>CCode (clave)<input id="lgKey" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 dígitos" style="letter-spacing:4px"></label>
+  <p id="lgLink" class="muted small hide" style="margin:0"></p>
   <p id="lgMsg" style="color:var(--bad);min-height:1.2em;margin:0;font-weight:600"></p>
   <button type="submit" class="pri" style="min-height:46px;font-size:16px">Entrar</button>
   <p class="muted small" style="text-align:center;margin:4px 0 0">La sesión queda guardada en esta PC hasta que toques <b>Cerrar sesión</b> (Conexión con la app). Usa los mismos datos que en los teléfonos.</p>

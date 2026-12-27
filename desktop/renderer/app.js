@@ -59,6 +59,7 @@ let saveT;
 function save(noUndo) { if (!noUndo && S.edit && typeof trackUndo === 'function' && S.designs.length) trackUndo(); clearTimeout(saveT); saveT = setTimeout(() => {
   if (X) { X.guardar('ajustes', S.cfg); X.guardar('disenos', S.designs); }
   else { localStorage.setItem('ajustes', JSON.stringify(S.cfg)); localStorage.setItem('disenos', JSON.stringify(S.designs)); }
+  try { evQueue(); } catch (e) { }
 }, 300); }
 
 // ---------------- datos de cada etiqueta ----------------
@@ -577,7 +578,7 @@ async function fbConnect() {
     S.app.invs = snap.docs.map(d => ({ id: d.id, ...dec(d.data()) })).sort((a, b) => (b.creado || 0) - (a.creado || 0));
     $('aInv').innerHTML = S.app.invs.length ? S.app.invs.map(i => `<option value="${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') : '<option value="">No hay inventarios (revisa el código de equipo)</option>';
     st.textContent = `✓ Conectado · ${S.app.invs.length} inventarios`; st.style.color = 'var(--ok)';
-    shList(); histSync();
+    shList(); histSync(); try { evStart(); } catch (e) { }
     const keep = S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.invs.some(i => i.id === S.cfg.baseSel.slice(4));
     if (!keep && S.app.invs.length) { S.cfg.baseSel = 'inv:' + S.app.invs[0].id; S.cfg.baseBod = ''; save(); }
     baseUI(); if (S.app.invs.length) { S.app.inv = S.cfg.baseSel.slice(4); $('aInv').value = S.app.inv; if (S.app.baseFor !== S.app.inv) await baseSelect(S.cfg.baseSel); await appLoad(); }
@@ -616,7 +617,7 @@ $('fbGo').onclick = () => { const c = $('fbTeam').value.trim().toUpperCase().rep
   if (c && !/^[A-Z0-9-]{6,40}$/.test(c)) return msg('El código del inventario debe tener al menos 6 letras o números (ej. T00167073).', 'bad');
   if (k && !/^\d{6}$/.test(k)) return msg('La clave son 6 números.', 'bad');
   if (/^T\d+$/.test(c) && !k) return msg('Escribe también la clave de 6 dígitos del inventario.', 'bad');
-  S.cfg.team = c ? (k ? `${c}-${k}` : c) : ''; S.cfg.fbCfg = $('fbCfg').value; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); }); };
+  if ((c ? (k ? `${c}-${k}` : c) : '') !== S.cfg.team) S.ev.adoptSes = true; S.cfg.team = c ? (k ? `${c}-${k}` : c) : ''; S.cfg.fbCfg = $('fbCfg').value; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); }); };
 $('fbMark').onchange = () => { S.cfg.fbMark = $('fbMark').checked; save(); }; $('fbBase').onchange = () => { S.cfg.fbBase = $('fbBase').checked; save(); };
 
 
@@ -689,6 +690,74 @@ async function pcRecvRun() {
 }
 $('pcRecv').onchange = () => { S.cfg.pcRecv = $('pcRecv').checked; save(); S.cfg.pcRecv ? pcRecvStart() : pcRecvStop(); };
 
+// ---------------- ajustes del evento: el mismo diseño, tamaño y opciones que los teléfonos con la misma sesión ----------------
+// Nube del evento: _pc/ajustes/{diseno,etiqueta,pc,sesion}. diseno y etiqueta se comparten con los teléfonos; pc solo entre PCs;
+// sesion guarda el designator y la tienda de este Auth y CCode. La impresora de cada PC y la base de cada bodega no se comparten.
+const EV_SEC = ['diseno', 'etiqueta', 'pc'];
+const EV_PCK = ['porFila', 'qZero', 'fbMark', 'fbBase'];
+const EV_PCDEF = { porFila: '1', qZero: true, fbMark: true, fbBase: true };
+const EV_PCTXT = { porFila: 'etiquetas por código', qZero: 'existencia en cero', fbMark: 'marcar impresas', fbBase: 'usar la base del inventario' };
+S.ev = { unsub: null, team: '', sig: {}, applying: false, tSeen: {}, t: null, ready: false };
+const evOn = () => S.cfg.evSync !== false && !!S.cfg.team;
+const evP = (d = '') => shPath('/ajustes' + (d ? '/' + d : ''));
+function evDev() { if (!S.cfg.evDev) S.cfg.evDev = 'p' + uid() + uid(); return S.cfg.evDev; }
+const evClean = els => (els || []).map(({ _bb, _hid, ...e }) => e);
+function evLocal() { const d = S.designs.find(x => x.id === S.cfg.dis) || S.designs[0];
+  const pc = {}; EV_PCK.forEach(k => pc[k] = S.cfg[k] ?? EV_PCDEF[k]);
+  return { diseno: { id: d ? d.id : '', nombre: d ? d.name : '', pc: JSON.stringify(evClean(d ? d.els : [])) }, etiqueta: { w: +S.cfg.w, h: +S.cfg.h }, pc }; }
+const evSig = o => JSON.stringify(o);
+function evQueue() { if (!evOn() || S.ev.applying || !S.ev.ready) return; clearTimeout(S.ev.t); S.ev.t = setTimeout(() => evPush(), 1500); }
+async function evPush(which, force) { if (!evOn() || !S.app.db) return 0; const L = evLocal(); let n = 0;
+  for (const k of which || EV_SEC) { const s = evSig(L[k]); if (!force && S.ev.sig[k] === s) continue; let d = { ...L[k] };
+    if (k === 'diseno') { if (!d.id) continue; let els = []; try { els = JSON.parse(d.pc); } catch (e) { }
+      d.els = JSON.stringify(toPhone(els)); d.usar = true; if (d.pc.length + d.els.length > 900000) { msg('El diseño es muy grande para pasarlo a los teléfonos: usa imágenes más pequeñas.', 'bad'); continue; } }
+    S.ev.sig[k] = s;
+    try { await S.app.db.doc(evP(k)).set({ ...d, t: Date.now(), dev: evDev(), de: S.pcName || 'PC' }); n++; } catch (e) { S.ev.sig[k] = null; } }
+  evUI(); return n; }
+// Aplica lo que llegó de un teléfono o de otra PC. Devuelve qué cambió.
+function evApply(id, d) { if (!d || d.dev === evDev()) return []; const ch = []; S.ev.applying = true;
+  try {
+    if (id === 'diseno' && d.usar !== false && (d.pc || d.els)) { let els = null; try { els = d.pc ? JSON.parse(d.pc) : fromPhone(JSON.parse(d.els)); } catch (e) { }
+      if (Array.isArray(els)) { const did = String(d.id || 'evento'); let x = S.designs.find(z => z.id === did);
+        const same = !!x && JSON.stringify(evClean(x.els)) === JSON.stringify(evClean(els)) && (!d.nombre || x.name === d.nombre);
+        if (!x) { x = { id: did, name: d.nombre || 'Diseño del evento', els }; S.designs.push(x); } else if (!same) { x.els = els; if (d.nombre) x.name = d.nombre; }
+        if (!same || S.cfg.dis !== did) { S.cfg.dis = did; S.edit = did; ch.push(`el diseño “${x.name}”`); } } }
+    if (id === 'etiqueta') { let m = false; for (const k of ['w', 'h']) { const v = +d[k]; if (v > 0 && Math.abs(v - (+S.cfg[k] || 0)) > 0.2) { S.cfg[k] = Math.round(v * 100) / 100; m = true; } }
+      if (m) ch.push(`la etiqueta de ${S.cfg.w}×${S.cfg.h} mm`); }
+    if (id === 'pc') for (const k of EV_PCK) if (d[k] !== undefined && d[k] !== (S.cfg[k] ?? EV_PCDEF[k])) { S.cfg[k] = d[k]; ch.push(EV_PCTXT[k]); }
+  } finally { S.ev.applying = false; }
+  S.ev.sig[id] = evSig(evLocal()[id]); return ch; }
+function evStop() { if (S.ev.unsub) S.ev.unsub(); S.ev.unsub = null; S.ev.team = ''; S.ev.ready = false; S.ev.tSeen = {}; S.ev.sig = {}; evUI(); }
+function evStart() { if (!evOn() || !S.app.db) { evStop(); return; } if (S.ev.unsub && S.ev.team === S.cfg.team) return; evStop(); S.ev.team = S.cfg.team;
+  S.ev.unsub = S.app.db.collection(evP()).onSnapshot(sn => { const have = new Map(sn.docs.map(x => [x.id, dec(x.data())])), ch = []; let de = '';
+    for (const [id, d] of have) { if (!EV_SEC.includes(id)) continue; const t = +d.t || 0; if (t <= (S.ev.tSeen[id] || 0)) continue; S.ev.tSeen[id] = t; const c = evApply(id, d); if (c.length) { ch.push(...c); de = d.de || de; } }
+    if (!S.ev.ready) { S.ev.ready = true; const L = evLocal(); EV_SEC.forEach(k => { if (S.ev.sig[k] === undefined) S.ev.sig[k] = evSig(L[k]); });
+      const ses = have.get('sesion');
+      if (ses && ses.cliente && (!S.cfg.cliente || S.ev.adoptSes) && (ses.cliente !== S.cfg.cliente || (ses.tienda || '') !== (S.cfg.tienda || ''))) { S.cfg.cliente = ses.cliente; S.cfg.tienda = ses.tienda || ''; ch.push('el cliente del evento'); }
+      else if (!ses && S.cfg.cliente && !S.ev.adoptSes) S.app.db.doc(evP('sesion')).set({ cliente: S.cfg.cliente, tienda: S.cfg.tienda || '', t: Date.now(), de: S.cfg.who || 'PC' }).catch(() => { }); }
+    S.ev.adoptSes = false;
+    if (ch.length) { save(true); try { fillDesignSel(); cfgToUI(); stocksUI(); } catch (e) { } S.bcCache && S.bcCache.clear(); S.zoomSet = false; try { refreshTotals(); } catch (e) { }
+      try { if (!$('t-diseno').classList.contains('hide')) dDraw(); } catch (e) { }
+      msg(`Ajustes del evento actualizados${de ? ' desde ' + de : ''}: ${ch.join(', ')}.`, 'ok'); }
+    evUI();
+  }, () => { S.ev.unsub = null; S.ev.ready = false; evUI(); }); evUI(); }
+function evUI() { const st = $('evSt'); if (!st) return; $('evSync').checked = S.cfg.evSync !== false;
+  st.textContent = !S.cfg.team ? 'Inicia sesión con el Auth y el CCode' : S.cfg.evSync === false ? 'Apagado: esta PC usa sus propios ajustes' : S.ev.unsub ? (S.ev.ready ? '● Compartiendo con los teléfonos de esta sesión' : 'Conectando…') : 'Sin conexión';
+  st.style.color = S.ev.unsub && S.ev.ready && evOn() ? 'var(--ok)' : ''; }
+$('evSync').onchange = async () => { S.cfg.evSync = $('evSync').checked; save(true); try { localStorage.setItem('evSync', JSON.stringify(S.cfg.evSync)); } catch (e) { }
+  if (S.cfg.evSync) { if (await fbReady()) evStart(); msg('Esta PC usa el diseño y los ajustes del evento.', 'ok'); } else { evStop(); msg('Esta PC ahora usa sus propios ajustes.', 'ok'); } };
+$('evSend').onclick = async () => { if (!evOn()) return msg(S.cfg.team ? 'Enciende “Usar el mismo diseño y ajustes que los teléfonos”.' : 'Primero inicia sesión.', 'bad'); if (!(await fbReady())) return msg('Sin conexión a la nube.', 'bad');
+  if (!(await ask('¿Pasar el diseño y los ajustes de esta PC a los teléfonos y a las demás PC de esta sesión?'))) return;
+  evStart(); const n = await evPush(EV_SEC, true); msg(n ? '✓ Listo: los teléfonos y las demás PC usan ahora los ajustes de esta PC.' : 'No se pudo mandar: revisa el internet.', n ? 'ok' : 'bad'); };
+// Designator y tienda de un Auth y CCode (se guardan la primera vez que alguien inicia sesión con ellos)
+async function fbRaw() { let cfg = window.FIREBASE_CONFIG; if ((S.cfg.fbCfg || '').trim()) { const o = {}; for (const m of S.cfg.fbCfg.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g)) o[m[1]] = m[2]; if (o.apiKey) cfg = o; }
+  if (!window.firebase || !cfg || !cfg.apiKey) throw new Error('Falta la configuración de Firebase');
+  if (!firebase.apps.length) firebase.initializeApp(cfg); const auth = firebase.auth(); if (!auth.currentUser) await auth.signInAnonymously(); return firebase.firestore(); }
+const sesDocPath = (c, k) => `equipos/${teamKey(`${c}-${k}`)}/inventarios/_pc/ajustes/sesion`;
+const tmo = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('tiempo')), ms))]);
+async function lgLinkGet(c, k) { try { const db = await tmo(fbRaw(), 10000); const sn = await tmo(db.doc(sesDocPath(c, k)).get(), 8000); return sn.exists ? dec(sn.data()) : null; } catch (e) { return undefined; } }
+async function lgLinkSave(c, k, des, st, who) { try { const db = await fbRaw(); await db.doc(sesDocPath(c, k)).set({ cliente: des, tienda: st || '', t: Date.now(), de: who || 'PC' }); } catch (e) { } }
+
 
 // Ajustes avanzados de la impresora (solo se mandan si se eligen)
 ['xMN', 'xMT', 'xMM', 'xTA'].forEach(id => $(id).onchange = $(id).oninput = () => { S.cfg[id] = $(id).value; save(); });
@@ -744,22 +813,40 @@ $('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.valu
 
 
 // ---------------- inicio de sesión (mismo código del inventario y clave que en los teléfonos) ----------------
-function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgWho').value = S.cfg.who || ''; $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
+function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgWho').value = S.cfg.who || ''; $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; S.lgLink = null; S.lgEdit = false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
 ['lgDes', 'lgCode', 'lgStore', 'fbTeam'].forEach(id => $(id).addEventListener('input', e => { const i = e.target, p = i.selectionStart, v = i.value.toUpperCase().replace(/\s+/g, ''); if (v !== i.value) { i.value = v; try { i.setSelectionRange(p, p); } catch (x) { } } }));
-$('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim(), des = $('lgDes').value.trim().toUpperCase().replace(/\s+/g, ''), st = $('lgStore').value.trim().toUpperCase().replace(/\s+/g, '');
+// El designator y la tienda van con el Auth y el CCode: la primera vez se escriben y después se llenan solos
+let lgLk = 0;
+async function lgLinkCheck() { const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim();
+  if (!/^[A-Z0-9-]{6,40}$/.test(c) || !/^\d{6}$/.test(k)) return; if (S.lgLink && S.lgLink.c === c && S.lgLink.k === k) return;
+  const my = ++lgLk; $('lgLink').textContent = 'Buscando el cliente de este Auth…'; $('lgLink').classList.remove('hide');
+  const r = await lgLinkGet(c, k); if (my !== lgLk) return; S.lgLink = { c, k, r }; lgLinkUI(); }
+function lgLinkUI() { const L = S.lgLink, r = L && L.r, el = $('lgLink'); if (!L) return;
+  if (r && r.cliente) { if (!S.lgEdit) { $('lgDes').value = r.cliente; $('lgStore').value = r.tienda || ''; $('lgDesRow').classList.add('hide'); }
+    el.innerHTML = `Cliente <b>${esc(r.cliente)}</b>${r.tienda ? ` · Tienda <b>${esc(r.tienda)}</b>` : ''}, guardados con este Auth.${S.lgEdit ? '' : ' <a href="#" id="lgLinkEdit">Cambiar</a>'}`; }
+  else { $('lgDesRow').classList.remove('hide'); el.textContent = r === undefined ? 'No se pudo revisar el cliente de este Auth (sin internet): escribe el designator y la tienda.' : 'Primera vez con este Auth: escribe el designator y la tienda. Después ya no se piden.'; }
+  el.classList.remove('hide'); }
+$('lgLink').addEventListener('click', e => { if (e.target.id !== 'lgLinkEdit') return; e.preventDefault(); S.lgEdit = true; $('lgDesRow').classList.remove('hide'); lgLinkUI(); $('lgDes').focus(); });
+['lgCode', 'lgKey'].forEach(id => $(id).addEventListener('input', () => { const c = $('lgCode').value.trim().toUpperCase(), k = $('lgKey').value.trim(); if (S.lgLink && (S.lgLink.c !== c || S.lgLink.k !== k)) { S.lgLink = null; lgLk++; if (!S.lgEdit) { $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); } } if (/^\d{6}$/.test(k)) lgLinkCheck(); }));
+$('lgCode').addEventListener('blur', lgLinkCheck);
+$('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim(); let des = $('lgDes').value.trim().toUpperCase().replace(/\s+/g, ''), st = $('lgStore').value.trim().toUpperCase().replace(/\s+/g, '');
   const who = $('lgWho').value.trim();
-  if (!/^[A-Z0-9_-]{2,30}$/.test(des)) return $('lgMsg').textContent = 'Escribe el designator del cliente (ej. TRADESVNG).';
   if (!who) return $('lgMsg').textContent = 'Escribe tu nombre: así se sabe quién registró e imprimió.';
   if (!/^[A-Z0-9-]{6,40}$/.test(c)) return $('lgMsg').textContent = 'Escribe el código del inventario (ej. T00167073).';
   if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'El CCode son 6 números.';
-  const old = S.cfg.team, btn = $('lgForm').querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Revisando…';
+  const btn = $('lgForm').querySelector('button[type=submit]');
+  if (!S.lgLink || S.lgLink.c !== c || S.lgLink.k !== k) { btn.disabled = true; btn.textContent = 'Revisando…'; await lgLinkCheck(); btn.disabled = false; btn.textContent = 'Entrar'; }
+  const lk = S.lgLink && S.lgLink.r; if (lk && lk.cliente && !S.lgEdit) { des = lk.cliente; st = String(lk.tienda || ''); }
+  if (!/^[A-Z0-9_-]{2,30}$/.test(des)) { $('lgDesRow').classList.remove('hide'); $('lgDes').focus(); return $('lgMsg').textContent = 'Escribe el designator del cliente (ej. TRADESVNG). Solo se pide la primera vez con este Auth.'; }
+  const old = S.cfg.team; btn.disabled = true; btn.textContent = 'Revisando…';
   S.cfg.team = `${c}-${k}`; if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = '';
   await fbConnect(); btn.disabled = false; btn.textContent = 'Entrar';
   if (S.app.db && !S.app.invs.length && !(await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía. Si alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío. ¿Es un inventario nuevo y quieres usarlo así?`))) {
     S.cfg.team = old; S.app.db = null; S.app.invs = []; $('lgKey').value = ''; $('lgKey').focus(); $('lgMsg').textContent = 'Revisa el CCode y vuelve a intentar.'; return; }
+  if (!(lk && lk.cliente === des && String(lk.tienda || '') === st)) await lgLinkSave(c, k, des, st, who);
   S.cfg.lastTeam = c; S.cfg.cliente = des; S.cfg.tienda = st; S.cfg.who = who; S.cfg.sinAcceso = false; save(); if ($('movilF').src) movilCargar(true); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
 $('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
-$('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); movilSesion(); if ($('movilF').src) movilCargar(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
+$('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; try { evStop(); } catch (e) { } S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); movilSesion(); if ($('movilF').src) movilCargar(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
 
 // ---------------- sesión siempre a mano (arriba a la derecha) ----------------

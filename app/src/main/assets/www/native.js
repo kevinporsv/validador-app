@@ -65,11 +65,11 @@ try { const h = location.hash.match(/^#ses=(.+)$/); if (h) { const o = JSON.pars
   const wrap = (fs, raw) => ({
     doc: path => {
       const d = fs.doc(pre(path, raw));
-      return { get: () => d.get().then(snapDoc), set: v => quick(d.set(enc(v))), delete: () => quick(d.delete()), onSnapshot: (ok, err) => d.onSnapshot(x => ok(snapDoc(x)), err) };
+      return { get: () => d.get().then(snapDoc), getServer: () => d.get({ source: 'server' }).then(snapDoc), set: v => quick(d.set(enc(v))), delete: () => quick(d.delete()), onSnapshot: (ok, err) => d.onSnapshot(x => ok(snapDoc(x)), err) };
     },
     collection: path => {
       const c = fs.collection(pre(path, raw));
-      return { get: () => c.get().then(snapCol), onSnapshot: (ok, err) => c.onSnapshot(q => ok(snapCol(q)), err) };
+      return { get: () => c.get().then(snapCol), getServer: () => c.get({ source: 'server' }).then(snapCol), onSnapshot: (ok, err) => c.onSnapshot(q => ok(snapCol(q)), err) };
     }
   });
 

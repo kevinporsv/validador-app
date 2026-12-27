@@ -72,12 +72,13 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <svg class="lg-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
     <h2 id="lgT">Validador Etiquetas</h2>
     <p class="lg-sub">Inicia sesión con los datos del evento (los del correo de RGIS)</p>
-    <div class="lg-2"><div><label for="lgDes">Designator (cliente)</label><input id="lgDes" autocapitalize="characters" autocomplete="organization" placeholder="TRADESVNG"></div>
+    <div class="lg-2 hide" id="lgDesRow"><div><label for="lgDes">Designator (cliente)</label><input id="lgDes" autocapitalize="characters" autocomplete="organization" placeholder="TRADESVNG"></div>
       <div style="max-width:120px"><label for="lgStore">Tienda</label><input id="lgStore" inputmode="numeric" autocomplete="off" placeholder="1234"></div></div>
     <label for="lgCode">Auth (código del inventario)</label>
     <input id="lgCode" name="username" autocomplete="username" autocapitalize="characters" placeholder="Ej. T00167073" required>
     <label for="lgKey">CCode (clave)</label>
     <div class="lg-pw"><input id="lgKey" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 dígitos" required><button type="button" id="lgEye" aria-label="Mostrar la clave">👁</button></div>
+    <p id="lgLink" class="lg-note hide" style="margin:2px 0 0;text-align:left"></p>
     <label for="lgWho">Tu nombre</label>
     <input id="lgWho" autocomplete="name" placeholder="Ej. Kevin">
     <p id="lgMsg" class="lg-msg" role="alert"></p>
@@ -604,6 +605,12 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   </div>
   <div class="card nat">
     <h3 style="font-size:20px">Sincronizar entre teléfonos (Firebase)</h3>
+    <div style="display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)">
+      <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="evSync" checked style="width:22px;min-height:22px"><b>Compartir diseño y ajustes del evento</b></label>
+      <p class="small" style="margin:0">Con la misma sesión (Auth y CCode), la PC y los teléfonos usan el mismo diseño de etiqueta, el mismo tamaño y las mismas opciones (pedir ubicación, registrar automático, ignorar lo que no es código). No se comparten la base de cada bodega, la impresora de cada equipo ni tu nombre.</p>
+      <p class="small" style="margin:0" id="evSt"></p>
+      <div class="row btnrow"><button type="button" id="evSend">Pasar mis ajustes a todos</button><button type="button" id="evPrev" class="hide">Volver a mi diseño anterior</button></div>
+    </div>
     <p class="small" style="margin:0" id="fbState"></p>
     <label for="fbCfg">Pega la configuración de la app web de Firebase (el bloque firebaseConfig)</label>
     <textarea id="fbCfg" rows="6" spellcheck="false" placeholder='const firebaseConfig = {&#10;  apiKey: "...",&#10;  projectId: "...",&#10;  ...&#10;};'></textarea>
@@ -887,7 +894,7 @@ function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('s
 setTimeout(()=>hideSplash(),25000);
 function ask(msg){ return new Promise(res=>{ $('dlgMsg').textContent=msg; $('dlg').classList.remove('hide'); const done=v=>{$('dlg').classList.add('hide');$('dlgYes').onclick=$('dlgNo').onclick=null;res(v)}; $('dlgYes').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); $('dlgYes').focus(); }); }
 function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch{ return d; } }
-function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} try{ window.evOnSet&&window.evOnSet(k); }catch{} }
 const loaded={};
 function loadScript(src){ return loaded[src] ||= new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>{delete loaded[src];rej(new Error('No se pudo cargar '+src))}; document.head.appendChild(s); }); }
 const LIBS=window.LIBS||{};
@@ -2680,6 +2687,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.0','El teléfono y la PC con la misma sesión usan el mismo diseño de etiqueta, el mismo tamaño y las mismas opciones (Más › Sincronizar). Al iniciar sesión solo se piden el Auth, el CCode y tu nombre: el designator y la tienda quedan guardados con el Auth desde la primera vez.'],
   ['9.6.12','El aviso de la cámara se ve completo (hasta dos líneas y más corto).'],
   ['9.6.11','Con Barras+Texto, si la cámara lee algo que no es un código o no está en la base, ahora lo avisa en pantalla.'],
   ['9.6.10','Pantalla de carga centrada: el inicio de Android queda solo con el fondo y el logo, el nombre y la barra salen juntos al centro.'],
@@ -2972,7 +2980,7 @@ const MAS_SEC=[
     ['floor','Trabajo en piso','Pendientes por ubicación y avance del equipo','<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/>']]],
   ['Equipo y seguridad',[
     ['team','Acceso al inventario','Código del inventario y clave de 6 dígitos','<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/>'],
-    ['sync','Sincronizar entre teléfonos','Firebase: los registros en todos los equipos','<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'],
+    ['sync','Sincronizar entre teléfonos','Registros, diseño y ajustes del evento','<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'],
     ['pin','PIN del encargado','Protege confirmar, quitar y borrar','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>']]],
   ['Ajustes',[
     ['scan','Escaneo, pistola y sonido','Filtro de lecturas, escaneo continuo, pistola, sonido','<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/>'],
@@ -3108,21 +3116,42 @@ $('dsShare').onclick=async()=>{ if(!S.db) return status('Sin conexión a la nube
 $('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if($('dsShBox').open) dsShList(); });
 
 // ===== Inicio de sesión: código del inventario + clave de 6 dígitos (queda guardado en el teléfono) =====
-function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=lsGet('cliente','')||''; $('lgStore').value=lsGet('tienda','')||''; $('lgWho').value=lsGet('who','')||''; $('login').classList.remove('hide'); setTimeout(()=>($('lgDes').value?($('lgCode').value?$('lgKey'):$('lgCode')):$('lgDes')).focus(),350); }
+function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=lsGet('cliente','')||''; $('lgStore').value=lsGet('tienda','')||''; $('lgWho').value=lsGet('who','')||''; S.lgLink=null; S.lgEdit=false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
+// El designator y la tienda van con el Auth y el CCode: se guardan en la nube del evento la primera vez y después se llenan solos.
+const lgKeyOf=(c,k)=>{ const t=`${c}-${k}`; return t.length>=12?t:`INVENTARIO-${t}`; };
+const lgRaw=()=>Promise.race([window.claude.use('dbLegacy'),new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')),8000))]);
+async function lgLinkGet(c,k){ try{ const raw=await lgRaw(); const sn=await Promise.race([raw.doc(`equipos/${lgKeyOf(c,k)}/inventarios/_pc/ajustes/sesion`).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')),8000))]); return sn&&sn.exists?sn.data():null; }catch{ return undefined; } }
+async function lgLinkSave(c,k,des,st,w){ try{ const raw=await lgRaw(); await raw.doc(`equipos/${lgKeyOf(c,k)}/inventarios/_pc/ajustes/sesion`).set({cliente:des,tienda:st||'',t:Date.now(),de:w||''}); }catch{} }
+let lgLk=0;
+async function lgLinkCheck(){ const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim();
+  if(!/^[A-Z0-9-]{6,40}$/.test(c)||!/^\d{6}$/.test(k)) return; if(S.lgLink&&S.lgLink.c===c&&S.lgLink.k===k) return;
+  const my=++lgLk; $('lgLink').textContent='Buscando el cliente de este Auth…'; $('lgLink').classList.remove('hide');
+  const r=await lgLinkGet(c,k); if(my!==lgLk) return; S.lgLink={c,k,r}; lgLinkUI(); }
+function lgLinkUI(){ const L=S.lgLink, r=L&&L.r, el=$('lgLink'); if(!L) return;
+  if(r&&r.cliente){ if(!S.lgEdit){ $('lgDes').value=r.cliente; $('lgStore').value=r.tienda||''; $('lgDesRow').classList.add('hide'); }
+    el.innerHTML=`Cliente <b>${esc(r.cliente)}</b>${r.tienda?` · Tienda <b>${esc(r.tienda)}</b>`:''}, guardados con este Auth.${S.lgEdit?'':' <a href="#" id="lgLinkEdit">Cambiar</a>'}`; }
+  else { $('lgDesRow').classList.remove('hide'); el.textContent=r===undefined?'No se pudo revisar el cliente de este Auth (sin internet): escribe el designator y la tienda.':'Primera vez con este Auth: escribe el designator y la tienda. Después ya no se piden.'; }
+  el.classList.remove('hide'); }
+$('lgLink').addEventListener('click',e=>{ if(e.target.id!=='lgLinkEdit') return; e.preventDefault(); S.lgEdit=true; $('lgDesRow').classList.remove('hide'); lgLinkUI(); $('lgDes').focus(); });
+['lgCode','lgKey'].forEach(id=>$(id).addEventListener('input',()=>{ const c=$('lgCode').value.trim().toUpperCase(), k=$('lgKey').value.trim(); if(S.lgLink&&(S.lgLink.c!==c||S.lgLink.k!==k)){ S.lgLink=null; lgLk++; if(!S.lgEdit){ $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); } } if(/^\d{6}$/.test(k)) lgLinkCheck(); }));
+$('lgCode').addEventListener('blur',lgLinkCheck);
 ['lgDes','lgCode','lgStore'].forEach(id=>$(id).addEventListener('input',e=>{ const i=e.target, p=i.selectionStart, v=i.value.toUpperCase().replace(/\s+/g,''); if(v!==i.value){ i.value=v; try{ i.setSelectionRange(p,p); }catch{} } }));
 $('lgEye').onclick=()=>{ const i=$('lgKey'); i.type=i.type==='password'?'text':'password'; };
-$('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim(), des=$('lgDes').value.trim().toUpperCase().replace(/\s+/g,''), st=$('lgStore').value.trim().toUpperCase().replace(/\s+/g,'');
+$('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim(); let des=$('lgDes').value.trim().toUpperCase().replace(/\s+/g,''), st=$('lgStore').value.trim().toUpperCase().replace(/\s+/g,'');
   const m=t=>{ $('lgMsg').textContent=t; navigator.vibrate&&navigator.vibrate(60); };
-  if(!/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator del cliente (ej. TRADESVNG): con él se guardan las reglas y diseños del cliente.');
   if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el Auth del inventario (ej. T00167073).');
   if(!/^\d{6}$/.test(k)) return m('El CCode (clave) son 6 números.');
   if(!w) return m('Escribe tu nombre: así se sabe quién registró cada etiqueta.');
+  const go0=$('lgForm').querySelector('.lg-go'); if(!S.lgLink||S.lgLink.c!==c||S.lgLink.k!==k){ go0.disabled=true; go0.textContent='Revisando…'; await lgLinkCheck(); go0.disabled=false; go0.textContent='Entrar'; }
+  const lk=S.lgLink&&S.lgLink.r; if(lk&&lk.cliente&&!S.lgEdit){ des=lk.cliente; st=String(lk.tienda||''); }
+  if(!/^[A-Z0-9_-]{2,30}$/.test(des)){ $('lgDesRow').classList.remove('hide'); $('lgDes').focus(); return m('Escribe el designator del cliente (ej. TRADESVNG): con él se guardan las reglas y diseños del cliente. Solo se pide la primera vez con este Auth.'); }
   // ¿Ese acceso ya tiene inventarios? Si no, puede ser un error al escribir la clave.
   const go=$('lgForm').querySelector('.lg-go'); go.disabled=true; go.textContent='Revisando…'; let n=-1;
   try{ const raw=await Promise.race([window.claude.use('dbLegacy'),new Promise((_,r)=>setTimeout(()=>r(0),8000))]); const t=`${c}-${k}`, key=t.length>=12?t:`INVENTARIO-${t}`;
     n=(await Promise.race([raw.collection(`equipos/${key}/inventarios`).get(),new Promise((_,r)=>setTimeout(()=>r(0),8000))])).size; }catch{}
   go.disabled=false; go.textContent='Entrar';
   if(n===0&&!await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía.\n\nSi alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío.\n\n¿Es un inventario nuevo y quieres crearlo?`)) { $('lgKey').value=''; $('lgKey').focus(); return m('Revisa el CCode y vuelve a intentar.'); }
+  if(!(lk&&lk.cliente===des&&String(lk.tienda||'')===st)) await lgLinkSave(c,k,des,st,w);
   if(lsGet('equipo','')!==`${c}-${k}`) lsSet('curInv',''); lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('sinAcceso',false); location.reload(); };
 $('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); };
 $('teamSwitch').onclick=lgShow;
@@ -3267,6 +3296,7 @@ status('Conectando…');
   if(!db) status('Sin conexión a la nube: los datos se guardan solo en este dispositivo.');
   syncUI();
   listInvs(); setupMas();
+  try{ window.evStart&&window.evStart(); }catch{}
 })();
 
 // ===== Diseño de etiqueta: el usuario arma la etiqueta y todas se imprimen así (lo que ve es lo que sale) =====
@@ -3391,6 +3421,81 @@ $('dsTest').onclick=async()=>{ if(prCfg().lang!=='zpl') return status('El diseñ
   cv.addEventListener('pointermove',ev=>{ if(!drag) return; const e=S.ds[S.dsSel]; if(!e) return; const [px,py]=pt(ev), dpm=prCfg().dpi/25.4;
     e.x=Math.round((drag.x+(px-drag.px)/dpm)*10)/10; e.y=Math.round((drag.y+(py-drag.py)/dpm)*10)/10; dsDraw(); });
   const end=()=>{ if(drag){ drag=null; dsSave(); } }; cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end); })();
+// ===== Ajustes del evento: el mismo diseño y configuración en los teléfonos y la PC con la misma sesión (Auth y CCode) =====
+// Viven en la nube del evento: inventarios/_pc/ajustes/{diseno,etiqueta,telefono,sesion}. La base de cada bodega no se comparte.
+// diseno: el diseño de etiqueta (y si se imprime con él) · etiqueta: ancho y alto · telefono: opciones de trabajo de los teléfonos
+// sesion: designator y tienda que van con este Auth y CCode. Lo que es de cada aparato (impresora, Bluetooth, pistola, sonido, nombre) no se toca.
+const EV={unsub:null,sig:{},applying:false,tSeen:{},dirty:new Set(),t:null,seeded:false,last:null,
+  dev:lsGet('evDev','')||(()=>{ const d='t'+Math.random().toString(36).slice(2,10); lsSet('evDev',d); return d; })()};
+const EV_SEC=['diseno','etiqueta','telefono'];
+const EV_TEL=['reqLoc','filtroCod','auto','tW','tPt','bH','bMod'];
+const EV_TEL_DEF={reqLoc:false,filtroCod:true,auto:true};
+const EV_PR=['tW','tPt','bH','bMod'];
+const EV_KEYS={design:['diseno'],printer:['diseno','etiqueta','telefono'],reqLoc:['telefono'],filtroCod:['telefono'],auto:['telefono']};
+const evOn=()=>!!window.TEAM&&!!S.db&&lsGet('evSync',true)!==false;
+const evPath=(d='')=>`${PC_PATH}/ajustes${d?'/'+d:''}`;
+const evStrip=els=>(els||[]).map(({_bb,...e})=>{ const o={...e}; delete o.rot; delete o.cond; return o; });
+function evLocal(){ const c=prCfg(), tel={};
+  EV_TEL.forEach(k=>{ if(EV_PR.includes(k)){ if(c[k]!==undefined) tel[k]=c[k]; } else tel[k]=lsGet(k,EV_TEL_DEF[k]); });
+  return { diseno:{els:JSON.stringify((S.ds||[]).map(({_bb,...e})=>e)),usar:c.opt==='design'}, etiqueta:{w:+c.w||50,h:+c.h||25}, telefono:tel }; }
+const evSig=o=>JSON.stringify(o);
+function evMark(){ const L=evLocal(); EV_SEC.forEach(k=>EV.sig[k]=evSig(L[k])); }
+async function evPush(which,force){ if(!evOn()||EV.applying) return 0; const L=evLocal(), who=lsGet('who','')||'Teléfono'; let n=0;
+  for(const k of which||EV_SEC){ const s=evSig(L[k]); if(!force&&EV.sig[k]===s) continue; const d={...L[k]};
+    if(k==='diseno'){ if(d.els.length>900000){ status('El diseño es muy grande para pasarlo a los demás equipos: usa imágenes más pequeñas.','bad'); continue; }
+      const r=lsGet('evDisRx',null);
+      if(r&&r.els===d.els){ d.pc=r.pc||null; d.id=r.id||'evento'; d.nombre=r.nombre||'Diseño del evento'; }
+      else { d.pc=null; d.id='evento'; d.nombre='Diseño de '+who; lsSet('evDisRx',{els:d.els,pc:null,id:d.id,nombre:d.nombre}); } }
+    EV.sig[k]=s;
+    try{ await S.db.doc(evPath(k)).set({...d,t:Date.now(),dev:EV.dev,de:EN_PC?'PC':who}); n++; }catch(e){ EV.sig[k]=null; } }
+  if(n) evUI(); return n; }
+window.evOnSet=k=>{ const s=EV_KEYS[k]; if(!s||EV.applying||!evOn()) return; s.forEach(x=>EV.dirty.add(x)); clearTimeout(EV.t);
+  EV.t=setTimeout(()=>{ const w=[...EV.dirty]; EV.dirty.clear(); evPush(w); },1200); };
+// Aplica lo que llegó de otro teléfono o de la PC. Devuelve qué cambió (para avisar).
+function evApply(id,d){ if(!d||d.dev===EV.dev) return []; const ch=[]; EV.applying=true;
+  try{
+    if(id==='diseno'&&typeof d.els==='string'){ let els=null; try{ els=evStrip(JSON.parse(d.els)); }catch{}
+      if(els){ const nuevo=JSON.stringify(els), cur=JSON.stringify((S.ds||[]).map(({_bb,...e})=>e));
+        lsSet('evDisRx',{els:nuevo,pc:d.pc||null,id:d.id||'evento',nombre:d.nombre||''});
+        if(nuevo!==cur){ lsSet('designPrev',JSON.parse(cur)); S.ds=els; S.dsSel=-1; lsSet('design',S.ds); try{ if(!$('dsDlg').classList.contains('hide')){ dsPreload().then(dsDraw); dsDraw(); } }catch{} ch.push('el diseño'); } }
+      if(typeof d.usar==='boolean'){ const c=lsGet('printer',{}), was=c.opt==='design';
+        if(d.usar!==was){ if(d.usar){ if(c.opt&&c.opt!=='design') c.optPrev=c.opt; c.opt='design'; } else c.opt=c.optPrev||'desc'; lsSet('printer',c); try{ $('dsUse').checked=d.usar; $('prOpt').value=c.opt; prAcrossUI(); }catch{} if(!ch.length) ch.push(d.usar?'imprimir con el diseño':'imprimir sin el diseño'); } } }
+    if(id==='etiqueta'){ const c=lsGet('printer',{}); let m=false;
+      for(const k of ['w','h']){ const v=+d[k]; if(v>0&&Math.abs(v-(+c[k]||(k==='w'?50:25)))>0.2){ c[k]=Math.round(v*100)/100; m=true; } }
+      if(m){ lsSet('printer',c); try{ $('prW').value=c.w; $('prH').value=c.h; }catch{} ch.push(`la etiqueta de ${c.w}×${c.h} mm`); } }
+    if(id==='telefono'){ const c=lsGet('printer',{}); let pm=false;
+      for(const k of EV_TEL){ if(d[k]===undefined) continue;
+        if(EV_PR.includes(k)){ if(c[k]!==d[k]){ c[k]=d[k]; pm=true; } continue; }
+        if(lsGet(k,EV_TEL_DEF[k])!==d[k]){ lsSet(k,d[k]); try{ $(k).checked=!!d[k]; }catch{} if(k==='reqLoc'&&!d[k]) S.pend=null;
+          if(k==='filtroCod'){ try{ if(NATIVE&&Android.setScanFilter) Android.setScanFilter(!!d[k]); }catch{} }
+          ch.push({reqLoc:'pedir ubicación',filtroCod:'ignorar lo que no es código',auto:'registrar automático'}[k]); } }
+      if(pm){ lsSet('printer',c); try{ $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); }catch{} if(!ch.length) ch.push('el formato de impresión'); } }
+  } finally { EV.applying=false; }
+  const L=evLocal(); EV.sig[id]=evSig(L[id]); return ch; }
+async function evStart(){ if(EV.unsub||!evOn()) return;
+  EV.unsub=S.db.collection(evPath()).onSnapshot(sn=>{ const have=new Map(sn.docs.map(x=>[x.id,x.data()])), ch=[]; let de='';
+    for(const [id,d] of have){ if(!EV_SEC.includes(id)) continue; const t=+d.t||0; if(t<=(EV.tSeen[id]||0)) continue; EV.tSeen[id]=t;
+      const c=evApply(id,d); if(c.length){ ch.push(...c); de=d.de||de; } }
+    EV.have=have; evUI();
+    if(ch.length) status(`Ajustes del evento actualizados${de?' desde '+de:''}: ${ch.join(', ')}.`,'ok');
+  },()=>{ EV.unsub=null; evUI(); });
+  // Lo que todavía no está en la nube del evento lo pone este teléfono (la PC solo lo toma).
+  try{ const col=S.db.collection(evPath()); const sn=await (col.getServer?col.getServer():col.get()); const ids=new Set(sn.docs.map(x=>x.id));
+    if(!EV_SEC.some(k=>EV.tSeen[k])) evMark();
+    if(NATIVE&&!EN_PC){ const miss=EV_SEC.filter(k=>!ids.has(k)); if(miss.length) await evPush(miss,true); }
+    if(!ids.has('sesion')&&lsGet('cliente','')) await S.db.doc(evPath('sesion')).set({cliente:lsGet('cliente',''),tienda:lsGet('tienda','')||'',t:Date.now(),de:lsGet('who','')||''});
+  }catch{} }
+function evStop(){ if(EV.unsub) EV.unsub(); EV.unsub=null; evUI(); }
+function evUI(){ const st=$('evSt'); if(!st) return; const on=lsGet('evSync',true)!==false; $('evSync').checked=on;
+  st.textContent=!window.TEAM?'Inicia sesión con el Auth y el CCode para compartir los ajustes.':!S.db?'Sin conexión a la nube.':!on?'Apagado: este teléfono usa sus propios ajustes.':EV.unsub?'● Compartiendo con los equipos de esta sesión.':'Conectando…';
+  $('evPrev').classList.toggle('hide',!lsGet('designPrev',null)); }
+$('evSync').onchange=()=>{ lsSet('evSync',$('evSync').checked); if($('evSync').checked){ evStart(); status('Este teléfono usa el diseño y los ajustes del evento.','ok'); } else { evStop(); status('Este teléfono ahora usa sus propios ajustes.','ok'); } };
+$('evSend').onclick=async()=>{ if(!evOn()) return status(window.TEAM?'Enciende “Compartir diseño y ajustes del evento”.':'Primero inicia sesión.','bad');
+  if(!await ask('¿Pasar el diseño y los ajustes de este teléfono a la PC y a los demás teléfonos de esta sesión?')) return;
+  const n=await evPush(EV_SEC,true); status(n?'✓ Listo: la PC y los demás teléfonos usan ahora los ajustes de este teléfono.':'No se pudo mandar: revisa el internet.',n?'ok':'bad'); };
+$('evPrev').onclick=async()=>{ const p=lsGet('designPrev',null); if(!p) return; if(!await ask('¿Volver al diseño que tenías antes de la última actualización? También se pasa a los demás equipos.')) return;
+  const cur=(S.ds||[]).map(({_bb,...e})=>e); S.ds=p; S.dsSel=-1; lsSet('designPrev',cur); dsSave(); try{ dsPreload().then(dsDraw); dsDraw(); }catch{} status('Diseño anterior recuperado.','ok'); evUI(); };
+window.evStart=evStart; evUI();
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#q,#loc,#nlab,#descq,#regq,#lw,#lh,#lmFmt,#lmQty,#who,#cPeople,#cHours,#cDays,#cRate,#pendq').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
