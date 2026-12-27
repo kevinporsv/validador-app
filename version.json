@@ -1,6 +1,6 @@
 {
-  "versionCode": 107,
-  "versionName": "9.7.2",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.2/validador.apk",
-  "notas": "App 9.7.2 y PC 2.4.2: la lista de impresión del teléfono es de cada base"
+  "versionCode": 108,
+  "versionName": "9.7.3",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.3/validador.apk",
+  "notas": "App 9.7.3 y PC 2.4.5: misma pantalla de impresora en teléfono y PC, guardar con nombre y sin \"LabelMatrix\""
 }
