@@ -1,6 +1,6 @@
 {
-  "versionCode": 111,
-  "versionName": "9.7.6",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.6/validador.apk",
-  "notas": "App 9.7.6 y PC 2.4.8: el nombre de quien usa el equipo queda en todo lo que se registra"
+  "versionCode": 112,
+  "versionName": "9.7.7",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.7/validador.apk",
+  "notas": "App 9.7.7 y PC 2.4.9: botón \"Nuevo evento\" y ya no se usa sin iniciar sesión"
 }
