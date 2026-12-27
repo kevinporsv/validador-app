@@ -1019,7 +1019,7 @@ async function listInvs(){
 
 async function selectInv(id){
   const meta=S.invs.find(i=>i.id===id); if(!meta) return;
-  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
+  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
   S.metaLoaded=JSON.stringify([meta.creado,meta.stockCreado||0]);
   let rows=null; const ck='rows:'+id+':'+meta.creado;
   rows=await IDB.get(ck);
@@ -2479,8 +2479,15 @@ $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x
 /* ---------- cola de impresión por filas ----------
    El rollo trae 2 etiquetas por fila: se imprime solo cuando la fila se llena, para no dejar una en blanco.
    Lo que sobra queda esperando su pareja; “Imprimir ya” lo saca aunque quede un espacio vacío. */
-S.pq=(()=>{ try{ return lsGet('pq',[])||[]; }catch{ return []; } })();
-const pqSave=()=>{ lsSet('pq',S.pq); pqUI(); };
+// La lista es de cada base (inventario): al cambiar de base se guarda y se abre la de la otra.
+// Lo que quedó en la lista de antes de la 9.7.2 (sin base) pasa a la base que estaba abierta.
+S.pqInv=String(lsGet('curInv','')||'');
+S.pq=(()=>{ try{ const old=lsGet('pq',null); if(Array.isArray(old)){ const mine=lsGet('pq:'+S.pqInv,[])||[]; const all=[...mine,...old]; lsSet('pq:'+S.pqInv,all); localStorage.removeItem('pq'); return all; } return lsGet('pq:'+S.pqInv,[])||[]; }catch{ return []; } })();
+const pqSave=()=>{ lsSet('pq:'+S.pqInv,S.pq); pqUI(); };
+function pqSwitch(id){ id=String(id||''); if(id===S.pqInv) return;
+  if(!S.pqInv&&S.pq.length){ const add=S.pq; S.pqInv=id; S.pq=[...(lsGet('pq:'+id,[])||[]),...add]; try{ localStorage.removeItem('pq:'); }catch{} pqSave(); return; } // lo que se armó sin base abierta pasa a la primera base
+  lsSet('pq:'+S.pqInv,S.pq); const n=S.pq.length; S.pqInv=id; S.pq=lsGet('pq:'+id,[])||[]; pqUI();
+  if(n) setTimeout(()=>status(`La lista de impresión es de cada base: la otra base guarda ${n} ${n===1?'etiqueta':'etiquetas'} sin imprimir.${S.pq.length?` Esta tiene ${S.pq.length}.`:''}`,'ok'),1500); }
 function pqUI(){ const n=S.pq.length;
   for(const [a,p] of [['btnAddList','btnPrintOne'],['bcAdd','bcPrint']]){ const A=$(a), P=$(p); if(!A||!P) continue;
     if(!n) delete A.dataset.inq; const inq=!!A.dataset.inq;
@@ -2691,6 +2698,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.2','La lista de impresión es de cada base: al cambiar de base no se mezclan etiquetas de otro inventario, y al volver siguen ahí.'],
   ['9.7.1','El historial de la PC muestra solo lo impreso con la base elegida arriba, igual en la PC. Las impresiones de antes no tienen base guardada: se ven con “Verlas también”.'],
   ['9.7.0','El teléfono y la PC con la misma sesión usan el mismo diseño de etiqueta, el mismo tamaño y las mismas opciones (Más › Sincronizar). Al iniciar sesión solo se piden el Auth, el CCode y tu nombre: el designator y la tienda quedan guardados con el Auth desde la primera vez.'],
   ['9.6.12','El aviso de la cámara se ve completo (hasta dos líneas y más corto).'],
