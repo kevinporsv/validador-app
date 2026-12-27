@@ -23,8 +23,8 @@ function msg(t, kind = '') { const m = $('msg'); clearTimeout(msgT); if (!t) { m
   m.innerHTML = `<span>${esc(t)}</span><button type="button" aria-label="Cerrar aviso">✕</button>`; m.className = 'msg on ' + kind;
   m.querySelector('button').onclick = () => m.classList.remove('on');
   const enCurso = !kind && /…$/.test(t); if (!enCurso) msgT = setTimeout(() => m.classList.remove('on'), kind === 'bad' ? 12000 : kind === 'ok' ? 5000 : 7000); }
-function ask(t, def) {
-  return new Promise(r => { const d = $('askDlg'); $('askTxt').textContent = t; const inp = $('askIn'); inp.classList.toggle('hide', def === undefined); inp.value = def ?? '';
+function ask(t, def, yes, no) {
+  return new Promise(r => { const d = $('askDlg'); $('askTxt').textContent = t; $('askYes').textContent = yes || 'Aceptar'; $('askNo').textContent = no || 'Cancelar'; const inp = $('askIn'); inp.classList.toggle('hide', def === undefined); inp.value = def ?? '';
     d.onclose = () => r(d.returnValue === 'si' ? (def === undefined ? true : inp.value) : null); d.showModal(); if (def !== undefined) inp.focus(); });
 }
 
@@ -588,7 +588,7 @@ const dec = v => { if (Array.isArray(v)) return v.map(dec); if (v && typeof v ==
 const teamKey = t => { t = String(t || '').trim().toUpperCase().replace(/\s+/g, ''); return t.length >= 12 ? t : `INVENTARIO-${t}`; }; // igual que en el teléfono
 const invPath = (p = '') => (S.cfg.team && S.cfg.team.trim() ? `equipos/${teamKey(S.cfg.team)}/inventarios` : 'inventarios') + p;
 async function fbConnect() {
-  const st = $('fbSt'); st.textContent = 'Conectando…';
+  const st = $('fbSt'); if (!String(S.cfg.team || '').trim()) { S.app.db = null; st.textContent = 'Inicia sesión con el Auth y el CCode del evento.'; return; } st.textContent = 'Conectando…';
   try {
     let cfg = window.FIREBASE_CONFIG; if (S.cfg.fbCfg.trim()) { const o = {}; for (const m of S.cfg.fbCfg.matchAll(/["']?(\w+)["']?\s*:\s*["']([^"']+)["']/g)) o[m[1]] = m[2]; if (o.apiKey) cfg = o; }
     if (!window.firebase || !cfg || !cfg.apiKey) throw new Error('Falta la configuración de Firebase');
@@ -654,7 +654,7 @@ async function markPrinted() {
 }
 $('aLoad').onclick = appLoad; $('aInv').onchange = appLoad; $('aDay').onchange = appFilter; $('aWho').onchange = appFilter; $('aNoImp').onchange = appFilter;
 $('fbGo').onclick = () => { const c = $('fbTeam').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('fbKey').value.trim();
-  if (c && !/^[A-Z0-9-]{6,40}$/.test(c)) return msg('El código del inventario debe tener al menos 6 letras o números (ej. T00167073).', 'bad');
+  if (!c || !/^[A-Z0-9-]{6,40}$/.test(c)) return msg('Escribe el Auth del inventario (ej. T00012345).', 'bad');
   if (k && !/^\d{6}$/.test(k)) return msg('La clave son 6 números.', 'bad');
   if (/^T\d+$/.test(c) && !k) return msg('Escribe también la clave de 6 dígitos del inventario.', 'bad');
   if ((c ? (k ? `${c}-${k}` : c) : '') !== S.cfg.team) S.ev.adoptSes = true; S.cfg.team = c ? (k ? `${c}-${k}` : c) : ''; S.cfg.fbCfg = $('fbCfg').value; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); }); };
@@ -860,7 +860,7 @@ $('bFile').onchange = async ev => { const f = ev.target.files[0]; ev.target.valu
 
 
 // ---------------- inicio de sesión (mismo código del inventario y clave que en los teléfonos) ----------------
-function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgWho').value = ''; { const lw = String(S.cfg.who || '').trim(); $('lgWhoLast').textContent = lw ? `Soy ${lw}` : ''; $('lgWhoLast').classList.toggle('hide', !lw); } $('lgDes').value = S.cfg.cliente || ''; $('lgStore').value = S.cfg.tienda || ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; S.lgLink = null; S.lgEdit = false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
+function lgShow() { const m = String(S.cfg.team || S.cfg.lastTeam || '').match(/^(.*?)(?:-(\d{6}))?$/); $('lgCode').value = m ? m[1] : ''; $('lgWho').value = ''; { const lw = String(S.cfg.who || '').trim(); $('lgWhoLast').textContent = lw ? `Soy ${lw}` : ''; $('lgWhoLast').classList.toggle('hide', !lw); } $('lgDes').value = ''; $('lgStore').value = ''; $('lgKey').value = ''; $('lgMsg').textContent = ''; S.lgLink = null; S.lgEdit = false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); lgMode(false); setTimeout(() => ($('lgCode').value ? $('lgKey') : $('lgCode')).focus(), 50); }
 ['lgDes', 'lgCode', 'lgStore', 'fbTeam'].forEach(id => $(id).addEventListener('input', e => { const i = e.target, p = i.selectionStart, v = i.value.toUpperCase().replace(/\s+/g, ''); if (v !== i.value) { i.value = v; try { i.setSelectionRange(p, p); } catch (x) { } } }));
 // El designator y la tienda van con el Auth y el CCode: la primera vez se escriben y después se llenan solos
 let lgLk = 0;
@@ -868,31 +868,46 @@ async function lgLinkCheck() { const c = $('lgCode').value.trim().toUpperCase().
   if (!/^[A-Z0-9-]{6,40}$/.test(c) || !/^\d{6}$/.test(k)) return; if (S.lgLink && S.lgLink.c === c && S.lgLink.k === k) return;
   const my = ++lgLk; $('lgLink').textContent = 'Buscando el cliente de este Auth…'; $('lgLink').classList.remove('hide');
   const r = await lgLinkGet(c, k); if (my !== lgLk) return; S.lgLink = { c, k, r }; lgLinkUI(); }
-function lgLinkUI() { const L = S.lgLink, r = L && L.r, el = $('lgLink'); if (!L) return;
+// «Nuevo evento» pide designator, tienda, Auth, CCode y nombre juntos; la entrada normal solo Auth, CCode y nombre.
+function lgMode(nw) { S.lgNew = !!nw; $('lgT').textContent = nw ? 'Nuevo evento' : 'Validador Etiquetas';
+  $('lgSub').textContent = nw ? 'Escribe todos los datos del evento (los del correo de RGIS). Solo se hace una vez por evento.' : 'Inicia sesión con los datos del evento (los del correo de RGIS)';
+  $('lgDesRow').classList.toggle('hide', !nw && !S.lgEdit); $('lgGo').textContent = nw ? 'Crear evento' : 'Entrar'; $('lgNew').classList.toggle('hide', !!nw); $('lgBack').classList.toggle('hide', !nw); $('lgKeep').classList.toggle('hide', !!nw); $('lgMsg').textContent = ''; lgLinkUI();
+  setTimeout(() => { const f = ['lgDes', 'lgStore', 'lgWho', 'lgCode', 'lgKey'].filter(id => nw || !['lgDes', 'lgStore'].includes(id)).find(id => !$(id).value.trim()); if (f) $(f).focus(); }, 60); }
+function lgLinkUI() { const L = S.lgLink, r = L && L.r, el = $('lgLink'); if (!L) { el.classList.add('hide'); return; }
+  if (S.lgNew) { el.innerHTML = r && r.cliente ? `Este evento ya está creado: Cliente <b>${esc(r.cliente)}</b>${r.tienda ? ` · Tienda <b>${esc(r.tienda)}</b>` : ''}. Al tocar Crear evento te pregunta si entras a ese evento; sus datos no se cambian.` : r === undefined ? 'Sin internet no se puede revisar este Auth.' : 'Auth nuevo: se guarda con este designator y tienda.'; el.classList.remove('hide'); return; }
   if (r && r.cliente) { if (!S.lgEdit) { $('lgDes').value = r.cliente; $('lgStore').value = r.tienda || ''; $('lgDesRow').classList.add('hide'); }
     el.innerHTML = `Cliente <b>${esc(r.cliente)}</b>${r.tienda ? ` · Tienda <b>${esc(r.tienda)}</b>` : ''}, guardados con este Auth.${S.lgEdit ? '' : ' <a href="#" id="lgLinkEdit">Cambiar</a>'}`; }
-  else { $('lgDesRow').classList.remove('hide'); el.textContent = r === undefined ? 'No se pudo revisar el cliente de este Auth (sin internet): escribe el designator y la tienda.' : 'Primera vez con este Auth: escribe el designator y la tienda. Después ya no se piden.'; }
+  else el.innerHTML = r === undefined ? 'No se pudo revisar el Auth (sin internet).' : 'Este Auth con esa clave no está creado. Revisa la clave, o toca <a href="#" id="lgLinkNew">Nuevo evento</a> si es un evento nuevo.';
   el.classList.remove('hide'); }
-$('lgLink').addEventListener('click', e => { if (e.target.id !== 'lgLinkEdit') return; e.preventDefault(); S.lgEdit = true; $('lgDesRow').classList.remove('hide'); lgLinkUI(); $('lgDes').focus(); });
-['lgCode', 'lgKey'].forEach(id => $(id).addEventListener('input', () => { const c = $('lgCode').value.trim().toUpperCase(), k = $('lgKey').value.trim(); if (S.lgLink && (S.lgLink.c !== c || S.lgLink.k !== k)) { S.lgLink = null; lgLk++; if (!S.lgEdit) { $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); } } if (/^\d{6}$/.test(k)) lgLinkCheck(); }));
+$('lgLink').addEventListener('click', e => { if (e.target.id === 'lgLinkNew') { e.preventDefault(); lgMode(true); return; } if (e.target.id !== 'lgLinkEdit') return; e.preventDefault(); S.lgEdit = true; $('lgDesRow').classList.remove('hide'); lgLinkUI(); $('lgDes').focus(); });
+$('lgNew').onclick = () => lgMode(true); $('lgBack').onclick = () => lgMode(false);
+['lgCode', 'lgKey'].forEach(id => $(id).addEventListener('input', () => { const c = $('lgCode').value.trim().toUpperCase(), k = $('lgKey').value.trim(); if (S.lgLink && (S.lgLink.c !== c || S.lgLink.k !== k)) { S.lgLink = null; lgLk++; if (!S.lgEdit && !S.lgNew) $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); } if (/^\d{6}$/.test(k)) lgLinkCheck(); }));
 $('lgCode').addEventListener('blur', lgLinkCheck);
 $('lgForm').onsubmit = async e => { e.preventDefault(); const c = $('lgCode').value.trim().toUpperCase().replace(/\s+/g, ''), k = $('lgKey').value.trim(); let des = $('lgDes').value.trim().toUpperCase().replace(/\s+/g, ''), st = $('lgStore').value.trim().toUpperCase().replace(/\s+/g, '');
-  const who = $('lgWho').value.trim();
-  if (!who) return $('lgMsg').textContent = 'Escribe tu nombre: así se sabe quién registró e imprimió.';
-  if (!/^[A-Z0-9-]{6,40}$/.test(c)) return $('lgMsg').textContent = 'Escribe el código del inventario (ej. T00167073).';
-  if (!/^\d{6}$/.test(k)) return $('lgMsg').textContent = 'El CCode son 6 números.';
-  const btn = $('lgForm').querySelector('button[type=submit]');
-  if (!S.lgLink || S.lgLink.c !== c || S.lgLink.k !== k) { btn.disabled = true; btn.textContent = 'Revisando…'; await lgLinkCheck(); btn.disabled = false; btn.textContent = 'Entrar'; }
-  const lk = S.lgLink && S.lgLink.r; if (lk && lk.cliente && !S.lgEdit) { des = lk.cliente; st = String(lk.tienda || ''); }
-  if (!/^[A-Z0-9_-]{2,30}$/.test(des)) { $('lgDesRow').classList.remove('hide'); $('lgDes').focus(); return $('lgMsg').textContent = 'Escribe el designator del cliente (ej. TRADESVNG). Solo se pide la primera vez con este Auth.'; }
-  const old = S.cfg.team; btn.disabled = true; btn.textContent = 'Revisando…';
-  S.cfg.team = `${c}-${k}`; if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = '';
-  await fbConnect(); btn.disabled = false; btn.textContent = 'Entrar';
-  if (S.app.db && !S.app.invs.length && !(await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía. Si alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío. ¿Es un inventario nuevo y quieres usarlo así?`))) {
-    S.cfg.team = old; S.app.db = null; S.app.invs = []; $('lgKey').value = ''; $('lgKey').focus(); $('lgMsg').textContent = 'Revisa el CCode y vuelve a intentar.'; return; }
-  if (!(lk && lk.cliente === des && String(lk.tienda || '') === st)) await lgLinkSave(c, k, des, st, who);
-  S.cfg.lastTeam = c; S.cfg.cliente = des; S.cfg.tienda = st; S.cfg.who = who; S.cfg.sinAcceso = false; save(); if ($('movilF').src) movilCargar(true); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
-$('lgSkip').onclick = async () => { if (!(await ask('Sin iniciar sesión solo ves los inventarios sin proteger. ¿Seguir así?'))) return; S.cfg.sinAcceso = true; save(); $('login').classList.add('hide'); };
+  const who = $('lgWho').value.trim(), m = t => { $('lgMsg').textContent = t; };
+  if (S.lgNew && !/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator del cliente (ej. TRADESVNG).');
+  if (S.lgNew && !/^[A-Z0-9-]{1,12}$/.test(st)) return m('Escribe el número de tienda.');
+  if (!who) return m('Escribe tu nombre: así se sabe quién registró e imprimió.');
+  if (!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el Auth del inventario (ej. T00012345).');
+  if (!/^\d{6}$/.test(k)) return m('El CCode son 6 números.');
+  const btn = $('lgGo'), txt = btn.textContent; btn.disabled = true; btn.textContent = 'Revisando…';
+  if (!S.lgLink || S.lgLink.c !== c || S.lgLink.k !== k) await lgLinkCheck();
+  btn.disabled = false; btn.textContent = txt; const lk = S.lgLink && S.lgLink.r;
+  const enter = async (d, t, save1) => { if (save1) await lgLinkSave(c, k, d, t, who); S.cfg.team = `${c}-${k}`; if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; S.cfg.baseSel = '';
+    S.cfg.lastTeam = c; S.cfg.cliente = d; S.cfg.tienda = t; S.cfg.who = who; S.cfg.sinAcceso = false; save(); await fbConnect(); if ($('movilF').src) movilCargar(true); cfgToUI(); $('login').classList.add('hide'); if (S.cfg.pcRecv) pcRecvStart(); baseUI(); };
+  if (S.lgNew) {
+    if (lk === undefined) return m('Sin internet no se puede crear el evento. Intenta otra vez con señal.');
+    if (lk && lk.cliente) { const dif = lk.cliente !== des || String(lk.tienda || '') !== st;
+      if (!(await ask(`Este evento ya existe: Cliente ${lk.cliente}${lk.tienda ? ' · Tienda ' + lk.tienda : ''}.${dif ? ` Escribiste ${des} · Tienda ${st}, pero esos datos no se cambian.` : ''} ¿Entras a ese evento o corriges los datos?`, undefined, 'Entrar a ese evento', 'Corregir los datos'))) { $('lgCode').focus(); return m('Corrige el Auth o el CCode si querías crear otro evento.'); }
+      return enter(lk.cliente, String(lk.tienda || ''), false); }
+    return enter(des, st, true); }
+  if (lk && lk.cliente) { if (S.lgEdit && /^[A-Z0-9_-]{2,30}$/.test(des) && (des !== lk.cliente || st !== String(lk.tienda || ''))) return enter(des, st, true); return enter(lk.cliente, String(lk.tienda || ''), false); }
+  const mine = S.cfg.team === `${c}-${k}` && S.cfg.cliente;
+  if (lk === undefined) { if (mine) return enter(S.cfg.cliente, S.cfg.tienda || '', false); return m('Sin internet no se puede revisar este Auth. Intenta otra vez con señal.'); }
+  let n = -1; try { const db = await tmo(fbRaw(), 10000); n = (await tmo(db.collection(`equipos/${teamKey(`${c}-${k}`)}/inventarios`).get(), 8000)).size; } catch (x) { }
+  if (n > 0 && mine) return enter(S.cfg.cliente, S.cfg.tienda || '', true);
+  if (n > 0) { lgMode(true); return m('Este evento tiene inventarios pero no su cliente guardado. Escribe el designator y la tienda una vez y toca Crear evento.'); }
+  m('Ese Auth con esa clave no está creado. Revisa la clave, o toca «Nuevo evento» si es un evento nuevo.'); };
 $('fbOut').onclick = async () => { if (!(await ask('¿Cerrar sesión en esta PC?'))) return; try { evStop(); appUnwatch(); } catch (e) { } S.cfg.lastTeam = (String(S.cfg.team || '').match(/^(.*?)(?:-\d{6})?$/) || [])[1] || ''; S.cfg.team = ''; S.cfg.sinAcceso = false; S.cfg.baseSel = ''; save(); movilSesion(); if ($('movilF').src) movilCargar(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; cfgToUI(); baseUI(); lgShow(); };
 
 
@@ -1307,7 +1322,7 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
-  cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team && !S.cfg.sinAcceso) lgShow(); else if (!String(S.cfg.who || '').trim()) setTimeout(() => setWhoPc(true), 800); if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
+  cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team) { lgShow(); if (S.cfg.sinAcceso) { $('lgOld').textContent = 'Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que se guardó antes no se borra.'; $('lgOld').classList.remove('hide'); } } else if (!String(S.cfg.who || '').trim()) setTimeout(() => setWhoPc(true), 800); if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
 })();

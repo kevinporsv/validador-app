@@ -1,9 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Solo la app (con sesión anónima de Firebase) puede leer y escribir
-    match /inventarios/{document=**} {
-      allow read, write: if request.auth != null;
+    // Solo quien conoce el Auth y el CCode del evento llega a sus inventarios.
+    // No hay regla para /equipos: nadie puede listar los códigos.
+    match /equipos/{equipo}/inventarios/{resto=**} {
+      allow read, write: if request.auth != null && equipo.size() >= 12;
     }
+    // Los inventarios de antes (sin sesión) quedan guardados pero ya nadie los abre:
+    // sin una regla para /inventarios, Firestore no deja leerlos ni cambiarlos.
   }
 }

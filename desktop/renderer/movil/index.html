@@ -70,11 +70,12 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
   <form id="lgForm" autocomplete="on" novalidate>
     <svg class="lg-logo" viewBox="18 18 72 72" aria-hidden="true"><rect x="18" y="18" width="72" height="72" rx="18" fill="#1240E0"/><path fill="#fff" d="M30,36h3v30h-3z M36,36h2v30h-2z M41,36h4v30h-4z M48,36h2v30h-2z M53,36h3v30h-3z M59,36h2v30h-2z M64,36h4v30h-4z M71,36h2v30h-2z M76,36h3v30h-3z"/><path fill="#1240E0" stroke="#1240E0" stroke-width="5" stroke-linejoin="round" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/><path fill="#7CF0A8" d="M62,70l6,6l14,-14l-3,-3l-11,11l-3,-3z"/></svg>
     <h2 id="lgT">Validador Etiquetas</h2>
-    <p class="lg-sub">Inicia sesión con los datos del evento (los del correo de RGIS)</p>
-    <div class="lg-2 hide" id="lgDesRow"><div><label for="lgDes">Designator (cliente)</label><input id="lgDes" autocapitalize="characters" autocomplete="organization" placeholder="TRADESVNG"></div>
-      <div style="max-width:120px"><label for="lgStore">Tienda</label><input id="lgStore" inputmode="numeric" autocomplete="off" placeholder="1234"></div></div>
+    <p class="lg-sub" id="lgSub">Inicia sesión con los datos del evento (los del correo de RGIS)</p>
+    <p id="lgOld" class="lg-note hide" style="text-align:left;margin:0 0 6px"></p>
+    <div class="lg-2 hide" id="lgDesRow"><div><label for="lgDes">Designator (cliente)</label><input id="lgDes" autocapitalize="characters" autocomplete="organization" placeholder="Ej. TRADESVNG"></div>
+      <div style="max-width:120px"><label for="lgStore">Tienda</label><input id="lgStore" inputmode="numeric" autocomplete="off" placeholder="Ej. 1234"></div></div>
     <label for="lgCode">Auth (código del inventario)</label>
-    <input id="lgCode" name="username" autocomplete="username" autocapitalize="characters" placeholder="Ej. T00167073" required>
+    <input id="lgCode" name="username" autocomplete="username" autocapitalize="characters" placeholder="Ej. T00012345" required>
     <label for="lgKey">CCode (clave)</label>
     <div class="lg-pw"><input id="lgKey" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="6 dígitos" required><button type="button" id="lgEye" aria-label="Mostrar la clave">👁</button></div>
     <p id="lgLink" class="lg-note hide" style="margin:2px 0 0;text-align:left"></p>
@@ -83,14 +84,11 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <button type="button" id="lgWhoLast" class="hide" style="justify-self:start;padding:6px 12px;font-size:14px"></button>
     <p id="lgMsg" class="lg-msg" role="alert"></p>
     <button type="submit" class="pri lg-go">Entrar</button>
-    <p class="lg-note">La sesión queda guardada en este teléfono hasta que toques <b>Cerrar sesión</b> (Más › Acceso al inventario).</p>
-    <details class="lg-more"><summary>Otras opciones</summary><button type="button" id="lgSkip">Usar sin iniciar sesión (datos sin proteger)</button></details>
+    <button type="button" id="lgBack" class="hide">Volver a entrar a un evento</button>
+    <p class="lg-note" id="lgKeep">La sesión queda guardada en este teléfono hasta que toques <b>Cerrar sesión</b> (Más › Acceso al inventario).</p>
+    <button type="button" id="lgNew" class="lg-new">Nuevo evento</button>
   </form>
 </div>
-<div id="asSheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="asT"><div class="ses-card">
-  <h3 id="asT">¿Pasar los registros a Kevin Portillo?</h3><p id="asMsg" class="small" style="margin:0"></p><div id="asList"></div>
-  <button type="button" class="pri" id="asGo">Pasar los marcados a Kevin Portillo</button><button type="button" id="asLater">Ahora no</button><button type="button" id="asNever">No cambiar nada</button>
-</div></div>
 <div id="sesSheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="sesT"><div class="ses-card">
   <h3 id="sesT">Sesión</h3><div id="sesInfo"></div>
   <button type="button" class="pri" id="sesSwitch">Cambiar de inventario</button>
@@ -505,7 +503,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="card nat hide" id="teamCard">
     <h3 style="font-size:20px">Acceso al inventario</h3>
     <p class="small" style="margin:0" id="teamState"></p>
-    <div class="row" style="align-items:flex-end" id="teamForm"><label style="flex:1 1 170px">Código del inventario<input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="Ej. T00167073" style="font-size:18px;width:100%"></label>
+    <div class="row" style="align-items:flex-end" id="teamForm"><label style="flex:1 1 170px">Código del inventario<input id="teamIn" autocomplete="off" autocapitalize="characters" placeholder="Ej. T00012345" style="font-size:18px;width:100%"></label>
       <label style="flex:0 1 130px">Clave<input id="teamKey" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 dígitos" style="font-size:18px;width:100%;letter-spacing:3px"></label></div>
     <div class="row"><button type="button" id="teamSave" class="pri" style="flex:1">Entrar</button><button type="button" id="teamSwitch" class="pri hide" style="flex:1">Cambiar de inventario</button><button type="button" id="teamOut" class="hide">Cerrar sesión</button></div>
     <details><summary class="small">Más opciones</summary><div class="row" style="margin-top:8px"><button type="button" id="teamNew" class="hide">Crear código nuevo</button><button type="button" id="teamShare">Compartir acceso por WhatsApp</button><button type="button" id="teamMove" class="hide">Pasar inventarios de antes a este acceso</button></div>
@@ -719,8 +717,6 @@ header select{background:transparent;border:0;color:#fff;font-size:18px;font-wei
 #login .lg-msg{color:light-dark(#b91c1c,#f87171);min-height:1.2em;margin:4px 0 0;font-weight:600}
 #sesBtn{flex:none;width:40px;height:40px;border-radius:999px;background:var(--navy2);border:0;display:grid;place-items:center;padding:0;margin-left:8px}
 #sesBtn svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
-#asSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#asSheet.hide{display:none}
-#asSheet .ses-card{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}#asSheet h3{margin:0;font-size:20px}#asSheet button{min-height:48px;font-size:16px}#asList label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}#asList input{width:22px;height:22px;flex:none;margin-top:2px}
 #sesSheet{position:fixed;inset:0;z-index:28;background:#0009;display:flex;align-items:flex-end;justify-content:center}#sesSheet.hide{display:none}
 #sesSheet .ses-card{width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #sesSheet h3{margin:0;font-size:20px}#sesInfo{display:grid;gap:4px;font-size:15px;margin-bottom:6px}#sesInfo b{font-weight:700}
@@ -783,7 +779,7 @@ html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:
 #login .lg-2{display:flex;gap:10px}#login .lg-2>div{flex:1;display:grid;gap:6px}#login .lg-2>div:first-child{flex:1.5}#login .lg-2 label{margin-top:6px}
 #login .lg-go{min-height:48px;font-size:17px;margin-top:4px}
 #login .lg-note{font-size:13px;color:var(--mute);margin:6px 0 0;text-align:center}
-#login .lg-more{font-size:13px;color:var(--mute);text-align:center}#login .lg-more button{margin-top:8px;font-size:13px}
+#login .lg-new,#login #lgBack{min-height:46px;font-size:16px;margin-top:6px}
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
 .bnav a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:600;padding:6px 0;min-height:44px;border:0}
 .bnav a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
@@ -940,7 +936,7 @@ function hideSplash(){ if(S.splashGone) return; S.splashGone=true; const sp=$('s
   // En la PC (con mouse) el cursor queda en el código; en el teléfono no se abre el teclado solo
   if(matchMedia('(pointer:fine)').matches&&!location.hash.slice(1).split('/')[0].replace('validar','')) setTimeout(()=>{ try{ $('q').focus(); }catch{} },420); }
 setTimeout(()=>hideSplash(),25000);
-function ask(msg){ return new Promise(res=>{ $('dlgMsg').textContent=msg; $('dlg').classList.remove('hide'); const done=v=>{$('dlg').classList.add('hide');$('dlgYes').onclick=$('dlgNo').onclick=null;res(v)}; $('dlgYes').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); $('dlgYes').focus(); }); }
+function ask(msg,yes,no){ return new Promise(res=>{ $('dlgMsg').textContent=msg; $('dlgYes').textContent=yes||'Aceptar'; $('dlgNo').textContent=no||'Cancelar'; $('dlg').classList.remove('hide'); const done=v=>{$('dlg').classList.add('hide');$('dlgYes').onclick=$('dlgNo').onclick=null;res(v)}; $('dlgYes').onclick=()=>done(true); $('dlgNo').onclick=()=>done(false); $('dlgYes').focus(); }); }
 function lsGet(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v);}catch{ return d; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch{} try{ window.evOnSet&&window.evOnSet(k); }catch{} }
 const loaded={};
@@ -2708,11 +2704,8 @@ service cloud.firestore {
     match /equipos/{equipo}/inventarios/{resto=**} {
       allow read, write: if request.auth != null && equipo.size() >= 12;
     }
-    // Inventarios de antes (sin sesión): se dejan para poder pasarlos a una sesión.
-    // Cuando ya estén pasados, se puede borrar este bloque.
-    match /inventarios/{resto=**} {
-      allow read, write: if request.auth != null;
-    }
+    // Los inventarios de antes (sin sesión) quedan guardados pero ya nadie los abre:
+    // sin una regla para /inventarios, Firestore no deja leerlos ni cambiarlos.
   }
 }`;
 function teamGen(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789', r=crypto.getRandomValues(new Uint8Array(8)); const t=[...r].map(x=>A[x%A.length]).join(''); return `RGIS-${t.slice(0,4)}-${t.slice(4)}`; }
@@ -2724,11 +2717,11 @@ $('teamNew').onclick=async()=>{ if(!await needPin()) return; $('teamIn').value=t
 $('teamOut').onclick=async()=>{ if(!await ask('¿Cerrar sesión? Para volver a entrar necesitas el código del inventario y la clave.')) return; lsSet('lastTeam',teamSplit(window.TEAM).c); lsSet('equipo',''); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
 $('teamSave').onclick=async()=>{ const c=$('teamIn').value.trim().toUpperCase().replace(/\s+/g,''), k=$('teamKey').value.trim();
   if(!c) return $('teamMsg').textContent='Escribe el código del inventario.';
-  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return $('teamMsg').textContent='El código debe tener al menos 6 letras o números (ej. T00167073).';
+  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return $('teamMsg').textContent='El código debe tener al menos 6 letras o números (ej. T00012345).';
   if(k&&!/^\d{6}$/.test(k)) return $('teamMsg').textContent='La clave son 6 números.';
   if(/^T\d+$/.test(c)&&!k) return $('teamMsg').textContent='Escribe también la clave de 6 dígitos del inventario.';
   const t=k?`${c}-${k}`:c;
-  if(t===(window.TEAM||'')) return; if(!await ask(t?`¿Entrar al inventario ${c}? La app se reinicia y verá solo los datos de ese acceso.`:'¿Quitar el equipo? Verás los inventarios sin proteger.')) return;
+  if(t===(window.TEAM||'')) return; if(!await ask(t?`¿Entrar al inventario ${c}? La app se reinicia y verá solo los datos de ese acceso.`:'¿Quitar el acceso? La app vuelve a pedir el inicio de sesión.')) return;
   lsSet('equipo',t); lsSet('lastTeam',c); lsSet('curInv',''); lsSet('sinAcceso',false); location.reload(); };
 $('teamShare').onclick=()=>{ try{ const sp=teamSplit(window.TEAM), cli=lsGet('cliente',''), tda=lsGet('tienda',''); Android.shareText(`Acceso de Validador Etiquetas${cli?`\nDesignator: ${cli}`:''}${tda?`\nTienda: ${tda}`:''}\nAuth: ${sp.c}${sp.k?`\nCCode: ${sp.k}`:''}\nEn la app: Más › Acceso › escribe el código${sp.k?' y la clave':''} › Entrar.\nEn la PC: Conexión con la app › los mismos datos › Conectar.`); }catch{} };
 $('teamRulesCopy').onclick=()=>{ try{ Android.shareText(TEAM_RULES); }catch{} };
@@ -2754,6 +2747,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.7','Botón «Nuevo evento» en el inicio de sesión para escribir designator, tienda, Auth, CCode y nombre de un evento nuevo. La entrada normal pide solo Auth, CCode y nombre. Ya no se puede usar la app sin iniciar sesión, y se quitó el aviso para pasar los nombres (Deshacer sigue en Sesión).'],
   ['9.7.6','Al iniciar sesión se escribe el nombre de quien usa el teléfono (con un botón para el último), y en Sesión › Cambiar de persona se cambia sin volver a escribir el Auth. El nombre queda en registros, conteos, recuentos, cambios, borrados, impresiones, bases, reglas, tamaños y diseños. Historial de la PC muestra la persona y el equipo aparte.'],
   ['9.7.5','En Impresora directa, las opciones avanzadas que dejan la impresora como está ahora dicen «Por defecto». Los botones con texto largo ya no se cortan en pantallas angostas.'],
   ['9.7.4','Se quitó el botón fijo del rollo doble: las medidas del rollo se eligen en Tamaño guardado. Tu lista de tamaños queda en el teléfono y se lleva al evento que abras, para usar las mismas etiquetas en otros eventos. Cada tamaño guarda ancho, alto, etiquetas por fila, separación, margen y posición.'],
@@ -2803,7 +2797,7 @@ const NEWS=[
   ['7.7','¿Olvidaste el PIN de encargado? Toca “Olvidé el PIN” y confirma con la clave de 6 dígitos del inventario. En Más › PIN de encargado se ve quién puso el PIN'],
   ['7.6','Al iniciar sesión, si ese acceso no tiene inventarios la app avisa: así un error en la clave se nota al momento'],
   ['7.5','Inicio de sesión con el código del inventario y su clave de 6 dígitos: los datos se guardan en esa sesión. La app ahora se llama Validador Etiquetas, igual que el programa de la PC, con el mismo logo'],
-  ['7.4','Acceso con el código del inventario (ej. T00167073) y su clave de 6 dígitos, en Más › Acceso al inventario. La PC usa los mismos datos'],
+  ['7.4','Acceso con el código del inventario (ej. T00012345) y su clave de 6 dígitos, en Más › Acceso al inventario. La PC usa los mismos datos'],
   ['7.3','Imprimir en la PC: en Impresora directa elige “La PC con la impresora” y las etiquetas salen en el programa Validador Etiquetas de la PC. Diseños compartidos entre la PC y los teléfonos'],
   ['7.2','Tipos de código: en Impresión personalizada y en Diseño de etiqueta ahora eliges QR, Code 39, DataMatrix, PDF417, EAN-13, UPC-A y más'],
   ['7.1','Buscar con parte del código y parte de la descripción juntos (ej. “M79F tijera”, “52R00 amort”)'],
@@ -3196,7 +3190,7 @@ $('dsShare').onclick=async()=>{ if(!S.db) return status('Sin conexión a la nube
 $('dsShLoad').onclick=dsShList; $('dsShBox').addEventListener('toggle',()=>{ if($('dsShBox').open) dsShList(); });
 
 // ===== Inicio de sesión: código del inventario + clave de 6 dígitos (queda guardado en el teléfono) =====
-function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=lsGet('cliente','')||''; $('lgStore').value=lsGet('tienda','')||''; $('lgWho').value=''; { const lw=String(lsGet('who','')||'').trim(); $('lgWhoLast').textContent=lw?`Soy ${lw}`:''; $('lgWhoLast').classList.toggle('hide',!lw); } S.lgLink=null; S.lgEdit=false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
+function lgShow(){ const sp=teamSplit(lsGet('lastTeam','')); $('lgCode').value=sp.c||''; $('lgDes').value=''; $('lgStore').value=''; $('lgWho').value=''; { const lw=String(lsGet('who','')||'').trim(); $('lgWhoLast').textContent=lw?`Soy ${lw}`:''; $('lgWhoLast').classList.toggle('hide',!lw); } S.lgLink=null; S.lgEdit=false; $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); $('login').classList.remove('hide'); lgMode(false); setTimeout(()=>($('lgCode').value?$('lgKey'):$('lgCode')).focus(),350); }
 // El designator y la tienda van con el Auth y el CCode: se guardan en la nube del evento la primera vez y después se llenan solos.
 const lgKeyOf=(c,k)=>{ const t=`${c}-${k}`; return t.length>=12?t:`INVENTARIO-${t}`; };
 const lgRaw=()=>Promise.race([window.claude.use('dbLegacy'),new Promise((_,r)=>setTimeout(()=>r(new Error('tiempo')),8000))]);
@@ -3207,35 +3201,55 @@ async function lgLinkCheck(){ const c=$('lgCode').value.trim().toUpperCase().rep
   if(!/^[A-Z0-9-]{6,40}$/.test(c)||!/^\d{6}$/.test(k)) return; if(S.lgLink&&S.lgLink.c===c&&S.lgLink.k===k) return;
   const my=++lgLk; $('lgLink').textContent='Buscando el cliente de este Auth…'; $('lgLink').classList.remove('hide');
   const r=await lgLinkGet(c,k); if(my!==lgLk) return; S.lgLink={c,k,r}; lgLinkUI(); }
-function lgLinkUI(){ const L=S.lgLink, r=L&&L.r, el=$('lgLink'); if(!L) return;
+// «Nuevo evento» pide designator, tienda, Auth, CCode y nombre juntos y los guarda en la nube del evento.
+// La entrada normal pide solo Auth, CCode y nombre; un Auth que no está creado lleva a «Nuevo evento».
+function lgMode(nw){ S.lgNew=!!nw; $('lgT').textContent=nw?'Nuevo evento':'Validador Etiquetas';
+  $('lgSub').textContent=nw?'Escribe todos los datos del evento (los del correo de RGIS). Solo se hace una vez por evento.':'Inicia sesión con los datos del evento (los del correo de RGIS)';
+  $('lgDesRow').classList.toggle('hide',!nw&&!S.lgEdit); const go=$('lgForm').querySelector('.lg-go'); go.textContent=nw?'Crear evento':'Entrar';
+  $('lgNew').classList.toggle('hide',!!nw); $('lgBack').classList.toggle('hide',!nw); $('lgKeep').classList.toggle('hide',!!nw); $('lgMsg').textContent=''; lgLinkUI();
+  setTimeout(()=>{ const f=['lgDes','lgStore','lgCode','lgKey','lgWho'].filter(id=>nw||!['lgDes','lgStore'].includes(id)).find(id=>!$(id).value.trim()); if(f) $(f).focus(); },60); }
+function lgLinkUI(){ const L=S.lgLink, r=L&&L.r, el=$('lgLink'); if(!L){ el.classList.add('hide'); return; }
+  if(S.lgNew){ el.innerHTML=r&&r.cliente?`Este evento ya está creado: Cliente <b>${esc(r.cliente)}</b>${r.tienda?` · Tienda <b>${esc(r.tienda)}</b>`:''}. Al tocar Crear evento te pregunta si entras a ese evento; sus datos no se cambian.`:r===undefined?'Sin internet no se puede revisar este Auth.':'Auth nuevo: se guarda con este designator y tienda.'; el.classList.remove('hide'); return; }
   if(r&&r.cliente){ if(!S.lgEdit){ $('lgDes').value=r.cliente; $('lgStore').value=r.tienda||''; $('lgDesRow').classList.add('hide'); }
     el.innerHTML=`Cliente <b>${esc(r.cliente)}</b>${r.tienda?` · Tienda <b>${esc(r.tienda)}</b>`:''}, guardados con este Auth.${S.lgEdit?'':' <a href="#" id="lgLinkEdit">Cambiar</a>'}`; }
-  else { $('lgDesRow').classList.remove('hide'); el.textContent=r===undefined?'No se pudo revisar el cliente de este Auth (sin internet): escribe el designator y la tienda.':'Primera vez con este Auth: escribe el designator y la tienda. Después ya no se piden.'; }
+  else el.innerHTML=r===undefined?'No se pudo revisar el Auth (sin internet).':'Este Auth con esa clave no está creado. Revisa la clave, o toca <a href="#" id="lgLinkNew">Nuevo evento</a> si es un evento nuevo.';
   el.classList.remove('hide'); }
-$('lgLink').addEventListener('click',e=>{ if(e.target.id!=='lgLinkEdit') return; e.preventDefault(); S.lgEdit=true; $('lgDesRow').classList.remove('hide'); lgLinkUI(); $('lgDes').focus(); });
-['lgCode','lgKey'].forEach(id=>$(id).addEventListener('input',()=>{ const c=$('lgCode').value.trim().toUpperCase(), k=$('lgKey').value.trim(); if(S.lgLink&&(S.lgLink.c!==c||S.lgLink.k!==k)){ S.lgLink=null; lgLk++; if(!S.lgEdit){ $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); } } if(/^\d{6}$/.test(k)) lgLinkCheck(); }));
+$('lgLink').addEventListener('click',e=>{ if(e.target.id==='lgLinkNew'){ e.preventDefault(); lgMode(true); return; } if(e.target.id!=='lgLinkEdit') return; e.preventDefault(); S.lgEdit=true; $('lgDesRow').classList.remove('hide'); lgLinkUI(); $('lgDes').focus(); });
+$('lgNew').onclick=()=>lgMode(true); $('lgBack').onclick=()=>lgMode(false);
+['lgCode','lgKey'].forEach(id=>$(id).addEventListener('input',()=>{ const c=$('lgCode').value.trim().toUpperCase(), k=$('lgKey').value.trim(); if(S.lgLink&&(S.lgLink.c!==c||S.lgLink.k!==k)){ S.lgLink=null; lgLk++; if(!S.lgEdit&&!S.lgNew) $('lgDesRow').classList.add('hide'); $('lgLink').classList.add('hide'); } if(/^\d{6}$/.test(k)) lgLinkCheck(); }));
 $('lgCode').addEventListener('blur',lgLinkCheck);
 ['lgDes','lgCode','lgStore'].forEach(id=>$(id).addEventListener('input',e=>{ const i=e.target, p=i.selectionStart, v=i.value.toUpperCase().replace(/\s+/g,''); if(v!==i.value){ i.value=v; try{ i.setSelectionRange(p,p); }catch{} } }));
 $('lgEye').onclick=()=>{ const i=$('lgKey'); i.type=i.type==='password'?'text':'password'; };
+async function lgInvCount(c,k){ try{ const raw=await lgRaw(); return (await Promise.race([raw.collection(`equipos/${lgKeyOf(c,k)}/inventarios`).get(),new Promise((_,r)=>setTimeout(()=>r(0),8000))])).size; }catch{ return -1; } }
+function lgEnter(c,k,w,des,st){ if(lsGet('equipo','')!==`${c}-${k}`) lsSet('curInv',''); lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('sinAcceso',false); location.reload(); }
 $('lgForm').onsubmit=async e=>{ e.preventDefault(); const c=$('lgCode').value.trim().toUpperCase().replace(/\s+/g,''), k=$('lgKey').value.trim(), w=$('lgWho').value.trim(); let des=$('lgDes').value.trim().toUpperCase().replace(/\s+/g,''), st=$('lgStore').value.trim().toUpperCase().replace(/\s+/g,'');
   const m=t=>{ $('lgMsg').textContent=t; navigator.vibrate&&navigator.vibrate(60); };
-  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el Auth del inventario (ej. T00167073).');
+  if(S.lgNew&&!/^[A-Z0-9_-]{2,30}$/.test(des)) return m('Escribe el designator del cliente (ej. TRADESVNG).');
+  if(S.lgNew&&!/^[A-Z0-9-]{1,12}$/.test(st)) return m('Escribe el número de tienda.');
+  if(!/^[A-Z0-9-]{6,40}$/.test(c)) return m('Escribe el Auth del inventario (ej. T00012345).');
   if(!/^\d{6}$/.test(k)) return m('El CCode (clave) son 6 números.');
   if(!w) return m('Escribe tu nombre: así se sabe quién registró cada etiqueta.');
-  const go0=$('lgForm').querySelector('.lg-go'); if(!S.lgLink||S.lgLink.c!==c||S.lgLink.k!==k){ go0.disabled=true; go0.textContent='Revisando…'; await lgLinkCheck(); go0.disabled=false; go0.textContent='Entrar'; }
-  const lk=S.lgLink&&S.lgLink.r; if(lk&&lk.cliente&&!S.lgEdit){ des=lk.cliente; st=String(lk.tienda||''); }
-  if(!/^[A-Z0-9_-]{2,30}$/.test(des)){ $('lgDesRow').classList.remove('hide'); $('lgDes').focus(); return m('Escribe el designator del cliente (ej. TRADESVNG): con él se guardan las reglas y diseños del cliente. Solo se pide la primera vez con este Auth.'); }
-  // ¿Ese acceso ya tiene inventarios? Si no, puede ser un error al escribir la clave.
-  const go=$('lgForm').querySelector('.lg-go'); go.disabled=true; go.textContent='Revisando…'; let n=-1;
-  try{ const raw=await Promise.race([window.claude.use('dbLegacy'),new Promise((_,r)=>setTimeout(()=>r(0),8000))]); const t=`${c}-${k}`, key=t.length>=12?t:`INVENTARIO-${t}`;
-    n=(await Promise.race([raw.collection(`equipos/${key}/inventarios`).get(),new Promise((_,r)=>setTimeout(()=>r(0),8000))])).size; }catch{}
-  go.disabled=false; go.textContent='Entrar';
-  if(n===0&&!await ask(`El Auth ${c} con ese CCode no tiene inventarios todavía.\n\nSi alguien ya subió la base, revisa el CCode: un número distinto abre un espacio vacío.\n\n¿Es un inventario nuevo y quieres crearlo?`)) { $('lgKey').value=''; $('lgKey').focus(); return m('Revisa el CCode y vuelve a intentar.'); }
-  if(!(lk&&lk.cliente===des&&String(lk.tienda||'')===st)) await lgLinkSave(c,k,des,st,w);
-  if(lsGet('equipo','')!==`${c}-${k}`) lsSet('curInv',''); lsSet('equipo',`${c}-${k}`); lsSet('lastTeam',c); lsSet('who',w); lsSet('cliente',des); lsSet('tienda',st); lsSet('sinAcceso',false); location.reload(); };
-$('lgSkip').onclick=async()=>{ if(!await ask('Sin iniciar sesión, cualquiera con la app puede ver y cambiar esos inventarios. ¿Seguir así?')) return; lsSet('sinAcceso',true); $('login').classList.add('hide'); const w=$('lgWho').value.trim(); if(w) setWho(w); else if(!String(lsGet('who','')||'').trim()) askWho(true); else setTimeout(asCheck,800); };
+  const go=$('lgForm').querySelector('.lg-go'), txt=go.textContent; go.disabled=true; go.textContent='Revisando…';
+  if(!S.lgLink||S.lgLink.c!==c||S.lgLink.k!==k) await lgLinkCheck();
+  const lk=S.lgLink&&S.lgLink.r; go.disabled=false; go.textContent=txt;
+  if(S.lgNew){
+    if(lk===undefined) return m('Sin internet no se puede crear el evento. Intenta otra vez con señal.');
+    if(lk&&lk.cliente){ const dif=lk.cliente!==des||String(lk.tienda||'')!==st;
+      if(!await ask(`Este evento ya existe: Cliente ${lk.cliente}${lk.tienda?' · Tienda '+lk.tienda:''}.${dif?` Escribiste ${des} · Tienda ${st}, pero esos datos no se cambian.`:''}\n\n¿Entras a ese evento o corriges los datos?`,'Entrar a ese evento','Corregir los datos')){ $('lgCode').focus(); return m('Corrige el Auth o el CCode si querías crear otro evento.'); }
+      return lgEnter(c,k,w,lk.cliente,String(lk.tienda||'')); }
+    await lgLinkSave(c,k,des,st,w); return lgEnter(c,k,w,des,st); }
+  // Entrada normal
+  if(lk&&lk.cliente){ if(S.lgEdit&&/^[A-Z0-9_-]{2,30}$/.test(des)&&(des!==lk.cliente||st!==String(lk.tienda||''))) await lgLinkSave(c,k,des,st,w); else { des=lk.cliente; st=String(lk.tienda||''); } return lgEnter(c,k,w,des,st); }
+  const mine=lsGet('equipo','')===`${c}-${k}`&&lsGet('cliente','');
+  if(lk===undefined){ if(mine) return lgEnter(c,k,w,lsGet('cliente',''),lsGet('tienda','')||''); return m('Sin internet no se puede revisar este Auth. Intenta otra vez con señal.'); }
+  // No está creado: si ya tiene inventarios (evento de antes) se guarda su cliente una vez; si no, puede ser la clave o un evento nuevo.
+  const n=await lgInvCount(c,k);
+  if(n>0&&mine){ await lgLinkSave(c,k,lsGet('cliente',''),lsGet('tienda','')||'',w); return lgEnter(c,k,w,lsGet('cliente',''),lsGet('tienda','')||''); }
+  if(n>0){ lgMode(true); return m('Este evento tiene inventarios pero no su cliente guardado. Escribe el designator y la tienda una vez y toca Crear evento.'); }
+  m('Ese Auth con esa clave no está creado. Revisa la clave, o toca «Nuevo evento» si es un evento nuevo.'); };
+if(lsGet('sinAcceso',false)&&!window.TEAM){ $('lgOld').textContent='Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que registraste antes no se borra.'; $('lgOld').classList.remove('hide'); }
 $('teamSwitch').onclick=lgShow;
-if(!window.TEAM&&!lsGet('sinAcceso',false)) lgShow();
+if(!window.TEAM) lgShow();
 
 // ===== Sesión siempre a mano: botón en la parte de arriba y tarjeta al inicio de “Más” =====
 function sesInfo(){ const sp=teamSplit(window.TEAM||''), cli=lsGet('cliente',''), tda=lsGet('tienda',''), who=lsGet('who','');
@@ -3250,11 +3264,11 @@ $('lgWhoLast').onclick=()=>{ $('lgWho').value=String(lsGet('who','')||'').trim()
 // Quién usa el teléfono: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth.
 // Lo ya registrado se queda con el nombre que tenía.
 function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
-  if(EN_PC) try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:v}},'*'); }catch{} try{ setTimeout(asCheck,800); }catch{} }
+  if(EN_PC) try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:v}},'*'); }catch{} }
 async function askWho(force){ for(let i=0;i<20;i++){ const v=(await askText(force?'¿Quién usa este teléfono?':'Cambiar de persona',force?'Escribe tu nombre. Queda en todo lo que registres, cuentes e imprimas.':'Escribe el nombre de quien va a usar el teléfono. Lo ya registrado se queda con el nombre que tenía.',force?'':'',true)||'').trim(); if(v){ setWho(v); status(`Ahora se registra como ${v}.`,'ok'); return v; } if(!force) return null; } return null; }
 $('sesWho').onclick=()=>{ sesCloseSheet(); askWho(false); };
 if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='persona'&&m.who&&m.who!==lsGet('who','')){ lsSet('who',String(m.who)); $('who').value=String(m.who); try{ sesRender(); }catch{} } });
-if((window.TEAM||lsGet('sinAcceso',false))&&!EN_PC&&!String(lsGet('who','')||'').trim()) setTimeout(()=>askWho(true),600);
+if(window.TEAM&&!EN_PC&&!String(lsGet('who','')||'').trim()) setTimeout(()=>askWho(true),600);
 $('sesShare').onclick=()=>{ sesCloseSheet(); $('teamShare').click(); };
 $('sesOut').onclick=()=>{ sesCloseSheet(); $('teamOut').click(); };
 sesRender();
@@ -3380,6 +3394,7 @@ ajustesInit(); soloApply(); soloGuard();
 loadRules(); route();
 status('Conectando…');
 (async()=>{
+  if(!window.TEAM){ status(''); return; } // sin sesión la app no abre ningún inventario: primero se inicia sesión
   const c=window.claude;
   const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
   S.db=db; S.dl=dl; S.sample=sm;
@@ -3695,44 +3710,14 @@ for(const [k,L] of Object.entries(EVL)){
     if(k==='tamanos'){ const now=Date.now(); await tamChange(evList(k).filter(x=>x.name!==old),evList(k).filter(x=>x.name===old).map(x=>({s:tamSig(x),t:now}))); }
     else await evListSet(k,evList(k).filter(x=>nameFix(x.name)!==old)); status(`Borrado: ${old}.`,'ok'); }; }
 addEventListener('hashchange',()=>{ if(location.hash==='#mas/printer') try{ evListsUI(); }catch{} });
-// ===== Aviso de una sola vez (9.7.6): pasar lo ya registrado al nombre de quien lo hizo =====
-// Solo sale a quien entra como «Kevin Portillo» (con el PIN de cada inventario que lo tenga). Él elige los nombres.
-// Antes de cambiar guarda una copia en la nube (cfg/respaldoNombres_*) que se puede restaurar. Solo cambia campos de nombre.
+// ===== Deshacer el cambio de nombres de la 9.7.6 (el aviso ya se quitó; la copia sigue en cfg/respaldoNombres_*) =====
 const AS_TO='Kevin Portillo', asNorm=v=>String(v??'').trim().replace(/\s+/g,' ').toLowerCase(), asIsTo=v=>asNorm(v)===asNorm(AS_TO);
 const asKey=v=>{ const t=String(v??'').trim(); return !t||t==='Sin nombre'?'':t; };
-const asLooksMine=k=>!k||/^kevin(\s|$)/i.test(k)||/^(desktop|laptop)-/i.test(k)||/^(pc|tel[eé]fono)$/i.test(k);
 const AS_F={reg:['by','revBy','verBy','impBy','edBy'],conteo:['by','edBy'],recuento:['by'],aprend:['by'],historial:['by']};
 const asWait=(p,ms=20000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('sin respuesta del servidor')),ms))]);
 const asGetCol=async p=>{ const c=S.db.collection(p); return asWait(c.getServer?c.getServer():c.get()); };
 const asGetDoc=async p=>{ const d=S.db.doc(p); return asWait(d.getServer?d.getServer():d.get()); };
-// Lo que cambiaría en un documento con los nombres elegidos (sel: Set de claves; '' = sin nombre)
-function asPlan(col,v,sel){ const nw={}, old={}; const hit=x=>sel.has(asKey(x))&&!asIsTo(x);
-  for(const f of AS_F[col]||[]){ const x=v[f]; if(f==='by'){ const k=asKey(x)||(col==='historial'?String(v.pc||''):''); if(sel.has(k)&&!asIsTo(x)){ old[f]=x??null; nw[f]=AS_TO; } } else if(asKey(x)&&hit(x)){ old[f]=x; nw[f]=AS_TO; } }
-  if(col==='conteo'&&v.people&&typeof v.people==='object'){ const p={}; let ch=false; for(const [k,q] of Object.entries(v.people)){ const t=hit(k)?AS_TO:k; if(t!==k) ch=true; p[t]=(p[t]||0)+(+q||0); } if(ch){ old.people=v.people; nw.people=p; } }
-  if(col==='conteo'&&v.recuento&&hit(v.recuento.by)){ old.recuento=v.recuento; nw.recuento={...v.recuento,by:AS_TO}; }
-  return Object.keys(nw).length?{old,nw}:null; }
 const asSpaces=()=>[...(S.invs||[]).filter(i=>i&&i.id&&!String(i.id).startsWith('_')).map(i=>({id:i.id,nombre:i.nombre||i.id,base:`inventarios/${i.id}`,cols:['reg','conteo','recuento','aprend']})),{id:'_pc',nombre:'Historial de la PC',base:PC_PATH,cols:['historial']}];
-async function asScan(){ const names=new Map(), todo=[];
-  for(const sp of asSpaces()){ const fl=await asGetDoc(`${sp.base}/cfg/asignaNombres`); const f=fl.exists?fl.data():null; if(f&&(f.estado==='hecho'||f.estado==='restaurado'||f.estado==='no')) continue;
-    const docs=[]; for(const col of sp.cols){ const sn=await asGetCol(`${sp.base}/${col}`); for(const d of sn.docs) docs.push({col,id:d.id,v:d.data()}); }
-    for(const d of docs){ const v=d.v; let k=asKey(v.by); if(d.col==='historial'&&!k) k=String(v.pc||''); if(asIsTo(k)) continue;
-      const o=names.get(k)||{reg:0,cnt:0,imp:0,otros:0,spaces:new Set()}; o[d.col==='reg'?'reg':d.col==='conteo'?'cnt':d.col==='historial'?'imp':'otros']++; o.spaces.add(sp.nombre); names.set(k,o);
-      for(const f of (AS_F[d.col]||[]).slice(1)){ const x=asKey(v[f]); if(x&&!asIsTo(x)&&!names.has(x)) names.set(x,{reg:0,cnt:0,imp:0,otros:1,spaces:new Set([sp.nombre])}); } }
-    todo.push({sp,docs,flag:f}); }
-  return {names,todo}; }
-function asLabel(k){ return k===''?'Sin nombre':/^(desktop|laptop)-/i.test(k)?`${k} (nombre de la PC)`:k; }
-async function asRun(sel){ const run=Date.now().toString(36); let n=0, tot=0;
-  const plan=S.as.todo.map(t=>({...t,ch:t.docs.map(d=>({d,p:asPlan(d.col,d.v,sel)})).filter(x=>x.p)})); plan.forEach(t=>tot+=t.ch.length);
-  for(const t of plan){ if(!t.ch.length){ await S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'hecho',t:Date.now(),by:who(),runs:(t.flag&&t.flag.runs)||[]}); continue; }
-    // 1) copia completa antes de tocar nada
-    const items=t.ch.map(x=>({col:x.d.col,id:x.d.id,old:x.p.old,nw:x.p.nw})); const parts=Math.ceil(items.length/800);
-    for(let i=0;i<parts;i++) await asWait(S.db.doc(`${t.sp.base}/cfg/respaldoNombres_${run}_${i}`).set({run,i,parts,t:Date.now(),by:who(),items:items.slice(i*800,(i+1)*800)}));
-    const runs=[...((t.flag&&t.flag.runs)||[]),{run,parts}];
-    await asWait(S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'en curso',t:Date.now(),by:who(),runs}));
-    // 2) solo los campos de nombre, documento por documento
-    for(const x of t.ch){ await S.db.doc(`${t.sp.base}/${x.d.col}/${x.d.id}`).set({...x.d.v,...x.p.nw}); n++; if(n%25===0) $('asMsg').textContent=`Cambiando… ${n} de ${tot}`; }
-    await asWait(S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'hecho',t:Date.now(),by:who(),runs})); }
-  lsSet('asHecho:'+(window.TEAM||'sin-sesion'),true); return n; }
 async function asUndo(){ if(!await ask('¿Devolver los nombres como estaban antes del cambio? Solo se restaura lo que no se volvió a cambiar después.')) return; let n=0;
   try{ for(const sp of asSpaces()){ const fl=await asGetDoc(`${sp.base}/cfg/asignaNombres`); const f=fl.exists?fl.data():null; if(!f||!(f.runs||[]).length) continue;
       for(const r of [...f.runs].reverse()) for(let i=0;i<r.parts;i++){ const b=await asGetDoc(`${sp.base}/cfg/respaldoNombres_${r.run}_${i}`); if(!b.exists) continue;
@@ -3742,31 +3727,8 @@ async function asUndo(){ if(!await ask('¿Devolver los nombres como estaban ante
       await S.db.doc(`${sp.base}/cfg/asignaNombres`).set({...f,estado:'restaurado',tRest:Date.now()}); }
     lsSet('asHecho:'+(window.TEAM||'sin-sesion'),false); $('sesAsUndo').classList.add('hide'); status(`Listo: ${n} registros volvieron a su nombre anterior.`,'ok');
   }catch(e){ status('No se pudo terminar de restaurar ('+(e.message||e)+'). Vuelve a intentarlo con internet: lo ya restaurado no se repite.','bad'); } }
-async function asCheck(){ if(EN_PC||S.asBusy||!asIsTo(lsGet('who',''))) return; if(!window.TEAM&&!lsGet('sinAcceso',false)) return; S.asBusy=true;
-  try{ for(let i=0;i<40&&!(S.db&&S.invs&&S.invs.length);i++) await new Promise(r=>setTimeout(r,500)); if(!S.db) return; const r=await asScan(); if(!r.names.size){ if(r.todo.length) for(const t of r.todo) await S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'hecho',t:Date.now(),by:who(),runs:(t.flag&&t.flag.runs)||[]}); return; }
-    S.as=r; const ks=[...r.names.keys()].sort((a,b)=>(asLooksMine(b)-asLooksMine(a))||a.localeCompare(b));
-    $('asMsg').textContent=`Lo ya registrado tiene estos nombres${r.todo.length>2?` en ${r.todo.length-1} inventarios`:''}. Marca los que son tuyos y la app los pasa a Kevin Portillo. Los que no marques se quedan igual. Antes guarda una copia para poder deshacerlo.`;
-    $('asList').innerHTML=ks.map(k=>{ const o=r.names.get(k), parts=[o.reg?`${o.reg} registros`:'',o.cnt?`${o.cnt} conteos`:'',o.imp?`${o.imp} impresiones en la PC`:'',o.otros?`${o.otros} más`:''].filter(Boolean).join(' · ');
-      return `<label><input type="checkbox" data-as="${esc(k)}" ${asLooksMine(k)?'checked':''}><span><b>${esc(asLabel(k))}</b><br><span class="small">${esc(parts)} · ${esc([...o.spaces].join(', '))}</span></span></label>`; }).join('');
-    $('asSheet').classList.remove('hide');
-  }catch(e){ /* sin internet: se vuelve a preguntar la próxima vez */ } finally{ S.asBusy=false; } }
-$('asLater').onclick=()=>$('asSheet').classList.add('hide');
-$('asNever').onclick=async()=>{ $('asSheet').classList.add('hide'); if(!await ask('¿Dejar todos los nombres como están? Este aviso no vuelve a salir.')){ $('asSheet').classList.remove('hide'); return; }
-  try{ for(const t of S.as.todo) await S.db.doc(`${t.sp.base}/cfg/asignaNombres`).set({estado:'no',t:Date.now(),by:who(),runs:(t.flag&&t.flag.runs)||[]}); status('Listo, no se cambió nada.','ok'); }catch(e){ status('No se pudo guardar: '+(e.message||e),'bad'); } };
-$('asGo').onclick=async()=>{ const sel=new Set([...document.querySelectorAll('#asList [data-as]:checked')].map(i=>i.dataset.as)); if(!sel.size) return status('Marca al menos un nombre.','bad');
-  $('asSheet').classList.add('hide');
-  // PIN de cada inventario que lo tenga
-  for(const t of S.as.todo){ if(t.sp.id==='_pc') continue; let pin=null; try{ const d=await asGetDoc(`${t.sp.base}/cfg/seguridad`); pin=d.exists?d.data().pin:null; }catch{}
-    if(!pin) continue; let ok=false; for(let i=0;i<3&&!ok;i++){ const p=await askPin(`${i?'PIN incorrecto. ':''}PIN de “${t.sp.nombre}” para cambiar los nombres.`); if(p==null) break; ok=(await sha(p))===pin; }
-    if(!ok) return status(`Sin el PIN de “${t.sp.nombre}” no se cambió nada.`,'bad'); }
-  const lst=[...sel].map(asLabel).join(', ');
-  if(!await ask(`Se pasan a Kevin Portillo los registros de: ${lst}. Solo cambia el nombre; fechas, impresiones y conteos quedan igual. ¿Seguir?`)) return;
-  status('Guardando la copia y cambiando los nombres…');
-  try{ const n=await asRun(sel); $('sesAsUndo').classList.remove('hide'); status(`Listo: ${n} registros ahora dicen Kevin Portillo. Si algo no cuadra: Sesión › Deshacer el cambio de nombres.`,'ok'); }
-  catch(e){ status('Se cortó a la mitad ('+(e.message||e)+'). Lo ya cambiado queda guardado con su copia; al volver a entrar con internet la app pregunta por lo que falta.','bad'); } };
 $('sesAsUndo').onclick=()=>{ sesCloseSheet(); asUndo(); };
 if(lsGet('asHecho:'+(window.TEAM||'sin-sesion'),false)) $('sesAsUndo').classList.remove('hide');
-setTimeout(()=>{ try{ asCheck(); }catch{} },4000);
 window.evStart=evStart; evUI(); evPrnUI(); dsOptLabel(); try{ evListsUI(); }catch{} try{ if(!evOn()) tamFix(); }catch{}
 }
 </script>
