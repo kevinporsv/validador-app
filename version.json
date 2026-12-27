@@ -1,6 +1,6 @@
 {
-  "versionCode": 108,
-  "versionName": "9.7.3",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.3/validador.apk",
-  "notas": "App 9.7.3 y PC 2.4.5: misma pantalla de impresora en teléfono y PC, guardar con nombre y sin \"LabelMatrix\""
+  "versionCode": 109,
+  "versionName": "9.7.4",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.4/validador.apk",
+  "notas": "App 9.7.4 y PC 2.4.6: sin botón fijo del rollo doble; tus tamaños de etiqueta te siguen a otros eventos"
 }
