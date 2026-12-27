@@ -1,6 +1,6 @@
 {
-  "versionCode": 110,
-  "versionName": "9.7.5",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.5/validador.apk",
-  "notas": "App 9.7.5 y PC 2.4.7: botones con su espacio y \"Por defecto\" en los ajustes avanzados"
+  "versionCode": 111,
+  "versionName": "9.7.6",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.6/validador.apk",
+  "notas": "App 9.7.6 y PC 2.4.8: el nombre de quien usa el equipo queda en todo lo que se registra"
 }
