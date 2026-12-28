@@ -264,16 +264,19 @@ function designFor(it) {
 }
 
 // ---------------- armar el ZPL ----------------
-function labelsList(opt = {}) {
-  // orden, repetidos y rango (pestaña Imprimir)
-  let base = S.items.filter(it => it.sel && !it.hidden);
-  const so = S.cfg.sort || '';
+// El orden elegido en "Ordenar" (la lista de la pantalla y la impresión usan el mismo)
+function ordenar(base) { const so = S.cfg.sort || '';
   if (so === 't') { const pos = new Map(base.map((it, i) => [it, i])); const tv = it => it.ts == null ? Infinity : it.ts;
     base = [...base].sort((a, b) => tv(a) - tv(b) || pos.get(a) - pos.get(b)); }   // en el orden en que se ingresaron; sin hora, al final y como vienen
   else if (so) { const key = so === 'loc' ? it => String(it.loc ?? '') : so === 'd' ? it => String(it.d ?? '') : it => String(it.c ?? '');
     // Por área: dentro de cada área, en el orden de ingreso si el archivo trae la hora
     const byT = so === 'loc' && base.some(it => it.ts != null);
     base = [...base].sort((a, b) => key(a).localeCompare(key(b), 'es', { numeric: true }) || (byT ? (a.ts ?? Infinity) - (b.ts ?? Infinity) : 0) || String(a.c).localeCompare(String(b.c), 'es', { numeric: true })); }
+  return base; }
+function labelsList(opt = {}) {
+  // orden, repetidos y rango (pestaña Imprimir)
+  let base = S.items.filter(it => it.sel && !it.hidden);
+  base = ordenar(base);
   if (S.cfg.dedupe) { const seen = new Set(); base = base.filter(it => { const k = K(it.c); if (seen.has(k)) return false; seen.add(k); return true; }); }
   const out = []; for (const it of base) { const n = Math.max(0, Math.round(+it.n || 0)); for (let i = 0; i < n; i++) out.push(it); }
   let list = out;
@@ -447,7 +450,7 @@ function renderTable() {
   const q = $('fq').value.trim().toUpperCase(), aset = areaSet();
   let vis = 0;
   for (const it of S.items) { it.hidden = (aset && !aset(it.loc)) || (q && !(`${it.c} ${it.d} ${it.loc} ${it.sku || ''}`.toUpperCase().includes(q))); if (!it.hidden) vis++; }
-  const rows = S.items.filter(it => !it.hidden).slice(0, 3000);
+  const rows = ordenar(S.items.filter(it => !it.hidden)).slice(0, 3000);
   $('tbl').tBodies[0].innerHTML = rows.map(it => `<tr data-i="${it._i}" class="${it.sel ? '' : 'off'}"><td><input type="checkbox" ${it.sel ? 'checked' : ''} aria-label="Imprimir ${esc(it.c)}"></td>
     <td><code>${esc(it.c)}</code>${it.alt ? `<span class="alt">${esc(it.alt)}</span>` : ''}</td><td>${esc(it.d || '')}</td><td>${esc(it.loc || '')}</td><td>${esc(it.q ?? '')}</td>
     <td><input type="number" min="0" max="999" value="${it.n}" aria-label="Etiquetas de ${esc(it.c)}"></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${S.items.length ? 'Nada con ese filtro.' : 'Aún no hay etiquetas: carga un Excel, escribe códigos o trae los registros de la app.'}</td></tr>`;
@@ -1327,7 +1330,7 @@ function serieUI() { const se = S.cfg.serie || (S.cfg.serie = { pre: '', next: 1
   $('seNow').textContent = '· próximo ' + (se.pre || '') + String(+se.next || 1).padStart(+se.dig || 0, '0'); }
 ['sePre', 'seNext', 'seDig', 'seStep'].forEach(id => $(id).oninput = () => { const se = S.cfg.serie; se.pre = $('sePre').value; se.next = Math.max(0, +$('seNext').value || 0); se.dig = clamp(+$('seDig').value || 0, 0, 12); se.step = Math.max(1, +$('seStep').value || 1); save(); serieUI(); refreshTotals(); });
 // ---------------- orden, repetidos, rango ----------------
-$('fSort').onchange = () => { S.cfg.sort = $('fSort').value; save(); refreshTotals(); };
+$('fSort').onchange = () => { S.cfg.sort = $('fSort').value; save(); renderTable(); };
 $('fDup').onchange = () => { S.cfg.dedupe = $('fDup').checked; save(); refreshTotals(); };
 $('rFrom').oninput = $('rTo').oninput = () => { S.cfg.rFrom = $('rFrom').value; S.cfg.rTo = $('rTo').value; save(); refreshTotals(); };
 // ---------------- tamaños guardados ----------------
