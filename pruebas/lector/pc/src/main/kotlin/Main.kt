@@ -11,7 +11,7 @@ fun main(a: Array<String>) {
     val res = java.util.TreeMap<String, JSONObject>(); val n = Runtime.getRuntime().availableProcessors()
     val grupo = Executors.newFixedThreadPool(n); val cola = java.util.concurrent.ConcurrentLinkedQueue(a.drop(3))
     repeat(n) { grupo.execute {
-        LectorFino(a[0], a[1], 1).use { l -> while (true) {
+        LectorFino(a[0], a[1], 1, System.getenv("REC2")?.ifBlank { null }, System.getenv("MEJORA")?.ifBlank { null }, (System.getenv("AYUDAS") ?: "").split(",").filter { it.isNotBlank() }.toSet()).use { l -> while (true) {
             val f = File(cola.poll() ?: break); var im = ImageIO.read(f)
             // La app baja las fotos a 2400 px por lado como máximo
             val b = BufferedImage(im.width, im.height, BufferedImage.TYPE_INT_RGB); b.graphics.drawImage(im, 0, 0, null)

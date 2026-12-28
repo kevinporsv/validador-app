@@ -87,7 +87,7 @@ if __name__ == '__main__':
     for mano in (0, 1):
         for nivel in range(4):
             for i in range(n):
-                r = random.Random(f'{mano}-{nivel}-{i}'); im, cod, ubic, k = hacer(r, F, mano, nivel)
+                r = random.Random(f'{os.environ.get("SEMILLA", "")}{mano}-{nivel}-{i}'); im, cod, ubic, k = hacer(r, F, mano, nivel)
                 f = f"{'mano' if mano else 'impresa'}_{nivel}_{i:03d}.png"
                 cv2.imwrite(f'{sal}/{f}', im[..., ::-1]); lista.append(dict(f=f, mano=mano, nivel=nivel, cod=cod, ubic=ubic, fuente=k))
     json.dump(lista, open(sal + '/lista.json', 'w'), ensure_ascii=False, indent=0); print(len(lista), 'etiquetas')

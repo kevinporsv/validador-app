@@ -1,0 +1,56 @@
+# Mide el segundo lector con y sin ayudas (limpiar, lector grande, aclarar) en etiquetas inventadas, en la PC.
+name: Medir lector
+on:
+  push:
+    branches: [modelos-prueba]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: medir-lector, cancel-in-progress: true }
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Modelos
+        run: |
+          H=https://huggingface.co/kevinporsv/torogoz-modelos/resolve/main; G=https://raw.githubusercontent.com/kevinporsv/torogoz-modelos/prueba-lector-grande
+          mkdir -p /tmp/m && cd /tmp/m
+          curl -sSfL -o det.onnx $H/ppocrv6/ppocrv6_det_small.onnx
+          curl -sSfL -o rec.onnx $H/ppocrv6/ppocrv6_rec_medium_latin.onnx
+          curl -sSfL -o esrgan.onnx $H/esrgan/realesr_general_x4v3_t128.onnx
+          curl -sSfL -o grande.onnx $G/ppocrv5/ppocrv5_rec_server_latin.onnx
+          sha256sum *.onnx
+      - name: Etiquetas de prueba (dos juegos distintos)
+        run: |
+          pip install -q numpy opencv-python-headless pillow fonttools brotli
+          mkdir -p /tmp/fuentes && cd /tmp/fuentes
+          for f in permanent-marker caveat patrick-hand indie-flower shadows-into-light kalam covered-by-your-grace gochi-hand nanum-pen-script architects-daughter coming-soon roboto-mono inconsolata share-tech-mono barlow-condensed dotgothic16 courier-prime arimo oswald; do
+            mkdir -p $f && (cd $f && npm pack --silent @fontsource/$f >/dev/null && tar xzf *.tgz)
+          done
+          cd $GITHUB_WORKSPACE
+          python pruebas/lector/etiquetas.py /tmp/fuentes /tmp/A 30
+          SEMILLA=b- python pruebas/lector/etiquetas.py /tmp/fuentes /tmp/B 30
+          for d in A B; do (cd /tmp/$d && for f in *.png; do python -c "import cv2,sys; cv2.imwrite(sys.argv[1][:-4]+'.jpg', cv2.imread(sys.argv[1]), [1,93])" $f && rm $f; done); done
+      - name: Medir
+        run: |
+          mkdir -p /tmp/res; cd pruebas/lector/pc
+          gradle_run() { ../../../gradlew --no-daemon -q -p . run --args="/tmp/m/det.onnx /tmp/m/rec.onnx $1 $(ls /tmp/$2/*.jpg | tr '\n' ' ')"; }
+          chmod +x ../../../gradlew
+          export REC2=/tmp/m/grande.onnx MEJORA=/tmp/m/esrgan.onnx
+          for d in A B; do
+            for v in base limpiar grande aclarar limpiar,grande limpiar,grande,aclarar; do
+              AYUDAS=$([ $v = base ] && echo "" || echo $v) gradle_run /tmp/res/$d-${v//,/+}.json $d | tee -a /tmp/res/tiempos.txt
+            done
+            python ../puntaje.py /tmp/$d/lista.json /tmp/res/$d-*.json | tee -a /tmp/res/puntaje.txt
+          done
+      - name: Guardar resultados
+        if: always()
+        run: |
+          cd /tmp/res && git init -q -b modelos-resultados . && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Medición del lector"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" modelos-resultados

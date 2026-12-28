@@ -22,7 +22,13 @@ import kotlin.math.sin
  *  2) otro lee cada renglón y da varias lecturas posibles con su probabilidad.
  * No usa clases de Android: así se prueba igual en la PC (pruebas/lector).
  */
-class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseable {
+class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4,
+                 /** Lector grande opcional (mismo alfabeto): segundo intento cuando el primero duda */
+                 rutaRec2: String? = null,
+                 /** Real-ESRGAN opcional: aclara el renglón borroso antes de leerlo */
+                 rutaMejora: String? = null,
+                 /** Qué ayudas usar cuando hay duda: "limpiar" (contraste y nitidez, sin modelo), "grande", "aclarar" */
+                 val ayudas: Set<String> = setOf("limpiar", "grande", "aclarar")) : AutoCloseable {
 
     /** Imagen en 0xAARRGGBB, por filas */
     class Imagen(val px: IntArray, val ancho: Int, val alto: Int)
@@ -39,6 +45,8 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseab
     private val env = OrtEnvironment.getEnvironment()
     private val det: OrtSession
     private val rec: OrtSession
+    private val rec2: OrtSession?
+    private val mejora: OrtSession?
     private val letras: CharArray          // letras[0] es el "blanco"
     private val deCodigo: IntArray         // índices permitidos en un código
     private val idx = HashMap<Char, Int>()
@@ -49,13 +57,19 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseab
             o.setSessionLogLevel(ai.onnxruntime.OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR)
             det = env.createSession(rutaDet, o)
             rec = try { env.createSession(rutaRec, o) } catch (e: Exception) { det.close(); throw e }
+            rec2 = rutaRec2?.let { r -> try { env.createSession(r, o) } catch (e: Exception) { null } }
+            mejora = rutaMejora?.let { r -> try { env.createSession(r, o) } catch (e: Exception) { null } }
         }
         letras = charArrayOf('\u0000') + (rec.metadata.customMetadata["character"] ?: throw IllegalStateException("El modelo no trae su alfabeto")).toCharArray()
         letras.forEachIndexed { i, c -> if (i > 0) idx[c] = i }
         deCodigo = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-".mapNotNull { idx[it] }.toIntArray()
+        // El lector grande debe traer las mismas letras en el mismo orden; si no, no se usa
+        if (rec2 != null && rec2.metadata.customMetadata["character"] != String(letras, 1, letras.size - 1)) { rec2.close(); rec2Ok = false }
     }
+    private var rec2Ok = true
+    private val grande get() = if (rec2Ok && "grande" in ayudas) rec2 else null
 
-    override fun close() { det.close(); rec.close() }
+    override fun close() { det.close(); rec.close(); if (rec2Ok) rec2?.close(); mejora?.close() }
 
     /** zona: solo renglones cuyo centro caiga dentro (fracciones 0..1 de la imagen: izquierda, arriba, derecha, abajo) */
     fun leer(im: Imagen, maxRenglones: Int = 24, limiteMs: Long = 8000): List<Renglon> {
@@ -163,6 +177,15 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseab
         var l = leerGirada(im, c, false); var caja = c
         // Texto muy inclinado o dudoso: puede estar de cabeza
         if (abs(c.ang) > 0.9f || l.conf < .75f) { val o = leerGirada(im, c, true); if (o.conf > l.conf) { l = o; caja = Caja(c.cx, c.cy, c.largo, c.alto, c.ang + Math.PI.toFloat()) } }
+        // Duda: se prueba otra vez con ayudas y se queda la lectura más segura; las demás suman opciones
+        val extra = ArrayList<Lectura>()
+        if (l.conf < DUDA) {
+            val ar = caja.ang != c.ang
+            if ("limpiar" in ayudas) extra.add(leerGirada(im, c, ar, modo = 1))
+            grande?.let { g -> extra.add(leerGirada(im, c, ar, sesion = g)); if ("limpiar" in ayudas) extra.add(leerGirada(im, c, ar, modo = 1, sesion = g)) }
+            if (mejora != null && "aclarar" in ayudas) { extra.add(leerGirada(im, c, ar, modo = 2)); grande?.let { g -> extra.add(leerGirada(im, c, ar, modo = 2, sesion = g)) } }
+            extra.maxByOrNull { it.conf }?.let { m -> if (m.conf > l.conf + .02f) { extra.remove(m); extra.add(l); l = m } }
+        }
         val limpio = l.texto.filter { it.isLetterOrDigit() }
         if (limpio.isEmpty() || l.conf < .4f) return null
         val digitos = limpio.count { it.isDigit() }
@@ -170,6 +193,7 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseab
         if (limpio.length >= 5 && digitos >= 3) {
             // Renglón entero sin espacios, y cada palabra con números por aparte (16101-139Z-00001 filtro)
             for ((s, p) in posibles(l.p)) otras[s] = max(otras[s] ?: 0f, p)
+            for (e in extra) if (e.conf >= .5f) for ((s, p) in posibles(e.p)) otras[s] = max(otras[s] ?: 0f, p * .9f)
             if (l.cortes.isNotEmpty()) {
                 val lim = listOf(-1) + l.cortes + listOf(l.p.size)
                 for (i in 0 until lim.size - 1) {
@@ -194,8 +218,18 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseab
         return Renglon(l.texto.trim(), l.conf, lista, ub, duda, caja)
     }
 
-    private fun leerGirada(im: Imagen, c: Caja, alReves: Boolean): Lectura {
+    /** modo 0: tal cual; 1: limpiar (contraste y nitidez); 2: aclarar con Real-ESRGAN */
+    private fun leerGirada(im: Imagen, c: Caja, alReves: Boolean, modo: Int = 0, sesion: OrtSession = rec): Lectura {
         val w = (c.largo * ALTO / max(1f, c.alto)).roundToInt().coerceIn(16, 1600); val ancho = max(w, 160)
+        val x = recorte(im, c, alReves, w, ancho)
+        when (modo) { 1 -> limpiar(x, w, ancho); 2 -> aclarar(x, w, ancho) }
+        val m = letras.size
+        val f = correr(sesion, x, longArrayOf(1, 3, ALTO.toLong(), ancho.toLong())) { t -> val z = FloatArray(t.remaining()); t.get(z); Array(z.size / m) { z.copyOfRange(it * m, it * m + m) } }
+        return decodificar(f)
+    }
+
+    /** El renglón enderezado a 48 px de alto, en -1..1 y en orden azul, verde, rojo */
+    private fun recorte(im: Imagen, c: Caja, alReves: Boolean, w: Int, ancho: Int): FloatArray {
         val x = FloatArray(3 * ALTO * ancho); val n = ALTO * ancho
         val a = c.ang + if (alReves) Math.PI.toFloat() else 0f; val ux = cos(a); val uy = sin(a)
         val paso = c.alto / ALTO; val pasoX = c.largo / w; val k = ceil(max(paso, pasoX)).toInt().coerceIn(1, 4); val rgb = FloatArray(3)
@@ -208,8 +242,64 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseab
             val q = 1f / (k * k * 127.5f); val p = j * ancho + i
             x[p] = b * q - 1; x[n + p] = g * q - 1; x[2 * n + p] = r * q - 1
         }
+        return x
+    }
+
+    /** Estira el contraste (lo más oscuro a negro, el fondo a blanco) y realza los bordes: letra gastada o desenfocada */
+    private fun limpiar(x: FloatArray, w: Int, ancho: Int) {
+        val n = ALTO * ancho; val gr = FloatArray(ALTO * w)
+        for (j in 0 until ALTO) for (i in 0 until w) { val p = j * ancho + i; gr[j * w + i] = (x[p] + x[n + p] + x[2 * n + p]) / 3 }
+        val o = gr.copyOf(); o.sort(); val lo = o[(o.size * .03f).toInt()]; val hi = o[min(o.size - 1, (o.size * .97f).toInt())]
+        if (hi - lo < .02f) return
+        val k = 2f / (hi - lo)
+        // Desenfoque 5×5 para la máscara de nitidez
+        val bl = FloatArray(gr.size)
+        for (j in 0 until ALTO) for (i in 0 until w) { var s = 0f; var cnt = 0
+            for (v in -2..2) { val jj = j + v; if (jj < 0 || jj >= ALTO) continue; for (u in -2..2) { val ii = i + u; if (ii < 0 || ii >= w) continue; s += gr[jj * w + ii]; cnt++ } }
+            bl[j * w + i] = s / cnt }
+        for (j in 0 until ALTO) for (i in 0 until w) {
+            val g = gr[j * w + i]; val v = ((g + NITIDEZ * (g - bl[j * w + i]) - lo) * k - 1).coerceIn(-1f, 1f); val p = j * ancho + i
+            x[p] = v; x[n + p] = v; x[2 * n + p] = v
+        }
+    }
+
+    /** Real-ESRGAN aclara el renglón: se baja a 32 px de alto, se pasa por el modelo (×4) y se vuelve a 48 px */
+    private fun aclarar(x: FloatArray, w: Int, ancho: Int) {
+        val s = mejora ?: return; val n = ALTO * ancho
+        val h0 = 32; val w0 = max(8, (w * h0 + ALTO - 1) / ALTO); val T = 128; val tiras = T / h0
+        val util = T - 2 * SOLAPE; val nBloques = (w0 + util * tiras - 1) / (util * tiras)
+        val sal = FloatArray(3 * (h0 * 4) * (w0 * 4))   // resultado ×4 en RGB 0..1
+        val chico = FloatArray(3 * h0 * w0)               // el renglón a 32 px, RGB 0..1
+        for (c in 0 until 3) { val src = 2 - c   // x está en azul, verde, rojo
+            for (j in 0 until h0) for (i in 0 until w0) {
+                val fy = (j + .5f) * ALTO / h0 - .5f; val fx = (i + .5f) * w / w0 - .5f
+                val y0 = fy.toInt().coerceIn(0, ALTO - 1); val x0 = fx.toInt().coerceIn(0, w - 1); val y1 = min(y0 + 1, ALTO - 1); val x1 = min(x0 + 1, w - 1)
+                val a = (fx - x0).coerceIn(0f, 1f); val b = (fy - y0).coerceIn(0f, 1f); val o = src * n
+                val v = x[o + y0 * ancho + x0] * (1 - a) * (1 - b) + x[o + y0 * ancho + x1] * a * (1 - b) + x[o + y1 * ancho + x0] * (1 - a) * b + x[o + y1 * ancho + x1] * a * b
+                chico[c * h0 * w0 + j * w0 + i] = (v + 1) / 2 } }
+        // Cada bloque de 128×128 lleva 4 tiras de 32 px de alto, una debajo de otra, con un poco de solape a los lados
+        val ent = FloatArray(3 * T * T)
+        for (bq in 0 until nBloques) {
+            java.util.Arrays.fill(ent, 0f)
+            for (t in 0 until tiras) { val ini = (bq * tiras + t) * util - SOLAPE
+                for (c in 0 until 3) for (j in 0 until h0) for (i in 0 until T) { val xi = (ini + i).coerceIn(0, w0 - 1); ent[c * T * T + (t * h0 + j) * T + i] = chico[c * h0 * w0 + j * w0 + xi] } }
+            correr(s, ent, longArrayOf(1, 3, T.toLong(), T.toLong())) { r ->
+                val z = FloatArray(r.remaining()); r.get(z); val T4 = T * 4; val H4 = h0 * 4; val W4 = w0 * 4
+                for (t in 0 until tiras) { val ini = (bq * tiras + t) * util
+                    for (c in 0 until 3) for (j in 0 until H4) for (i in SOLAPE * 4 until (T - SOLAPE) * 4) { val xo = ini * 4 + i - SOLAPE * 4; if (xo < 0 || xo >= W4) continue
+                        sal[c * H4 * W4 + j * W4 + xo] = z[c * T4 * T4 + (t * H4 + j) * T4 + i] } } }
+        }
+        // De vuelta a 48 px de alto (promediando) y al formato del lector
+        val H4 = h0 * 4; val W4 = w0 * 4
+        for (j in 0 until ALTO) for (i in 0 until w) {
+            val ya = j * H4 / ALTO; val yb = max(ya + 1, (j + 1) * H4 / ALTO); val xa = i * W4 / w; val xb = max(xa + 1, (i + 1) * W4 / w)
+            for (c in 0 until 3) { var acc = 0f; var cnt = 0
+                for (yy in ya until min(yb, H4)) for (xx in xa until min(xb, W4)) { acc += sal[c * H4 * W4 + yy * W4 + xx]; cnt++ }
+                x[(2 - c) * n + j * ancho + i] = (acc / max(1, cnt)).coerceIn(0f, 1f) * 2 - 1 } }
+    }
+
+    private fun decodificar(f: Array<FloatArray>): Lectura {
         val m = letras.size
-        val f = correr(rec, x, longArrayOf(1, 3, ALTO.toLong(), ancho.toLong())) { t -> val z = FloatArray(t.remaining()); t.get(z); Array(z.size / m) { z.copyOfRange(it * m, it * m + m) } }
         val sb = StringBuilder(); var suma = 0f; var cu = 0; var antes = 0; val cortes = ArrayList<Int>()
         for ((t, p) in f.withIndex()) {
             var b = 0; for (i in 1 until m) if (p[i] > p[b]) b = i
@@ -297,5 +387,9 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4) : AutoCloseab
         private const val SEGURO = .45f
         private const val AGRANDAR = 1.8f
         private const val MOLDE = "LDDLDDDD"
+        /** Por debajo de esta seguridad se prueban las ayudas */
+        private const val DUDA = .93f
+        private const val NITIDEZ = 1.2f
+        private const val SOLAPE = 8
     }
 }
