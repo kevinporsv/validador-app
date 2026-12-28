@@ -1,6 +1,6 @@
 {
-  "versionCode": 118,
-  "versionName": "9.8.3",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.3/validador.apk",
-  "notas": "App 9.8.3 y PC 2.5.4: resolución, cabezal, oscuridad, velocidad y corrimiento son de cada impresora; la PC toma la resolución del nombre de la impresora"
+  "versionCode": 119,
+  "versionName": "9.8.4",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.4/validador.apk",
+  "notas": "App 9.8.4 y PC 2.5.6: el grosor de barra del diseño se respeta al imprimir desde el teléfono"
 }
