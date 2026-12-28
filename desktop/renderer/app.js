@@ -268,7 +268,12 @@ function labelsList(opt = {}) {
   // orden, repetidos y rango (pestaña Imprimir)
   let base = S.items.filter(it => it.sel && !it.hidden);
   const so = S.cfg.sort || '';
-  if (so) { const key = so === 'loc' ? it => String(it.loc ?? '') : so === 'd' ? it => String(it.d ?? '') : it => String(it.c ?? ''); base = [...base].sort((a, b) => key(a).localeCompare(key(b), 'es', { numeric: true }) || String(a.c).localeCompare(String(b.c), 'es', { numeric: true })); }
+  if (so === 't') { const pos = new Map(base.map((it, i) => [it, i])); const tv = it => it.ts == null ? Infinity : it.ts;
+    base = [...base].sort((a, b) => tv(a) - tv(b) || pos.get(a) - pos.get(b)); }   // en el orden en que se ingresaron; sin hora, al final y como vienen
+  else if (so) { const key = so === 'loc' ? it => String(it.loc ?? '') : so === 'd' ? it => String(it.d ?? '') : it => String(it.c ?? '');
+    // Por área: dentro de cada área, en el orden de ingreso si el archivo trae la hora
+    const byT = so === 'loc' && base.some(it => it.ts != null);
+    base = [...base].sort((a, b) => key(a).localeCompare(key(b), 'es', { numeric: true }) || (byT ? (a.ts ?? Infinity) - (b.ts ?? Infinity) : 0) || String(a.c).localeCompare(String(b.c), 'es', { numeric: true })); }
   if (S.cfg.dedupe) { const seen = new Set(); base = base.filter(it => { const k = K(it.c); if (seen.has(k)) return false; seen.add(k); return true; }); }
   const out = []; for (const it of base) { const n = Math.max(0, Math.round(+it.n || 0)); for (let i = 0; i < n; i++) out.push(it); }
   let list = out;
@@ -505,13 +510,17 @@ $('porFila').onchange = () => { S.cfg.porFila = $('porFila').value; save(); $('q
 $('qMax').oninput = () => { S.cfg.qMax = $('qMax').value; save(); applyQty(); }; $('qZero').onchange = () => { S.cfg.qZero = $('qZero').checked; save(); applyQty(); };
 
 // ---------------- fuente: Excel ----------------
-const HDR = { c: /^(barcode|codigo|código|code|cod|c[oó]digo de barras|part ?no|n[uú]mero de parte)$/i, c2: /^(sku|codigo sistema|item|articulo|artículo)$/i, d: /^(descripcion|descripción|description|desc|nombre)$/i, q: /^(cantidad|qty|cant|existencia|conteo|unidades)$/i, l: /^(area|área|ubicacion|ubicación|location|loc|bodega)$/i };
+const HDR = { c: /^(barcode|codigo|código|code|cod|c[oó]digo de barras|part ?no|n[uú]mero de parte)$/i, c2: /^(sku|codigo sistema|item|articulo|artículo)$/i, d: /^(descripcion|descripción|description|desc|nombre)$/i, q: /^(cantidad|qty|cant|existencia|conteo|unidades)$/i, l: /^(area|área|ubicacion|ubicación|location|loc|bodega)$/i , t: /^(time ?stamp|fecha( ?y)? ?hora|fecha de ingreso|hora de ingreso|hora|date ?time|ingreso)$/i };
 function loadXls(buf, name) {
   try {
     const wb = XLSX.read(buf, { type: 'array', raw: true, cellDates: false });
     const ws = wb.Sheets[wb.SheetNames[0]]; const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
     let h = 0; for (let i = 0; i < Math.min(15, rows.length); i++) if (rows[i].filter(v => String(v).trim()).length >= 2) { h = i; break; }
-    const head = rows[h].map((v, i) => String(v).trim() || `Columna ${i + 1}`), data = rows.slice(h + 1).filter(r => r.some(v => String(v).trim()));
+    const head = rows[h].map((v, i) => String(v).trim() || `Columna ${i + 1}`);
+    // La hora de ingreso, con todos sus decimales (el texto de Excel la redondea a casi un segundo)
+    const ti = head.findIndex(x => HDR.t.test(x));
+    if (ti >= 0) { const raw = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }); rows.forEach((r, i) => { const v = raw[i] && raw[i][ti]; if (i > h && typeof v === 'number') r[ti] = String(v); }); }
+    const data = rows.slice(h + 1).filter(r => r.some(v => String(v).trim()));
     loadTable(name, head, data);
   } catch (e) { msg('No se pudo leer el Excel: ' + e.message, 'bad'); }
 }
@@ -534,14 +543,20 @@ function loadTable(name, head, data) {
     $('mC').innerHTML = opt(false); $('mC2').innerHTML = opt(true); $('mD').innerHTML = opt(true); $('mQ').innerHTML = opt(true); $('mL').innerHTML = opt(true);
     const c = pick(HDR.c), c2 = pick(HDR.c2);
     $('mC').value = c >= 0 ? c : (c2 >= 0 ? c2 : 0); $('mC2').value = c >= 0 && c2 >= 0 ? c2 : -1;
-    $('mD').value = pick(HDR.d); $('mQ').value = pick(HDR.q); $('mL').value = pick(HDR.l);
+    $('mD').value = pick(HDR.d); $('mQ').value = pick(HDR.q); $('mL').value = pick(HDR.l); $('mT').innerHTML = opt(true); $('mT').value = pick(HDR.t);
     $('xlsMap').classList.remove('hide'); $('xlsName').textContent = `${name} · ${data.length.toLocaleString('es')} filas${/\.pdf$/i.test(name) ? ' (del PDF)' : ''}`;
     buildXls();
   } catch (e) { msg('No se pudo leer el Excel: ' + e.message, 'bad'); }
 }
+// Hora de ingreso: número de Excel (días desde 1900), "12/21/2026 10:39:42 AM" (mes/día) o ISO. Devuelve ms o null
+function parseTs(v) { const t = String(v ?? '').trim(); if (!t) return null;
+  if (/^\d+(\.\d+)?$/.test(t)) { const n = parseFloat(t); return n > 20000 && n < 80000 ? Math.round((n - 25569) * 864e5) : null; }
+  let m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]\.?\s?M\.?)?$/i);
+  if (m) { let h = +m[4]; const pm = m[7] && /p/i.test(m[7]); if (m[7]) { if (h === 12) h = 0; if (pm) h += 12; } return Date.UTC(+m[3], +m[1] - 1, +m[2], h, +m[5], +(m[6] || 0)); }
+  const d = Date.parse(t); return isNaN(d) ? null : d; }
 function buildXls() {
   if (!S.xls) return; const { head, data } = S.xls, ix = id => +$(id).value;
-  const c = ix('mC'), c2 = ix('mC2'), d = ix('mD'), q = ix('mQ'), l = ix('mL');
+  const c = ix('mC'), c2 = ix('mC2'), d = ix('mD'), q = ix('mQ'), l = ix('mL'), tc = ix('mT');
   const list = []; S.base = new Map([...S.base].filter(([, v]) => v._src !== 'xls'));
   for (const r of data) {
     const a = String(r[c] ?? '').trim(), b = c2 >= 0 ? String(r[c2] ?? '').trim() : '';
@@ -550,15 +565,17 @@ function buildXls() {
     if (b && (!a || K(a) !== K(b))) { code = b; alt = a ? `leído: ${a}` : ''; }
     if (!code) continue;
     const raw = {}; head.forEach((hh, i) => raw[hh] = r[i]);
-    const it = { c: code, sku: b, d: d >= 0 ? String(r[d] ?? '').trim() : '', q: q >= 0 ? String(r[q] ?? '').trim() : '', loc: l >= 0 ? String(r[l] ?? '').trim() : '', alt, raw };
+    const it = { c: code, sku: b, d: d >= 0 ? String(r[d] ?? '').trim() : '', q: q >= 0 ? String(r[q] ?? '').trim() : '', loc: l >= 0 ? String(r[l] ?? '').trim() : '', alt, raw, ts: tc >= 0 ? parseTs(r[tc]) : null };
     if (!it.d) { const bb = S.base.get(K(code)); if (bb) it.d = bb.d; }
     list.push(it); if (it.d) S.base.set(K(code), { c: code, d: it.d, _src: 'xls' });
   }
-  setItems(list);
+  setItems(list); try { sortUI(); } catch (e) { }
   const alts = list.filter(i => i.alt).length;
   msg(`${list.length.toLocaleString('es')} filas listas${alts ? ` · ${alts} usan el código del sistema porque el leído no coincidía` : ''}.`, 'ok');
 }
-['mC', 'mC2', 'mD', 'mQ', 'mL'].forEach(id => $(id).onchange = buildXls);
+['mC', 'mC2', 'mD', 'mQ', 'mL', 'mT'].forEach(id => $(id).onchange = buildXls);
+// "Por hora de ingreso" solo tiene sentido si las filas traen la hora
+function sortUI() { const o = $('fSort').querySelector('option[value="t"]'), hay = S.items.some(it => it.ts != null); if (o) o.textContent = hay ? 'Por hora de ingreso' : 'Por hora de ingreso (el archivo no la trae)'; }
 $('xlsBtn').onclick = () => $('xlsIn').click();
 $('xlsIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(new Uint8Array(await f.arrayBuffer()), f.name); };
 document.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });

@@ -69,6 +69,7 @@
         <label>Descripción <select id="mD"></select></label>
         <label>Cantidad <select id="mQ"></select></label>
         <label>Ubicación / Área <select id="mL"></select></label>
+        <label>Hora de ingreso <select id="mT"></select></label>
       </div>
     </div>
 
@@ -111,7 +112,7 @@
           <label>Etiquetas de cada código <select id="porFila"><option value="1">1 de cada código</option><option value="q">Según la columna Cantidad</option></select></label>
           <span id="qOpts" class="row hide" style="gap:8px;align-items:flex-end"><label>Máximo <input type="number" id="qMax" min="1" placeholder="sin límite" style="width:96px"></label><label class="chk" style="margin-bottom:8px"><input type="checkbox" id="qZero" checked> Saltar cantidad 0</label></span>
           <details class="apick" id="moreOpts"><summary>Más opciones <b id="moreBadge" class="badge hide"></b></summary><div class="apbox" style="display:grid;gap:10px;min-width:260px">
-            <label>Ordenar <select id="fSort"><option value="">Como viene</option><option value="loc">Por área</option><option value="c">Por código</option><option value="d">Por descripción</option></select></label>
+            <label>Ordenar <select id="fSort"><option value="">Como viene</option><option value="loc">Por área</option><option value="c">Por código</option><option value="d">Por descripción</option><option value="t">Por hora de ingreso</option></select></label>
             <label class="chk"><input type="checkbox" id="fDup"> Quitar repetidos</label>
             <div class="row" style="flex-wrap:nowrap"><label>Imprimir de la <input type="number" id="rFrom" min="1" placeholder="1" style="width:76px"></label><label>a la <input type="number" id="rTo" min="1" placeholder="fin" style="width:76px"></label></div>
             <p class="muted small" style="margin:0">El rango cuenta etiquetas, después de ordenar.</p>
