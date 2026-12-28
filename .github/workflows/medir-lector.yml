@@ -19,12 +19,12 @@ jobs:
         with: { python-version: "3.12" }
       - name: Modelos
         run: |
-          H=https://huggingface.co/kevinporsv/torogoz-modelos/resolve/main; G=https://raw.githubusercontent.com/kevinporsv/torogoz-modelos/prueba-lector-grande
+          # Del repositorio de modelos (rama de prueba), con git: no depende de que Hugging Face responda
+          git clone -q --depth 1 --branch prueba-lector-grande --filter=blob:none --sparse https://github.com/kevinporsv/torogoz-modelos /tmp/tm
+          (cd /tmp/tm && git sparse-checkout set ppocrv6 ppocrv5 esrgan)
           mkdir -p /tmp/m && cd /tmp/m
-          curl -sSfL -o det.onnx $H/ppocrv6/ppocrv6_det_small.onnx
-          curl -sSfL -o rec.onnx $H/ppocrv6/ppocrv6_rec_medium_latin.onnx
-          curl -sSfL -o esrgan.onnx $H/esrgan/realesr_general_x4v3_t128.onnx
-          curl -sSfL -o grande.onnx $G/ppocrv5/ppocrv5_rec_server_latin.onnx
+          cp /tmp/tm/ppocrv6/ppocrv6_det_small.onnx det.onnx; cp /tmp/tm/ppocrv6/ppocrv6_rec_medium_latin.onnx rec.onnx
+          cp /tmp/tm/esrgan/realesr_general_x4v3_t128.onnx esrgan.onnx; cp /tmp/tm/ppocrv5/ppocrv5_rec_server_latin.onnx grande.onnx
           sha256sum *.onnx
       - name: Etiquetas de prueba (dos juegos distintos)
         run: |
@@ -52,5 +52,5 @@ jobs:
       - name: Guardar resultados
         if: always()
         run: |
-          cd /tmp/res && git init -q -b modelos-resultados . && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Medición del lector"
+          mkdir -p /tmp/res && cd /tmp/res && touch .vacio && git init -q -b modelos-resultados . && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Medición del lector"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" modelos-resultados
