@@ -1131,7 +1131,7 @@ $('eDpi').onchange = () => { S.cfg.dpi = +$('eDpi').value; save(); refreshTotals
   if (d && d !== S.cfg.dpi) msg(`Ojo: "${p.nombre}" es de ${d} dpi. Con ${S.cfg.dpi} dpi todo sale de otro tamaño.`, 'bad'); };
 $('eFill').onchange = () => { S.cfg.fill = $('eFill').checked; save(); refreshTotals(); };
 $('pIp').oninput = () => { S.cfg.ip = $('pIp').value.trim(); save(); chip(); }; $('pPort').oninput = () => { S.cfg.port = +$('pPort').value || 9100; save(); };
-$('eTest').onclick = () => { const c = S.cfg, test = { id: '__t', els: [{ t: 'box', x: 0.3, y: 0.3, w: c.w - 0.6, h: c.h - 0.6, lw: 0.3 }, { t: 'line', x: c.w / 2, y: 0.3, h: c.h - 0.6, lw: 0.2, vert: 1 }, { t: 'line', x: 0.3, y: c.h / 2, w: c.w - 0.6, lw: 0.2 }, { t: 'text', txt: 'PRUEBA {n}', x: 1, y: 1.5, w: c.w - 2, pt: 9, b: 1, al: 'c' }, { t: 'text', txt: `${c.w}×${c.h} mm · dx ${c.dx} · dy ${c.dy}`, x: 1, y: c.h - 5, w: c.w - 2, pt: 6, al: 'c' }] };
+$('eTest').onclick = () => { const c = S.cfg, M = 1.5, test = { id: '__t', els: [{ t: 'box', x: M, y: M, w: c.w - 2 * M, h: c.h - 2 * M, lw: 0.3 }, { t: 'line', x: c.w / 2, y: M, h: c.h - 2 * M, lw: 0.2, vert: 1 }, { t: 'line', x: M, y: c.h / 2, w: c.w - 2 * M, lw: 0.2 }, { t: 'text', txt: 'PRUEBA {n}', x: M + 0.5, y: M + 0.8, w: c.w - 2 * M - 1, pt: 9, b: 1, al: 'c' }, { t: 'text', txt: `${c.w}×${c.h} mm · dx ${c.dx} · dy ${c.dy}`, x: M + 0.5, y: c.h - M - 3.3, w: c.w - 2 * M - 1, pt: 6, al: 'c' }] };
   const its = Array.from({ length: c.across }, (_, i) => ({ c: 'PRUEBA', d: '', idx: i + 1, _test: 1 }));
   window.__test = test; printList(its.map(i => ({ ...i, qd: '__test' })));
 };
