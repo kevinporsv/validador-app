@@ -46,6 +46,8 @@ html,body{overflow-x:hidden;max-width:100vw}
 @keyframes spmove{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
 .sp-msg{font-size:14px;color:#DBE5F3;min-height:2.6em}
 @media (prefers-reduced-motion:reduce){.sp-bar i{animation:none;width:100%;opacity:.6}}
+.pqty{display:flex;align-items:center;gap:8px;margin:10px 0 2px}.pqty span{flex:1;color:var(--muted);font-size:.95em}
+.pqty button{width:48px;min-width:48px;height:48px;padding:0;font-size:1.4em;line-height:1}.pqty input{width:72px;height:48px;text-align:center;font-size:1.15em;padding:0 4px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <script>/* Apariencia: se aplica antes de dibujar para que no parpadee */(function(){try{var t=JSON.parse(localStorage.getItem('tema')||'"auto"'),pc=/[?&]pc=1/.test(location.search),d=pc?/[?&]tema=dark/.test(location.search):(t==='dark'||(t==='auto'&&(window.Android&&Android.isDark?Android.isDark():matchMedia('(prefers-color-scheme: dark)').matches)));document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})()</script>
@@ -1483,6 +1485,10 @@ const regReset=()=>{ S.regPage=1; renderReg(); };
 $('regq').oninput=regReset; $('regf').onchange=regReset; $('regd').onchange=regReset; $('regw').onchange=regReset;
 const regGo=e=>{ const b=e.target.closest('[data-pg]'); if(!b||b.disabled) return; S.regPage=+b.dataset.pg; renderReg(); $('regPgTop').scrollIntoView({block:'start',behavior:'smooth'}); };
 $('regPgTop').onclick=regGo; $('regPgBot').onclick=regGo;
+// Cuántas etiquetas imprimir de este código (opcional, 1 por defecto)
+const pqtyHTML=(v=1)=>`<div class="pqty"><span>Etiquetas</span><button type="button" data-qd="-1" aria-label="Una menos">−</button><input type="number" min="1" max="500" value="${Math.max(1,Math.min(500,+v||1))}" inputmode="numeric" aria-label="Etiquetas a imprimir"><button type="button" data-qd="1" aria-label="Una más">+</button></div>`;
+const pqtyOf=box=>{ const i=box&&box.querySelector('.pqty input'); return Math.max(1,Math.min(500,Math.round(+(i&&i.value)||1))); };
+document.addEventListener('click',e=>{ const b=e.target.closest('.pqty [data-qd]'); if(!b) return; const i=b.parentElement.querySelector('input'); i.value=Math.max(1,Math.min(500,(Math.round(+i.value)||1)+(+b.dataset.qd))); });
 function printReg(e,add){ if(!e) return; const it={c:e.c,d:e.d,loc:e.loc,n:1,id:e.id}; return add?queueAdd([it]):printNow([it]); }
 $('regTable').onclick=async e=>{ const bp=e.target.closest('[data-rprint]'); if(bp) return printReg(S.reg.get(bp.dataset.rprint)); const bb=e.target.closest('[data-rbar]'); if(bb) return showBar(S.reg.get(bb.dataset.rbar)); const b=e.target.closest('[data-rdel]'); if(b&&await needPin()&&await ask('¿Quitar este registro?')) delReg(b.dataset.rdel,true); };
 function showBar(e){ if(!e) return; S.bar=e; $('bcCode').textContent=e.c; $('bcDesc').textContent=e.d||''; $('bcInfo').textContent=[e.loc&&('Ubicación '+e.loc),e.ty||cType(e.c),e.n>1?e.n+' etiquetas':'',e.by&&e.by!=='Sin nombre'?'registró '+e.by:'',e.imp?'impresa'+(e.impBy?' por '+e.impBy:''):'sin imprimir',e.ver?'verificada'+(e.verBy?' por '+e.verBy:''):'',e.edBy?'cambió '+e.edBy:''].filter(Boolean).join(' · ');
@@ -1564,7 +1570,7 @@ function showResult(r){
     h+=`<div class="row" style="gap:8px;align-items:center"><span class="exist ${hq?(+m.row.q>0?'':'zero'):'nd'}">${hq?`Existencia <b>${esc(Number(m.row.q).toLocaleString('es'))}</b>`:'Sin dato de existencia'}</span>${m.row.qb&&Object.keys(m.row.qb).length>1?`<span class="small">${Object.entries(m.row.qb).map(([b,v])=>`${esc(b)} <b>${esc(Number(v).toLocaleString('es'))}</b>`).join(' · ')}</span>`:''}${r.done?.count?`<span class="exist ${r.done.total>+m.row.q?'zero':''}">Contado <b>${r.done.total.toLocaleString('es')}</b></span>`:''}${m.row.u?`<span class="small">Ubicación en base: ${esc(m.row.u)}</span>`:''}</div>`;
     if(r.status==='conv'&&!String(r.input).startsWith('(')&&!/\s/.test(String(r.input).trim())) h+=`<div class="legend"><span><span class="dif"><span class="del">tachado</span></span> se quita de la etiqueta</span><span><span class="dif"><span class="add">verde</span></span> se agrega</span>${/class="chg"/.test(cmpBox(r.input,m.row.c))?'<span><span class="dif"><span class="chg">amarillo</span></span> la cámara confundió letra y número</span>':''}</div>`+cmpBox(r.input,m.row.c);
     if(m.steps.length||r.notes.length) h+=`<ul class="steps">${[...m.steps,...r.notes].map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
-    h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>${prReady()&&S.mode!=='count'?`<div class="row"><button type="button" id="btnAddList" style="flex:1 1 140px">+ Añadir a la lista</button><button type="button" class="dark" id="btnPrintOne" style="flex:1 1 140px">Imprimir${S.pq.length?` (${S.pq.length+1})`:''}</button></div>`:''}`;
+    h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>${prReady()&&S.mode!=='count'?`${pqtyHTML(r.done?.entry?.n||$('nlab').value||1)}<div class="row"><button type="button" id="btnAddList" style="flex:1 1 140px">+ Añadir a la lista</button><button type="button" class="dark" id="btnPrintOne" style="flex:1 1 140px">Imprimir${S.pq.length?` (${S.pq.length+1})`:''}</button></div>`:''}`;
   }
   if(r.status==='multi'){
     h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${difBoth(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">${r.fino?'No se registra hasta que elijas. Compara con la etiqueta antes de tocar.':'Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.'}</p>`;
@@ -1579,7 +1585,7 @@ function showResult(r){
   box.innerHTML=h+'</div>';
   const svg=$('bcSvg'); if(svg&&window.JsBarcode){ try{ JsBarcode(svg,r.matches[0].row.c,{format:'CODE128',width:2,height:70,fontSize:16,margin:6}); }catch{ svg.outerHTML='<p class="small">No se pudo dibujar el código de barras.</p>'; } }
 }
-$('result').onclick=async e=>{
+$('result').onclick=async e=>{ if(e.target.closest('.pqty')) return;
   const r=S.last; if(!r) return;
   const reg=e.target.closest('[data-reg]'), sim=e.target.closest('[data-sim]');
   const picked=m=>({input:r.input,status:'conv',picked:true,fino:r.fino,matches:[{row:m.row,steps:[]}],notes:[],similar:[],others:[],sym:r.sym});
@@ -1588,7 +1594,7 @@ $('result').onclick=async e=>{
   if(e.target.id==='btnNC') register(null,'nc',r.input);
   if(e.target.id==='btnUndo' && r.done){ const d=r.done; if(d.count){ if(d.prev) putCnt(d.prev); else delCnt(d.id); } else { if(d.prev) putReg(d.prev); else delReg(d.id); } delete r.done; showResult(r); status(d.count?'Conteo deshecho.':'Registro deshecho.','ok'); }
   const pb=e.target.closest('#btnPrintOne,#btnAddList');
-  if(pb){ const m=r.matches[0].row, d=r.done; const n=Math.max(1,+(d?.entry?.n)||+$('nlab').value||1);
+  if(pb){ const m=r.matches[0].row, d=r.done; const n=pqtyOf($('result'));
     const it={c:m.c,d:m.d,loc:d?.entry?.loc||$('loc').value.trim().toUpperCase(),n,id:d?.id||null};
     const add=$('btnAddList');
     if(pb.id==='btnAddList'){ await queueAdd([it]); pb.dataset.inq='1'; pqUI(); }
@@ -2861,6 +2867,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.6','En Validar y en Buscar puedes elegir cuántas etiquetas imprimir de ese código (− 1 +), para Imprimir o Añadir a la lista'],
   ['9.8.5','Código arriba + barra sale igual desde el teléfono que desde la PC (misma posición del código y de la barra). Con Mi diseño, el ajuste de subir o bajar se aplicaba dos veces: ya no'],
   ['9.8.4','El grosor de barra elegido en el diseño ahora se respeta también al imprimir desde el teléfono (antes la barra siempre se estiraba al ancho)'],
   ['9.8.3','La resolución, el cabezal, la oscuridad, la velocidad y el ajuste de posición ahora son de cada impresora: ya no se copian a los otros equipos del evento. En la PC, la resolución se toma sola del nombre de la impresora (por ejemplo, Honeywell PC42t = 203 dpi)'],
@@ -3239,18 +3246,18 @@ function bqRun(){ const raw=$('bq').value.trim(), out=$('bqList'), info=$('bqInf
       <div class="row bqAct hide" style="grid-column:1/-1;margin-top:6px"></div></div>`; }).join('');
   S.bqShow=show; }
 let bqT; $('bq').oninput=()=>{ clearTimeout(bqT); bqT=setTimeout(bqRun,180); }; $('bqStock').onchange=bqRun; $('bqPend').onchange=bqRun;
-$('bqList').onclick=async e=>{ const card=e.target.closest('[data-bi]'); if(!card) return; const h=S.bqShow[+card.dataset.bi]; if(!h) return; const r=h.r;
+$('bqList').onclick=async e=>{ if(e.target.closest('.pqty')) return; const card=e.target.closest('[data-bi]'); if(!card) return; const h=S.bqShow[+card.dataset.bi]; if(!h) return; const r=h.r;
   const act=e.target.closest('[data-ba]');
   if(act){ const a=act.dataset.ba;
     if(a==='val'){ location.hash='#validar'; $('q').value=r.c; runValidate(r.c,{focus:false,scroll:true}); }
     if(a==='lab'){ const lab=S.last.input; if(await ask(`¿La pieza con la etiqueta ${lab} es ${r.c} (${r.d})? Se registra como elegido a mano y la app recordará esta equivalencia.`)){ location.hash='#validar'; register(r,'manual',lab,{r:{steps:['elegido en Buscar']}}); } }
-    if(a==='pr'){ const add=card.querySelector('[data-ba="add"]'); printNow(add&&add.disabled?[]:[{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null}]); }
-    if(a==='add'){ await queueAdd([{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null,n:1}]); act.textContent='✓ En la lista'; act.disabled=true; const pb=card.querySelector('[data-ba="pr"]'); if(pb) pb.textContent=`Imprimir (${S.pq.length})`; status(`${r.c} añadido a la lista (${S.pq.length}). Toca Imprimir abajo cuando termines.`,'ok'); }
+    if(a==='pr'){ const add=card.querySelector('[data-ba="add"]'); printNow(add&&add.disabled?[]:[{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null,n:pqtyOf(card)}]); }
+    if(a==='add'){ await queueAdd([{c:r.c,d:r.d,loc:$('loc').value.trim(),id:null,n:pqtyOf(card)}]); act.textContent='✓ En la lista'; act.disabled=true; const pb=card.querySelector('[data-ba="pr"]'); if(pb) pb.textContent=`Imprimir (${S.pq.length})`; status(`${r.c} añadido a la lista (${S.pq.length}). Toca Imprimir abajo cuando termines.`,'ok'); }
     if(a==='copy'){ try{ await navigator.clipboard.writeText(r.c); status('Código copiado.','ok'); }catch{ status(r.c,'ok'); } }
     return; }
   card.parentElement.querySelectorAll('.bqAct').forEach(x=>{ if(x!==card.querySelector('.bqAct')) x.classList.add('hide'); });
   const box=card.querySelector('.bqAct'); const lab=S.last&&S.last.status==='none'&&S.last.input?S.last.input:'';
-  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="grid-column:1/-1">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val">Validar este código</button>${prReady()?`<button type="button" data-ba="add">+ Añadir a la lista</button><button type="button" class="dark" data-ba="pr">${S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir'}</button>`:''}<button type="button" data-ba="copy">Copiar</button>`;
+  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="grid-column:1/-1">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val">Validar este código</button>${prReady()?`<div style="grid-column:1/-1">${pqtyHTML(1)}</div><button type="button" data-ba="add">+ Añadir a la lista</button><button type="button" class="dark" data-ba="pr">${S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir'}</button>`:''}<button type="button" data-ba="copy">Copiar</button>`;
   box.classList.toggle('hide'); };
 
 // Teclado abierto: se esconde la barra de abajo y lo que se escribe queda arriba, a la vista
