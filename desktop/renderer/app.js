@@ -265,7 +265,18 @@ function designFor(it) {
 
 // ---------------- armar el ZPL ----------------
 // El orden elegido en "Ordenar" (la lista de la pantalla y la impresión usan el mismo)
-function ordenar(base) { const so = S.cfg.sort || '';
+function ordenar(base) { let so = S.cfg.sort || '';
+  if (so === 't') so = S.xls && S.xls.ti >= 0 ? 'col:' + S.xls.head[S.xls.ti] : '';
+  if (so.startsWith('col:')) { const h = so.slice(4), esHora = S.xls && S.xls.ti >= 0 && S.xls.head[S.xls.ti] === h;
+    if (!base.some(it => it.raw && h in it.raw)) return base;   // esa columna no está en lo que se está imprimiendo
+    const pos = new Map(base.map((it, i) => [it, i]));
+    // Fecha y hora → por fecha; números → de menor a mayor; texto → alfabético. Vacíos al final; empates, como vienen
+    const val = it => { if (esHora) return it.ts; const t = String(it.raw?.[h] ?? '').trim(); if (!t) return null; const n = /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; return n != null ? n : (parseTs(t) ?? t); };
+    const vals = new Map(base.map(it => [it, val(it)]));
+    return [...base].sort((a, b) => { const x = vals.get(a), y = vals.get(b);
+      if (x == null || y == null) return (x == null) - (y == null) || pos.get(a) - pos.get(b);
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true });
+      return c || pos.get(a) - pos.get(b); }); }
   if (so === 't') { const pos = new Map(base.map((it, i) => [it, i])); const tv = it => it.ts == null ? Infinity : it.ts;
     base = [...base].sort((a, b) => tv(a) - tv(b) || pos.get(a) - pos.get(b)); }   // en el orden en que se ingresaron; sin hora, al final y como vienen
   else if (so) { const key = so === 'loc' ? it => String(it.loc ?? '') : so === 'd' ? it => String(it.d ?? '') : it => String(it.c ?? '');
@@ -548,7 +559,7 @@ function loadTable(name, head, data) {
     $('mC').innerHTML = opt(false); $('mC2').innerHTML = opt(true); $('mD').innerHTML = opt(true); $('mQ').innerHTML = opt(true); $('mL').innerHTML = opt(true);
     const c = pick(HDR.c), c2 = pick(HDR.c2);
     $('mC').value = c >= 0 ? c : (c2 >= 0 ? c2 : 0); $('mC2').value = c >= 0 && c2 >= 0 ? c2 : -1;
-    $('mD').value = pick(HDR.d); $('mQ').value = pick(HDR.q); $('mL').value = pick(HDR.l); $('mT').innerHTML = opt(true); $('mT').value = pick(HDR.t);
+    $('mD').value = pick(HDR.d); $('mQ').value = pick(HDR.q); $('mL').value = pick(HDR.l); S.xls.ti = pick(HDR.t);
     $('xlsMap').classList.remove('hide'); $('xlsName').textContent = `${name} · ${data.length.toLocaleString('es')} filas${/\.pdf$/i.test(name) ? ' (del PDF)' : ''}`;
     buildXls();
   } catch (e) { msg('No se pudo leer el Excel: ' + e.message, 'bad'); }
@@ -561,7 +572,7 @@ function parseTs(v) { const t = String(v ?? '').trim(); if (!t) return null;
   const d = Date.parse(t); return isNaN(d) ? null : d; }
 function buildXls() {
   if (!S.xls) return; const { head, data } = S.xls, ix = id => +$(id).value;
-  const c = ix('mC'), c2 = ix('mC2'), d = ix('mD'), q = ix('mQ'), l = ix('mL'), tc = ix('mT');
+  const c = ix('mC'), c2 = ix('mC2'), d = ix('mD'), q = ix('mQ'), l = ix('mL'), tc = S.xls.ti ?? -1;
   const list = []; S.base = new Map([...S.base].filter(([, v]) => v._src !== 'xls'));
   for (const r of data) {
     const a = String(r[c] ?? '').trim(), b = c2 >= 0 ? String(r[c2] ?? '').trim() : '';
@@ -578,9 +589,15 @@ function buildXls() {
   const alts = list.filter(i => i.alt).length;
   msg(`${list.length.toLocaleString('es')} filas listas${alts ? ` · ${alts} usan el código del sistema porque el leído no coincidía` : ''}.`, 'ok');
 }
-['mC', 'mC2', 'mD', 'mQ', 'mL', 'mT'].forEach(id => $(id).onchange = buildXls);
-// "Por hora de ingreso" solo tiene sentido si las filas traen la hora
-function sortUI() { const o = $('fSort').querySelector('option[value="t"]'), hay = S.items.some(it => it.ts != null); if (o) o.textContent = hay ? 'Por hora de ingreso' : 'Por hora de ingreso (el archivo no la trae)'; }
+['mC', 'mC2', 'mD', 'mQ', 'mL'].forEach(id => $(id).onchange = () => { buildXls(); sortUI(); });
+// Ordenar: las opciones de siempre y, si cargaste un Excel, cualquier otra de sus columnas (por ejemplo TimeStamp)
+const SORT_FIJAS = [['', 'Como viene'], ['loc', 'Por área'], ['c', 'Por código'], ['d', 'Por descripción']];
+function sortUI() { const sel = $('fSort'); if (!sel) return; const cols = [];
+  if (S.src === 'excel' && S.xls) { const ix = id => +$(id).value, usadas = new Set(['mC', 'mC2', 'mD', 'mQ', 'mL'].map(ix).filter(v => v >= 0));
+    S.xls.head.forEach((h, i) => { if (!usadas.has(i)) cols.push(h); }); }
+  let v = S.cfg.sort || ''; if (v === 't') v = S.xls && S.xls.ti >= 0 ? 'col:' + S.xls.head[S.xls.ti] : '';
+  sel.innerHTML = SORT_FIJAS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('') + cols.map(h => `<option value="${esc('col:' + h)}">Por ${esc(h)}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === v) ? v : ''; }
 $('xlsBtn').onclick = () => $('xlsIn').click();
 $('xlsIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(new Uint8Array(await f.arrayBuffer()), f.name); };
 document.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
@@ -1107,7 +1124,7 @@ function showTab(t, vista) { if (!/…$/.test($('msg').textContent)) $('msg').cl
   if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') { if (!S.dTabOn) { S.dBase = {}; try { lastSnap = snapOf(); } catch (e) { } } dDraw(); } S.dTabOn = t === 'diseno'; if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
-function setSrc(s) { S.src = s; document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
+function setSrc(s) { S.src = s; try { sortUI(); } catch (e) { } document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
   if (s === 'excel') S.xls ? buildXls() : setItems([]); if (s === 'manual') buildManual(); if (s === 'suelta') buildSuelta(); if (s === 'app') S.app.reg.length ? appFilter() : (S.app.db ? appLoad() : (setItems([]), msg('Conecta con la app en la pestaña “Conexión con la app”.'))); }
 document.querySelectorAll('.srcs button').forEach(b => b.onclick = () => setSrc(b.dataset.src));
 function fillDesignSel() { const o = S.designs.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(''); $('pDis').innerHTML = o; $('pDis').value = S.cfg.dis; $('dSel').innerHTML = o; $('dSel').value = S.edit; }
@@ -1123,7 +1140,7 @@ function cfgToUI() { const c = S.cfg;
   $('pIp').value = c.ip; $('pPort').value = c.port; $('eW').value = c.w; $('eH').value = c.h; $('eA').value = c.across; $('eG').value = c.gap; $('eML').value = c.ml; $('eHead').value = c.head;
   $('eDpi').value = c.dpi; $('eDx').value = c.dx; $('eDy').value = c.dy; $('eMD').value = c.md; $('ePR').value = c.pr; $('eFill').checked = !!c.fill; $('porFila').value = c.porFila;
   ['xMN', 'xMT', 'xMM', 'xTA'].forEach(id => $(id).value = c[id] || ''); $('xPO').checked = !!c.xPO;
-  $('qMax').value = c.qMax || ''; $('qZero').checked = c.qZero !== false; $('fSort').value = c.sort || ''; $('fDup').checked = !!c.dedupe; $('rFrom').value = c.rFrom || ''; $('rTo').value = c.rTo || ''; document.querySelectorAll('input[name=modo]').forEach(r => r.checked = r.value === (c.modo || 'exacto'));
+  $('qMax').value = c.qMax || ''; $('qZero').checked = c.qZero !== false; try { sortUI(); } catch (e) { } $('fDup').checked = !!c.dedupe; $('rFrom').value = c.rFrom || ''; $('rTo').value = c.rTo || ''; document.querySelectorAll('input[name=modo]').forEach(r => r.checked = r.value === (c.modo || 'exacto'));
   { const m = String(c.team || '').match(/^(.*)-(\d{6})$/); $('fbTeam').value = m ? m[1] : (c.team || ''); $('fbKey').value = m ? m[2] : ''; } $('fbCfg').value = c.fbCfg || ''; $('fbMark').checked = c.fbMark !== false; $('fbBase').checked = c.fbBase !== false;
   conUI(); chip(); }
 function conUI() { const c = S.cfg.con; $('cUsb').classList.toggle('hide', c === 'red' || c === 'pdf'); $('cRed').classList.toggle('hide', c !== 'red');
