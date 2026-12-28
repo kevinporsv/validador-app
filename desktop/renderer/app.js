@@ -416,7 +416,14 @@ async function doPrint() {
 // ---------------- vista previa ----------------
 let prevT;
 function moreBadge() { const n = (S.cfg.sort ? 1 : 0) + (S.cfg.dedupe ? 1 : 0) + (S.cfg.rFrom || S.cfg.rTo ? 1 : 0); const b = $('moreBadge'); b.textContent = n; b.classList.toggle('hide', !n); }
-function refreshTotals() { moreBadge();
+// ¿La última etiqueta de la fila cabe en el cabezal? Lo que pase de su ancho no se imprime
+function fueraCabezal() { const c = S.cfg, n = Math.max(1, +c.across || 1), fin = (+c.ml || 0) + (+c.dx || 0) + n * (+c.w || 0) + (n - 1) * (+c.gap || 0), sobra = fin - (+c.head || 104);
+  const el = $('eFuera'); if (!el) return sobra;
+  if (sobra > 0.15 && S.cfg.con !== 'pdf') { const k = n > 1 ? `la etiqueta ${n === 2 ? 'de la derecha' : 'número ' + n}` : 'la etiqueta';
+    el.textContent = `Ojo: ${k} termina a ${fin.toFixed(1)} mm y el cabezal imprime ${(+c.head || 104)} mm: sus últimos ${sobra.toFixed(1)} mm no se imprimen. Deja ese margen libre en el diseño, o baja el margen izquierdo o la separación si la etiqueta de verdad queda más a la izquierda.`;
+    el.classList.remove('hide'); } else el.classList.add('hide');
+  return sobra; }
+function refreshTotals() { moreBadge(); try { fueraCabezal(); } catch (e) { }
   const list = labelsList(), rows = rowsOf(list, S.cfg);
   $('totN').textContent = list.length.toLocaleString('es'); $('totF').textContent = rows.length.toLocaleString('es'); $('totNl').textContent = list.length === 1 ? 'etiqueta' : 'etiquetas'; $('totFl').textContent = rows.length === 1 ? 'fila' : 'filas';
   $('goPrint').textContent = list.length ? `Imprimir ${list.length.toLocaleString('es')} ${list.length === 1 ? 'etiqueta' : 'etiquetas'}` : 'Imprimir'; $('goPrint').disabled = !list.length; $('goTest').disabled = !list.length;
