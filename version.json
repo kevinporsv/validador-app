@@ -1,6 +1,6 @@
 {
-  "versionCode": 116,
-  "versionName": "9.8.1",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.1/validador.apk",
-  "notas": "App 9.8.1 y PC 2.5.2: todo es del evento (reglas, equivalencias, áreas, PIN y pistola) y segundo lector para texto borroso"
+  "versionCode": 117,
+  "versionName": "9.8.2",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.2/validador.apk",
+  "notas": "Consejos: otro nombre para no chocar con la vista de la cámara"
 }
