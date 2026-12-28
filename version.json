@@ -1,6 +1,6 @@
 {
-  "versionCode": 117,
-  "versionName": "9.8.2",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.2/validador.apk",
-  "notas": "Consejos: otro nombre para no chocar con la vista de la cámara"
+  "versionCode": 118,
+  "versionName": "9.8.3",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.3/validador.apk",
+  "notas": "App 9.8.3 y PC 2.5.4: resolución, cabezal, oscuridad, velocidad y corrimiento son de cada impresora; la PC toma la resolución del nombre de la impresora"
 }
