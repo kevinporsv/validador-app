@@ -2544,12 +2544,9 @@ function zplLabel(it,c,ox=0){
   if(c.opt==='design'&&!it.isLoc) return z+`^FO0,0${dsGF(it,c)}^FS`;
   if(it.isLoc){ const fs=Math.round(H*0.3), bh=Math.round(H*0.42), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
     return z+`^FO0,${m}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS^FO${x},${m+fs+Math.round(dpm)}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
-  if(c.opt==='lm'){ // Como LabelMatrix: código arriba y barra Code 128 debajo, centrados; letra, tamaños y posición ajustables
-    const T=textGF(code,c.tPt||12,c.tW||'normal',c.dpi,W-2*m), gapT=Math.round(0.6*dpm);
-    const bh=Math.max(Math.round(4*dpm),Math.min(Math.round((+c.bH||10.9)*dpm),H-T.h-gapT-Math.round(2*dpm)));
-    const modW=+c.bMod?Math.max(1,Math.round(+c.bMod)):Math.max(1,Math.round(0.25*dpm)), mod=Math.min(fit(W-2*m),modW), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2));
-    const top=Math.max(0,Math.round((H-(T.h+gapT+bh))/2+(+c.dy||0)*dpm));
-    return z+`^FO${Math.max(0,Math.round((W-T.w)/2))},${top}${T.gf}^FS^FO${x},${top+T.h+gapT}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS`; }
+  if(c.opt==='lm'){ // Código arriba + barra: la misma distribución que en la PC (texto a 2.5 mm, barra a 8 mm); letra, alto y grosor ajustables
+    const els=[{t:'text',f:'c',x:1,y:2.5,w:c.w-2,pt:+c.tPt||12,b:c.tW==='bold'?1:0,al:'c',lines:1,fit:1},{t:'bar',f:'c',x:1,y:8,w:c.w-2,h:Math.min(+c.bH||10.9,c.h-9),al:'c',mod:+c.bMod||0}];
+    return z+`^FO0,0${dsGF(it,c,els)}^FS`; }
   const hasD=c.opt!=='code', txt=c.opt==='descloc'&&it.loc?`${it.loc} · ${it.d||''}`:(it.d||'');
   const bh=Math.round(H*(hasD?0.42:0.6)), mod=fit(W-2*m), x=Math.max(0,Math.round((W-bcMods(code)*mod)/2)), fs=Math.round(H*0.15), fs2=Math.round(H*0.12);
   z+=`^FO${x},${m}^BY${mod},2,${bh}^BCN,${bh},N,N,N,A^FD${ze(code)}^FS^FO0,${m+bh+Math.round(dpm)}^A0N,${fs},${fs}^FB${W},1,0,C^FD${ze(code)}^FS`;
@@ -2597,7 +2594,7 @@ function buildPrint(items,c){
   const ox=i=>Math.max(0,Math.round((ml+i*(c.w+gap)+(+c.dx||0))*dpm));
   if(c.lang==='tspl'){ const pw=(ml*2+c.w*across+gap*(across-1)).toFixed(1);
     return rows.map(r=>`SIZE ${pw} mm,${c.h} mm\r\nGAP 2 mm,0 mm\r\nDIRECTION 1\r\nCLS\r\n`+r.map((it,i)=>tsplLabel(it,c,ox(i))).join('')+'PRINT 1,1\r\n').join(''); }
-  const cl=(v,a,b)=>Math.max(a,Math.min(b,v)), LT=c.opt==='lm'?0:cl(Math.round((+c.dy||0)*dpm),-120,120);
+  const cl=(v,a,b)=>Math.max(a,Math.min(b,v)), LT=cl(Math.round((+c.dy||0)*dpm),-120,120);   // subir o bajar: una sola vez, para todos los diseños
   const hdr=`^XA^CI28^PW${PW}^LL${H}`+(LT?`^LT${LT}`:'')+(c.md!=null&&c.md!==''?`^MD${cl(Math.round(+c.md),-30,30)}`:'')+(c.pr!=null&&c.pr!==''?`^PR${cl(Math.round(+c.pr),2,14)}`:'')
     +(c.xMN?`^MN${c.xMN}`:'')+(c.xMT?`^MT${c.xMT}`:'')+(c.xMM?`^MM${c.xMM}`:'')+(c.xTA!==''&&c.xTA!=null?`^TA${cl(Math.round(+c.xTA*dpm),-120,120)}`:'')+(c.xPO?'^POI':'');
   return rows.map(r=>hdr+r.map((it,i)=>zplLabel(it,c,ox(i))).join('')+'^XZ').join('\n');
@@ -2868,6 +2865,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.5','Código arriba + barra sale igual desde el teléfono que desde la PC (misma posición del código y de la barra). Con Mi diseño, el ajuste de subir o bajar se aplicaba dos veces: ya no'],
   ['9.8.4','El grosor de barra elegido en el diseño ahora se respeta también al imprimir desde el teléfono (antes la barra siempre se estiraba al ancho)'],
   ['9.8.3','La resolución, el cabezal, la oscuridad, la velocidad y el ajuste de posición ahora son de cada impresora: ya no se copian a los otros equipos del evento. En la PC, la resolución se toma sola del nombre de la impresora (por ejemplo, Honeywell PC42t = 203 dpi)'],
   ['9.8.2','La cámara te dice qué pasa cuando no puede leer: si hay reflejo, si está oscuro, si se ve borroso o si la letra se ve pequeña, para que sepas qué hacer'],
@@ -3612,7 +3610,7 @@ function dsRender(it,c,off={x:0,y:0},els=S.ds){
   // Blanco y negro puro, igual que la impresora
   const id=g.getImageData(0,0,W,H), d=id.data; for(let i=0;i<d.length;i+=4){ const k=(d[i]+d[i+1]+d[i+2])/3<150?0:255; d[i]=d[i+1]=d[i+2]=k; d[i+3]=255; } g.putImageData(id,0,0);
   return cv; }
-function dsGF(it,c,els){ const cv=dsRender(it,c,{x:0,y:+c.dy||0},els||S.ds), W=cv.width, H=cv.height, d=cv.getContext('2d').getImageData(0,0,W,H).data, bpr=Math.ceil(W/8); let hex='';
+function dsGF(it,c,els){ const cv=dsRender(it,c,{x:0,y:0},els||S.ds), W=cv.width, H=cv.height, d=cv.getContext('2d').getImageData(0,0,W,H).data, bpr=Math.ceil(W/8); let hex='';
   for(let y=0;y<H;y++) for(let b=0;b<bpr;b++){ let v=0; for(let i=0;i<8;i++){ const x=b*8+i; if(x<W&&d[(y*W+x)*4]===0) v|=128>>i; } hex+=(v<16?'0':'')+v.toString(16).toUpperCase(); }
   return `^GFA,${bpr*H},${bpr*H},${bpr},${hex}`; }
 // --- Editor ---
