@@ -1,6 +1,6 @@
 {
-  "versionCode": 119,
-  "versionName": "9.8.4",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.4/validador.apk",
-  "notas": "App 9.8.4 y PC 2.5.6: el grosor de barra del diseño se respeta al imprimir desde el teléfono"
+  "versionCode": 120,
+  "versionName": "9.8.5",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.5/validador.apk",
+  "notas": "App 9.8.5 y PC 2.5.13: Código arriba + barra igual en teléfono y PC; subir/bajar una sola vez con Mi diseño"
 }
