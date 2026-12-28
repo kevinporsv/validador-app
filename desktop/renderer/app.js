@@ -533,7 +533,9 @@ function loadXls(buf, name) {
     const head = rows[h].map((v, i) => String(v).trim() || `Columna ${i + 1}`);
     // La hora de ingreso, con todos sus decimales (el texto de Excel la redondea a casi un segundo)
     const ti = head.findIndex(x => HDR.t.test(x));
-    if (ti >= 0) { const raw = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }); rows.forEach((r, i) => { const v = raw[i] && raw[i][ti]; if (i > h && typeof v === 'number') r[ti] = String(v); }); }
+    // Fecha y hora tal como vienen. Si Excel la guarda como número (el reporte de RGIS), el lector la corre según la zona horaria de la PC: se corrige
+    if (ti >= 0) { const raw = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }), tz = new Date().getTimezoneOffset() / 1440;
+      rows.forEach((r, i) => { const v = raw[i] && raw[i][ti]; if (i > h && typeof v === 'number' && /^\d+(\.\d+)?$/.test(String(r[ti]).trim())) r[ti] = fechaTxt(v - tz); }); }
     const data = rows.slice(h + 1).filter(r => r.some(v => String(v).trim()));
     loadTable(name, head, data);
   } catch (e) { msg('No se pudo leer el Excel: ' + e.message, 'bad'); }
@@ -565,6 +567,9 @@ function loadTable(name, head, data) {
   } catch (e) { msg('No se pudo leer el Excel: ' + e.message, 'bad'); }
 }
 // Hora de ingreso: número de Excel (días desde 1900), "12/21/2026 10:39:42 AM" (mes/día) o ISO. Devuelve ms o null
+// Número de fecha de Excel → "12/28/2026 9:38:56 AM" (como lo muestra el reporte)
+function fechaTxt(serial) { const d = new Date(Math.round((serial - 25569) * 86400) * 1000); let h = d.getUTCHours(); const ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12;
+  const p2 = n => String(n).padStart(2, '0'); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}/${d.getUTCFullYear()} ${h}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())} ${ap}`; }
 function parseTs(v) { const t = String(v ?? '').trim(); if (!t) return null;
   if (/^\d+(\.\d+)?$/.test(t)) { const n = parseFloat(t); return n > 20000 && n < 80000 ? Math.round((n - 25569) * 864e5) : null; }
   let m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]\.?\s?M\.?)?$/i);
