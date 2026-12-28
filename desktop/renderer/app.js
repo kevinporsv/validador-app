@@ -736,7 +736,8 @@ $('pcRecv').onchange = () => { S.cfg.pcRecv = $('pcRecv').checked; save(); S.cfg
 // sesion guarda el designator y la tienda de este Auth y CCode. La impresora de cada PC y la base de cada bodega no se comparten.
 const EV_SEC = ['diseno', 'etiqueta', 'pc'];
 const EV_PCK = ['porFila', 'qZero', 'fbMark', 'fbBase'];
-const EV_ETQ = ['across', 'gap', 'ml', 'head', 'dpi', 'dx', 'dy', 'md', 'pr', 'fill', 'xMN', 'xMT', 'xMM', 'xTA', 'xPO'];
+// Solo lo del rollo de etiquetas. Resolución, cabezal, oscuridad, velocidad y corrimiento son de cada impresora: no se comparten
+const EV_ETQ = ['across', 'gap', 'ml', 'fill'];
 const evEq = (a, b) => typeof a === 'number' || typeof b === 'number' ? Math.abs((+a || 0) - (+b || 0)) < 0.001 && (a == null) === (b == null) : String(a ?? '') === String(b ?? '');
 const EV_PCDEF = { porFila: '1', qZero: true, fbMark: true, fbBase: true };
 const EV_PCTXT = { porFila: 'etiquetas por código', qZero: 'existencia en cero', fbMark: 'marcar impresas', fbBase: 'usar la base del inventario' };
@@ -1098,20 +1099,29 @@ function cfgToUI() { const c = S.cfg;
 function conUI() { const c = S.cfg.con; $('cUsb').classList.toggle('hide', c === 'red' || c === 'pdf'); $('cRed').classList.toggle('hide', c !== 'red');
   $('cHelp').textContent = c === 'pdf' ? 'PDF de prueba: no imprime nada. Hace el mismo ZPL que iría a la impresora y lo dibuja en un PDF (una página por fila, del ancho del cabezal, con los bordes de cada etiqueta en gris) para revisar tamaño, márgenes y corrimiento antes de gastar etiquetas.' : c === 'usb' ? 'USB: los comandos ZPL van directo a la cola de Windows (modo RAW), sin pasar por otro programa. Elige la Honeywell de la lista.' : c === 'red' ? 'Red: se conecta a la impresora por su IP en el puerto 9100.' : 'Driver: cada fila se manda como imagen al driver de Windows. Úsalo solo si el modo USB no imprime; configura en el driver el tamaño de la página igual al de la fila.'; }
 function chip() { try { sesRender(); } catch (e) { } try { printersUI(); } catch (e) { } const c = S.cfg; $('prnChip').title = 'Impresora elegida'; $('prnChip').textContent = c.con === 'pdf' ? 'PDF de prueba (no imprime)' : c.con === 'red' ? `Red · ${c.ip}` : (c.name ? (c.con === 'driver' ? 'Driver · ' : 'USB · ') + c.name : 'Sin impresora elegida'); }
+// Resolución según el nombre o el driver de la impresora: "(203 dpi)", "300dpi" o el modelo conocido
+function dpiDe(t) { t = String(t || ''); const m = t.match(/(203|300|600)\s*-?\s*dpi/i); if (m) return +m[1];
+  if (/\b(pc42|pc23d|pd43|ZD2[23]0|ZD4[12]1|GK420|GC420|GX420|TLP\s?2844|LP\s?2844)/i.test(t) && !/300/.test(t)) return 203;
+  return 0; }
+function dpiAuto(p) { if (!p || S.cfg.con === 'red' || S.cfg.con === 'pdf') return; const d = dpiDe(p.nombre + ' ' + (p.driver || ''));
+  if (d && d !== +S.cfg.dpi) { S.cfg.dpi = d; save(); try { $('eDpi').value = d; } catch (e) { } S.bcCache.clear(); refreshTotals(); msg(`Resolución puesta en ${d} dpi: es la de "${p.nombre}".`, 'ok'); } }
 async function loadPrinters() {
   if (!X) { $('pName').innerHTML = '<option>(solo en Windows)</option>'; return; }
   $('pName').innerHTML = '<option>Buscando…</option>';
   try { const ps = await X.impresoras(); const pick = S.cfg.name || (ps.find(p => /honeywell|intermec|pc42|zebra|zdesigner/i.test(p.nombre + p.driver)) || {}).nombre || '';
     $('pName').innerHTML = '<option value="">— elige —</option>' + ps.map(p => `<option value="${esc(p.nombre)}" ${p.nombre === pick ? 'selected' : ''}>${esc(p.nombre)} · ${esc(p.puerto || '')}</option>`).join('');
     if (pick && !S.cfg.name) { S.cfg.name = pick; save(); chip(); }
+    S.prnList = ps; dpiAuto(ps.find(p => p.nombre === (S.cfg.name || pick)));
   } catch (e) { $('pName').innerHTML = '<option value="">No se pudo leer la lista</option>'; msg('No se pudo leer la lista de impresoras: ' + e.message, 'bad'); }
 }
 document.querySelectorAll('input[name=con]').forEach(r => r.onchange = () => { S.cfg.con = r.value; save(); conUI(); chip(); });
-$('pName').onchange = () => { S.cfg.name = $('pName').value; save(); chip(); };
+$('pName').onchange = () => { S.cfg.name = $('pName').value; save(); chip(); dpiAuto((S.prnList || []).find(p => p.nombre === S.cfg.name)); };
 $('pRef').onclick = loadPrinters;
 const num = (id, k) => $(id).oninput = () => { const v = parseFloat($(id).value); if (!isNaN(v)) { S.cfg[k] = v; save(); S.bcCache.clear(); refreshTotals(); } };
 [['eW', 'w'], ['eH', 'h'], ['eA', 'across'], ['eG', 'gap'], ['eML', 'ml'], ['eHead', 'head'], ['eDx', 'dx'], ['eDy', 'dy'], ['eMD', 'md'], ['ePR', 'pr']].forEach(([a, b]) => num(a, b));
-$('eDpi').onchange = () => { S.cfg.dpi = +$('eDpi').value; save(); refreshTotals(); };
+$('eDpi').onchange = () => { S.cfg.dpi = +$('eDpi').value; save(); refreshTotals();
+  const p = (S.prnList || []).find(x => x.nombre === S.cfg.name), d = p && S.cfg.con !== 'red' && S.cfg.con !== 'pdf' ? dpiDe(p.nombre + ' ' + (p.driver || '')) : 0;
+  if (d && d !== S.cfg.dpi) msg(`Ojo: "${p.nombre}" es de ${d} dpi. Con ${S.cfg.dpi} dpi todo sale de otro tamaño.`, 'bad'); };
 $('eFill').onchange = () => { S.cfg.fill = $('eFill').checked; save(); refreshTotals(); };
 $('pIp').oninput = () => { S.cfg.ip = $('pIp').value.trim(); save(); chip(); }; $('pPort').oninput = () => { S.cfg.port = +$('pPort').value || 9100; save(); };
 $('eTest').onclick = () => { const c = S.cfg, test = { id: '__t', els: [{ t: 'box', x: 0.3, y: 0.3, w: c.w - 0.6, h: c.h - 0.6, lw: 0.3 }, { t: 'line', x: c.w / 2, y: 0.3, h: c.h - 0.6, lw: 0.2, vert: 1 }, { t: 'line', x: 0.3, y: c.h / 2, w: c.w - 0.6, lw: 0.2 }, { t: 'text', txt: 'PRUEBA {n}', x: 1, y: 1.5, w: c.w - 2, pt: 9, b: 1, al: 'c' }, { t: 'text', txt: `${c.w}×${c.h} mm · dx ${c.dx} · dy ${c.dy}`, x: 1, y: c.h - 5, w: c.w - 2, pt: 6, al: 'c' }] };

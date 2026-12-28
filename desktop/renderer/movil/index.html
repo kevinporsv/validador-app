@@ -2868,6 +2868,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.3','La resolución, el cabezal, la oscuridad, la velocidad y el ajuste de posición ahora son de cada impresora: ya no se copian a los otros equipos del evento. En la PC, la resolución se toma sola del nombre de la impresora (por ejemplo, Honeywell PC42t = 203 dpi)'],
   ['9.8.2','La cámara te dice qué pasa cuando no puede leer: si hay reflejo, si está oscuro, si se ve borroso o si la letra se ve pequeña, para que sepas qué hacer'],
   ['9.8.1','Todo es del evento: las reglas, las equivalencias aprendidas, las áreas por persona, el PIN del encargado y los ajustes de la pistola son iguales en las dos bodegas, en la PC y en los teléfonos. Una base nueva toma las reglas que ya tiene el evento. Solo queda en cada equipo la base de su bodega, su impresora, apariencia, sonido y tu nombre'],
   ['9.8.0','Lector para texto borroso o escrito a mano: entra solo cuando la cámara o una foto no se entienden. Se descarga una vez (36 MB) en Más › Escaneo y funciona sin internet. Si hay duda, muestra los códigos para que elijas y no registra nada hasta entonces'],
@@ -3703,7 +3704,8 @@ const EV_SEC=['diseno','etiqueta','telefono','impresora'];
 const EV_PRN=['lang','ip','port'];
 // Opciones de la etiqueta e impresora que se comparten con la PC (mismos nombres en los dos lados). Solo las manda un teléfono con impresora de red;
 // un teléfono con Bluetooth no las toma (es otra impresora).
-const EV_ETQ=['across','gap','ml','head','dpi','dx','dy','md','pr','fill','xMN','xMT','xMM','xTA','xPO'];
+// Solo lo del rollo: resolución, cabezal, oscuridad, velocidad y corrimiento son de cada impresora
+const EV_ETQ=['across','gap','ml','fill'];
 const evEq=(a,b)=>typeof a==='number'||typeof b==='number'?Math.abs((+a||0)-(+b||0))<0.001&&(a==null)===(b==null):String(a??'')===String(b??'');
 // Los formatos de la app (sin “Mi diseño”) pasan como diseño a la PC, con el mismo nombre que se ve en el teléfono
 // Nombres viejos que mencionaban LabelMatrix se muestran con el nombre nuevo (no cambia cómo imprime)
