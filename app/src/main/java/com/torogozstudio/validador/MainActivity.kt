@@ -364,10 +364,11 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                when {
-                    panel.visibility == View.VISIBLE -> mostrarPanel(false)
-                    web.canGoBack() -> web.goBack()
-                    else -> finish()
+                if (panel.visibility == View.VISIBLE) { mostrarPanel(false); return }
+                // Primero la página cierra lo que tenga abierto encima (diseño, avisos, Sesión); si no había nada, se vuelve atrás o se sale
+                web.evaluateJavascript("(function(){try{return !!(window.appBack&&window.appBack())}catch(e){return false}})()") { r ->
+                    if (r == "true") return@evaluateJavascript
+                    if (web.canGoBack()) web.goBack() else finish()
                 }
             }
         })
