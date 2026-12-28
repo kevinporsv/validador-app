@@ -738,6 +738,7 @@ class MainActivity : AppCompatActivity() {
                 "• Con poca luz usa Linterna.\n" +
                 "• Botón de modo (toca para cambiar): Barras = solo barras y QR · Texto = solo códigos escritos o impresos, también de lado · Barras+Texto = los dos. Mantén presionado para leer el texto una sola vez.\n" +
                 "• En modo Texto acerca el código para que llene el marco y usa buena luz; la letra a mano clara se lee mejor.\n" +
+                "• Si el texto está borroso o escrito a mano, espera unos segundos con la etiqueta en el marco: entra el segundo lector (se descarga una vez en Más › Escaneo).\n" +
                 "• Una etiqueta se lee una sola vez mientras siga frente a la cámara. Para volver a leerla, sácala de la vista un segundo."
             )
             .setPositiveButton("Entendido", null)

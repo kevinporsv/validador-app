@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.webkit.WebView
+import androidx.camera.core.ImageInfo
+import androidx.camera.core.ImageProxy
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.nio.ByteBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -34,6 +37,33 @@ class SegundoLectorTest {
         l.await(20, TimeUnit.SECONDS); return r
     }
     private fun esperar(seg: Int, f: () -> Boolean): Boolean { val t = SystemClock.elapsedRealtime(); while (SystemClock.elapsedRealtime() - t < seg * 1000L) { if (f()) return true; SystemClock.sleep(500) }; return false }
+
+    /** Imita lo que entrega CameraX: YUV, acostado como sale del sensor */
+    @android.annotation.SuppressLint("RestrictedApi")
+    private fun cuadro(derecha: Bitmap, giro: Int): ImageProxy {
+        val b = if (giro == 0) derecha else Bitmap.createBitmap(derecha, 0, 0, derecha.width, derecha.height, android.graphics.Matrix().apply { postRotate(-giro.toFloat()) }, true)
+        val w = b.width; val h = b.height; val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
+        val y = ByteBuffer.allocateDirect(w * h); val u = ByteBuffer.allocateDirect(w * h / 4); val v = ByteBuffer.allocateDirect(w * h / 4)
+        for (j in 0 until h) for (i in 0 until w) {
+            val p = px[j * w + i]; val r = p shr 16 and 255; val g = p shr 8 and 255; val a = p and 255
+            y.put(j * w + i, ((66 * r + 129 * g + 25 * a + 128 shr 8) + 16).toByte())
+            if (j % 2 == 0 && i % 2 == 0) { val k = j / 2 * (w / 2) + i / 2; u.put(k, ((-38 * r - 74 * g + 112 * a + 128 shr 8) + 128).toByte()); v.put(k, ((112 * r - 94 * g - 18 * a + 128 shr 8) + 128).toByte()) }
+        }
+        fun plano(bb: ByteBuffer, fila: Int) = object : ImageProxy.PlaneProxy { override fun getRowStride() = fila; override fun getPixelStride() = 1; override fun getBuffer() = bb }
+        val planos = arrayOf(plano(y, w), plano(u, w / 2), plano(v, w / 2))
+        val info = java.lang.reflect.Proxy.newProxyInstance(ImageInfo::class.java.classLoader, arrayOf(ImageInfo::class.java)) { _, m, _ -> when (m.name) { "getRotationDegrees" -> giro; "getTimestamp" -> 0L; else -> null } } as ImageInfo
+        return object : ImageProxy {
+            override fun close() {}
+            override fun getCropRect() = android.graphics.Rect(0, 0, w, h)
+            override fun setCropRect(r: android.graphics.Rect?) {}
+            override fun getFormat() = android.graphics.ImageFormat.YUV_420_888
+            override fun getHeight() = h
+            override fun getWidth() = w
+            override fun getPlanes(): Array<ImageProxy.PlaneProxy> = arrayOf(planos[0], planos[1], planos[2])
+            override fun getImageInfo() = info
+            @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class) override fun getImage(): android.media.Image? = null
+        }
+    }
 
     @Test fun descargaLeeYMira() {
         val s = ActivityScenario.launch(MainActivity::class.java); val notas = JSONObject()
@@ -61,7 +91,19 @@ class SegundoLectorTest {
         foto("camara"); notas.put("vivo", js(s, "JSON.stringify(__f.slice(0,4))"))
         File(salida, "notas.json").writeText(notas.toString(1))
         assertTrue("la cámara en vivo no llamó al segundo lector", vivo)
-        js(s, "Android.closeScanner()"); js(s, "Android.fineDelete()")
+        js(s, "Android.closeScanner()")
+        // Cuadros como los de la cámara (acostados, girados 90°) con una etiqueta en el marco
+        val lf = LecturaFina(ins.targetContext); lf.estado(); val cuadros = JSONArray()
+        for (n in nombres) for (giro in intArrayOf(90, 0)) {
+            val b = ins.context.assets.open("etiquetas/$n").use { BitmapFactory.decodeStream(it) }
+            val l = CountDownLatch(1); var r: JSONObject? = null
+            repeat(5) { lf.mirar(cuadro(b, giro), true, android.graphics.Rect(30, 430, 690, 850)) { j -> r = j; l.countDown() } }
+            assertTrue("cuadro sin respuesta $n $giro", l.await(40, TimeUnit.SECONDS)); SystemClock.sleep(80)
+            cuadros.put(JSONObject().put("f", n).put("giro", giro).put("r", r))
+        }
+        lf.cerrar()
+        File(salida, "cuadros.json").writeText(cuadros.toString(1))
+        js(s, "Android.fineDelete()")
         assertTrue("no se borró", esperar(10) { js(s, "Android.fineState()") == "\"none\"" })
         s.close()
     }

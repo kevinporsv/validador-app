@@ -81,8 +81,9 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-tasks:18.2.0")
-    // Motor del segundo lector de texto (borroso o a mano). Los modelos no van en el APK: se descargan una vez
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // Motor del segundo lector de texto (borroso o a mano). Los modelos no van en el APK: se descargan una vez.
+    // 1.22: las versiones nuevas pesan más y mandan datos de uso a Microsoft; no subirla sin revisar eso
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

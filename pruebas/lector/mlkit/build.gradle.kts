@@ -9,7 +9,7 @@ android {
     androidResources { noCompress += listOf("onnx", "jpg") }
 }
 dependencies {
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     implementation("com.google.mlkit:text-recognition:16.0.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1"); androidTestImplementation("androidx.test:runner:1.6.2")
 }

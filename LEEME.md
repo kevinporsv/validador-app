@@ -4,6 +4,7 @@ App híbrida: la misma app del validador (carpeta `web/`) dentro de Android, má
 
 - **Escáner en vivo** con la cámara (ML Kit, sin internet). Apuntas y lee; pita y vibra según el resultado.
 - **Leer texto**: lee el texto impreso de la etiqueta (código y ubicación). La ubicación escrita a mano casi siempre hay que escribirla.
+- **Texto borroso o escrito a mano**: un segundo lector (PP-OCRv6, 36 MB, se descarga una vez desde Más › Escaneo) entra solo cuando el normal no encuentra el código. Si hay duda propone y no registra. Se mide con `pruebas/lector` (solo códigos inventados: este repositorio es público).
 - **Archivos** en `Descargas › Validador`. El archivo de LabelMatrix siempre se reemplaza con el mismo nombre, y al guardar puedes compartirlo a la PC.
 - **Funciona sin internet**. Con Firebase configurado, el avance se sincroniza entre celulares cuando vuelve la señal.
 

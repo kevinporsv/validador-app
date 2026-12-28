@@ -10,6 +10,7 @@ import androidx.camera.core.ImageProxy
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -27,11 +28,13 @@ class LecturaFina(ctx: Context) {
         )
         private const val PRIMERA = 2500L
         private const val CUADROS = 5
+        private const val DESCANSO = 90L
     }
 
     private val modelos = ModelStore(ctx, CATALOGO)
-    private val hilo = Executors.newSingleThreadExecutor()
+    private val hilo = Executors.newSingleThreadScheduledExecutor()
     private var lector: LectorFino? = null          // solo se toca en "hilo"
+    private var usado = 0L
     @Volatile private var fallo = false
     private val bajando = AtomicBoolean(false)
     private val ocupado = AtomicBoolean(false)
@@ -115,7 +118,9 @@ class LecturaFina(ctx: Context) {
             modelos.ruta(REC) ?: throw IllegalStateException("Falta descargar el lector"), minOf(4, maxOf(2, Runtime.getRuntime().availableProcessors() / 2))).also { lector = it }
         val src = if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false)
         val px = IntArray(src.width * src.height); src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
-        val t = System.currentTimeMillis()
+        val t = System.currentTimeMillis(); usado = t
+        // Si no se usa en un rato, se suelta la memoria (unos 150 MB); se vuelve a cargar solo
+        hilo.schedule({ if (System.currentTimeMillis() - usado >= DESCANSO * 1000 - 500) { lector?.close(); lector = null } }, DESCANSO, TimeUnit.SECONDS)
         return aJson(l.leer(LectorFino.Imagen(px, src.width, src.height), max), src.width, src.height).put("ms", System.currentTimeMillis() - t)
     }
 
