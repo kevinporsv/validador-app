@@ -2864,6 +2864,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.4','El grosor de barra elegido en el diseño ahora se respeta también al imprimir desde el teléfono (antes la barra siempre se estiraba al ancho)'],
   ['9.8.3','La resolución, el cabezal, la oscuridad, la velocidad y el ajuste de posición ahora son de cada impresora: ya no se copian a los otros equipos del evento. En la PC, la resolución se toma sola del nombre de la impresora (por ejemplo, Honeywell PC42t = 203 dpi)'],
   ['9.8.2','La cámara te dice qué pasa cuando no puede leer: si hay reflejo, si está oscuro, si se ve borroso o si la letra se ve pequeña, para que sepas qué hacer'],
   ['9.8.1','Todo es del evento: las reglas, las equivalencias aprendidas, las áreas por persona, el PIN del encargado y los ajustes de la pistola son iguales en las dos bodegas, en la PC y en los teléfonos. Una base nueva toma las reglas que ya tiene el evento. Solo queda en cada equipo la base de su bodega, su impresora, apariencia, sonido y tu nombre'],
@@ -3595,9 +3596,9 @@ function dsRender(it,c,off={x:0,y:0},els=S.ds){
       e._bb=[x,y,w,Math.max(px,L.length*Math.round(px*1.08))]; }
     else if(e.t==='bar'){ const code=dsVal(e,it); e._bb=[x,y,w,h]; if(!code) continue;
       if(e.bcid&&e.bcid!=='code128'&&window.bwipjs){ const bc=bwipBar(e.bcid,code); if(bc.err){ g.font=`${Math.max(12,Math.round(h/6))}px Arial`; g.textBaseline='top'; g.fillText('No válido para '+bcName(e.bcid),x,y,w); continue; }
-        const cv2=bc.cv, two=BC2D.has(e.bcid); let f,dw,dh; if(two){ f=Math.max(1,Math.floor(Math.min(w/cv2.width,h/cv2.height))); dw=cv2.width*f; dh=cv2.height*f; } else { f=Math.max(1,Math.floor(w/cv2.width)); dw=cv2.width*f; dh=h; }
+        const cv2=bc.cv, two=BC2D.has(e.bcid); let f,dw,dh; if(two){ f=+e.mod>0?+e.mod:Math.max(1,Math.floor(Math.min(w/cv2.width,h/cv2.height))); dw=cv2.width*f; dh=cv2.height*f; } else { f=+e.mod>0?+e.mod:Math.max(1,Math.floor(w/cv2.width)); dw=cv2.width*f; dh=h; }
         const bx=e.al==='r'?x+w-dw:e.al==='l'?x:x+Math.round((w-dw)/2), by=two?y+Math.round((h-dh)/2):y; g.drawImage(cv2,0,0,cv2.width,cv2.height,bx,by,dw,dh); continue; }
-      try{ const mods=bcMods(code), mod=Math.max(1,Math.floor(w/mods)), bc=document.createElement('canvas');
+      try{ const mods=bcMods(code), mod=+e.mod>0?Math.round(+e.mod):Math.max(1,Math.floor(w/mods)), bc=document.createElement('canvas');  // Grosor fijo elegido en el diseño, o el más grueso que cabe
         JsBarcode(bc,code,{format:'CODE128',width:mod,height:h,displayValue:false,margin:0,background:'#fff',lineColor:'#000'});
         const bx=e.al==='r'?x+w-bc.width:e.al==='l'?x:x+Math.round((w-bc.width)/2); g.drawImage(bc,bx,y); }catch{ g.font=`${Math.round(h/3)}px Arial`; g.fillText('código no válido para barra',x,y); } }
     else if(e.t==='img'){ e._bb=[x,y,w,h]; const im=e.src&&S.dsImg.get(e.src); if(im&&im.complete&&im.naturalWidth){ const k=Math.min(w/im.naturalWidth,h/im.naturalHeight), iw=im.naturalWidth*k, ih=im.naturalHeight*k; g.imageSmoothingEnabled=true; g.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih); g.imageSmoothingEnabled=false; } }
