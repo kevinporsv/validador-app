@@ -11,10 +11,12 @@ android {
         applicationId = "com.torogozstudio.validadoretiquetas"
         minSdk = 26
         targetSdk = 35
-        versionCode = 114
-        versionName = "9.7.9"
+        versionCode = 115
+        versionName = "9.8.0"
         // Solo procesadores de celulares (quita los de emulador): el APK pesa mucho menos
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // (-Pemulador=1 agrega el del emulador, solo para las pruebas)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + (if (project.hasProperty("emulador")) listOf("x86_64") else emptyList()) }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Llave de firma: firma/validador.p12 (protegida con contraseña). La contraseña viene de la variable KS_PASS
@@ -51,6 +53,10 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    packaging {
+        // Las librerías van comprimidas (el APK pesa menos) y el segundo lector solo en teléfonos de 64 bits
+        jniLibs { useLegacyPackaging = true; excludes += "lib/armeabi-v7a/libonnxruntime*.so" }
+    }
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -75,4 +81,11 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-tasks:18.2.0")
+    // Motor del segundo lector de texto (borroso o a mano). Los modelos no van en el APK: se descargan una vez.
+    // 1.22: las versiones nuevas pesan más y mandan datos de uso a Microsoft; no subirla sin revisar eso
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
 }

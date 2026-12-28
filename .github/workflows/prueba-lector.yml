@@ -1,0 +1,73 @@
+# Prueba el segundo lector de texto en un emulador: lo compara con el normal y corre la app de verdad, sin nube.
+# Solo con códigos inventados. Corre en la rama lector-texto o a mano.
+name: Probar lector de texto
+on:
+  push:
+    branches: [lector-texto]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: prueba-lector, cancel-in-progress: true }
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17", cache: gradle }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Modelos y comprobación del original
+        run: |
+          B=https://huggingface.co
+          mkdir -p /tmp/m && cd /tmp/m
+          curl -sSfL -o det.onnx $B/kevinporsv/torogoz-modelos/resolve/main/ppocrv6/ppocrv6_det_small.onnx
+          curl -sSfL -o rec.onnx $B/kevinporsv/torogoz-modelos/resolve/main/ppocrv6/ppocrv6_rec_medium_latin.onnx
+          sha256sum *.onnx | tee /tmp/m/huellas.txt
+          curl -sSfL -o oficial.onnx $B/PaddlePaddle/PP-OCRv6_medium_rec_onnx/resolve/main/inference.onnx && sha256sum oficial.onnx | tee -a huellas.txt || echo "no se pudo bajar el original" | tee -a huellas.txt
+      - name: Etiquetas de prueba
+        run: |
+          pip install -q numpy opencv-python-headless pillow fonttools brotli
+          mkdir -p /tmp/fuentes && cd /tmp/fuentes
+          for f in permanent-marker caveat patrick-hand indie-flower shadows-into-light kalam covered-by-your-grace gochi-hand nanum-pen-script architects-daughter coming-soon roboto-mono inconsolata share-tech-mono barlow-condensed dotgothic16 courier-prime arimo oswald; do
+            mkdir -p $f && (cd $f && npm pack --silent @fontsource/$f >/dev/null && tar xzf *.tgz)
+          done
+          cd $GITHUB_WORKSPACE && python pruebas/lector/etiquetas.py /tmp/fuentes /tmp/sint 30
+          python - <<'PY'
+          import cv2, glob, os
+          A = 'pruebas/lector/mlkit/src/androidTest/assets'; B = 'app/src/androidTest/assets/etiquetas'
+          os.makedirs(A + '/sint'); os.makedirs(B)
+          for f in sorted(glob.glob('/tmp/sint/*.png')):
+              im = cv2.imread(f); n = os.path.basename(f)[:-4] + '.jpg'; cv2.imwrite(f'{A}/sint/{n}', im, [1, 93])
+              if n.endswith('_000.jpg'): cv2.imwrite(f'{B}/{n}', im, [1, 93])
+          PY
+          cp /tmp/m/det.onnx /tmp/m/rec.onnx pruebas/lector/mlkit/src/androidTest/assets/
+          mkdir -p pruebas/lector/mlkit/lectorfino && cp app/src/main/java/com/torogozstudio/validador/LectorFino.kt pruebas/lector/mlkit/lectorfino/
+          # La app de prueba nunca toca la nube
+          echo 'window.FIREBASE_CONFIG=null;' > app/src/main/assets/www/firebase-config.js
+      - name: Compilar
+        run: |
+          chmod +x gradlew; echo "sdk.dir=$ANDROID_HOME" > local.properties; cp local.properties pruebas/lector/mlkit/
+          for i in 1 2 3; do ./gradlew --no-daemon -q assembleRelease && ls -l app/build/outputs/apk/release/ | tee /tmp/m/apk.txt && ./gradlew --no-daemon -q -Pemulador=1 assembleDebug assembleDebugAndroidTest && ./gradlew --no-daemon -q -p pruebas/lector/mlkit assembleDebug assembleDebugAndroidTest && break; [ $i = 3 ] && exit 1; sleep $((i*60)); done
+      - name: Permitir KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
+          script: bash pruebas/lector/en_emulador.sh
+      - name: Guardar resultados
+        if: always()
+        run: |
+          mkdir -p /tmp/res && cp -r /tmp/m/*.txt /tmp/sint/lista.json /tmp/res/ || true
+          cd /tmp/res && ls -laR . | head -40
+          git init -q -b lector-resultados . && git add -A && git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Resultados de la prueba"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" lector-resultados

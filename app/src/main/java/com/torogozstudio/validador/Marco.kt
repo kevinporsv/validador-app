@@ -94,6 +94,15 @@ class Marco @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null)
         return x >= marco.left - 12 * dp && x <= marco.right + 12 * dp && y >= marco.top - 12 * dp && y <= marco.bottom + 12 * dp
     }
 
+    /** Zona del marco en coordenadas de una imagen de w×h, con un poco de aire alrededor (null si aún no se dibuja) */
+    fun zona(w: Int, h: Int): Rect? {
+        if (w == 0 || h == 0 || width == 0 || marco.isEmpty) return null
+        val esc = maxOf(width.toFloat() / w, height.toFloat() / h); val dx = (width - w * esc) / 2f; val dy = (height - h * esc) / 2f
+        val aire = marco.height() * 0.2f
+        val r = Rect(((marco.left - aire - dx) / esc).toInt(), ((marco.top - aire - dy) / esc).toInt(), ((marco.right + aire - dx) / esc).toInt(), ((marco.bottom + aire - dy) / esc).toInt())
+        return if (r.intersect(0, 0, w, h) && r.width() > 40 && r.height() > 40) r else null
+    }
+
     /** tipo: ok | warn | bad | loc | info */
     fun resultado(tipo: String) {
         colorMarco = colorDe(tipo)

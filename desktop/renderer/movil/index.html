@@ -526,6 +526,9 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <label class="nat" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="contScan" style="width:22px;min-height:22px">Escaneo continuo: la cámara se queda abierta y lee una etiqueta tras otra, sin tocar la pantalla</label>
     <input type="checkbox" id="oneShot" checked class="hide" aria-hidden="true" tabindex="-1">
     <label class="nat" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="keepOn" style="width:22px;min-height:22px">Mantener la pantalla encendida mientras la app está abierta</label>
+    <div class="hide" id="fineBox"><h4 class="sub-h">Texto borroso o escrito a mano</h4>
+      <p class="small" id="fineInfo" style="margin:0 0 8px"></p>
+      <div class="row"><button type="button" class="pri" id="fineGet">Descargar lector (36 MB)</button><button type="button" id="fineDel" class="hide">Quitar del teléfono</button></div></div>
     <h4 class="sub-h">Pistola Bluetooth</h4>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="gunOn" checked style="width:22px;min-height:22px">Aceptar la pistola Bluetooth aunque el cursor no esté en la casilla</label>
     <p class="small" id="gunInfo" style="margin:0">Empareja la pistola con el teléfono o la PC en modo teclado (HID). Las lecturas entran solas en la pestaña Validar.</p>
@@ -1209,7 +1212,7 @@ function countReg(row,how,label,opts={}){
   const people={...(prev?.people||{})}; people[who()]=(people[who()]||0)+add;
   const entry={id,c:String(code),d:row?String(row.d??''):'NO CATALOGADO',q:row?row.q??null:null,st:row?how:'nc',lab:label,qty:(+prev?.qty||0)+add,people,by:who(),t:Date.now(),ty:cType(code)};
   putCnt(entry);
-  if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
+  if(row && how==='manual' && !opts.r?.fino && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   const total=cntTotal(code); S.lastDone={kind:'cnt',id};
   status(`Contado ${entry.c}: ${total}${entry.q!=null&&entry.q!==''?' de '+entry.q+' en sistema':''}`,'ok');
   $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
@@ -1232,7 +1235,7 @@ function register(row, how, label, opts={}){
   const otherLocs=[...S.reg.values()].filter(e=>e.id!==id&&E.key(e.c)===E.key(code)).map(e=>e.loc||'sin ubicación');
   putReg(entry); S.lastDone={kind:'reg',id};
   if(NATIVE&&!prev&&lsGet('prAuto',false)&&prReady()) queueAdd([{c:entry.c,d:entry.d,loc:entry.loc,n:entry.n,id}],true);
-  if(row && how==='manual' && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
+  if(row && how==='manual' && !opts.r?.fino && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   status(prev?`Ya estaba registrado: se actualizó ${entry.c}${entry.loc?' en '+entry.loc:''}`:`Registrado: ${entry.c}${entry.loc?' en '+entry.loc:''}`,'ok');
   { const m=myAreas(); if(m&&entry.loc&&!inArea(entry.loc,m.toks)){ const o=areaOwner(entry.loc); status(`Registrado ${entry.c} en ${entry.loc}, que no es de tus áreas (${m.txt})${o?' · es de '+o.who:''}.`,'warn'); } }
   $('q').value=''; $('nlab').value=1; focusQ(opts.focus);
@@ -1557,7 +1560,7 @@ function showResult(r){
   if(r.needLoc&&!r.done) h+=`<div class="needloc">Falta la ubicación: escríbela o escanéala y este código se registra solo.</div>`;
   if(r.done?.count){ const d=r.done, q=d.entry.q, sob=q!=null&&q!==''&&d.total>+q; h+=`<div class="st ${sob?'multi':'ok'}">Contado +${d.add} · total ${d.total}${q!=null&&q!==''?` de ${esc(q)} en sistema`:''}${sob?' · SOBRANTE':''}</div>`; }
   else if(r.done) h+=`<div class="st ok">${r.done.prev?'Ya estaba registrado en esta ubicación: se actualizó':(r.done.auto?'Registrado automáticamente':'Registrado')}${r.done.entry.loc?' en '+esc(r.done.entry.loc):' sin ubicación'}${r.done.otherLocs?.length?` · también está en ${esc([...new Set(r.done.otherLocs)].join(', '))}`:''}</div>`;
-  h+=`<div class="st ${r.status}">${esc(r.picked?'Elegido a mano: este es el código a imprimir':ST[r.status])}${r.learned?' · equivalencia aprendida':''}</div><div style="background:var(--zone);border-radius:10px;padding:10px 12px;margin:6px 0;display:grid;gap:4px"><div style="font-size:15px;color:var(--mute)">Leído en la etiqueta</div><code style="font-size:22px;font-weight:700;letter-spacing:.5px;word-break:break-all">${esc(r.input)}</code>${readCtxHtml(r.input)}</div><div class="row" style="gap:6px"><span class="tag ty">Tipo: ${esc(cType((r.status==='ok'||r.status==='conv')?r.matches[0].row.c:r.input))}</span>${r.sym?`<span class="tag ty">Barra: ${esc(r.sym)}</span>`:''}</div>`;
+  h+=`<div class="st ${r.status}">${esc(r.picked?'Elegido a mano: este es el código a imprimir':r.fino&&r.status==='multi'?'Texto difícil de leer: toca el código que dice la etiqueta':ST[r.status])}${r.learned?' · equivalencia aprendida':''}</div><div style="background:var(--zone);border-radius:10px;padding:10px 12px;margin:6px 0;display:grid;gap:4px"><div style="font-size:15px;color:var(--mute)">Leído en la etiqueta</div><code style="font-size:22px;font-weight:700;letter-spacing:.5px;word-break:break-all">${esc(r.input)}</code>${readCtxHtml(r.input)}</div><div class="row" style="gap:6px"><span class="tag ty">Tipo: ${esc(cType((r.status==='ok'||r.status==='conv')?r.matches[0].row.c:r.input))}</span>${r.sym?`<span class="tag ty">Barra: ${esc(r.sym)}</span>`:''}</div>`;
   if(r.status==='ok'||r.status==='conv'){
     const m=r.matches[0];
     h+=`<div class="code" id="resCode">${esc(m.row.c)}</div><div class="desc">${esc(m.row.d)}</div>`;
@@ -1568,7 +1571,7 @@ function showResult(r){
     h+=`<div class="bc"><svg id="bcSvg"></svg></div><div class="row">${r.done?`<button type="button" id="btnUndo" style="flex:2 1 160px">${r.done.count?'Deshacer conteo':'Deshacer registro'}</button>`:`<button type="button" class="pri" data-reg="0" style="flex:2 1 160px">${S.mode==='count'?'Contar':'Registrar'}</button>`}<button type="button" id="btnCopy" style="flex:1 1 120px">Copiar código</button></div>${prReady()&&S.mode!=='count'?`<div class="row"><button type="button" id="btnAddList" style="flex:1 1 140px">+ Añadir a la lista</button><button type="button" class="dark" id="btnPrintOne" style="flex:1 1 140px">Imprimir${S.pq.length?` (${S.pq.length+1})`:''}</button></div>`:''}`;
   }
   if(r.status==='multi'){
-    h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${difBoth(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.</p>`;
+    h+=`<div class="alt">${r.matches.map((m,i)=>`<button type="button" data-reg="${i}"><span>${difBoth(E.norm(r.input),m.row.c)} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div><p class="small">${r.fino?'No se registra hasta que elijas. Compara con la etiqueta antes de tocar.':'Toca el que corresponde a la pieza para registrarlo. Son el mismo código escrito distinto: anótalo como duplicado del maestro.'}</p>`;
   }
   if(r.status==='none'){
     h+=`<p style="margin:0">Regístralo como <b>no catalogado</b> o elige un parecido si el encargado confirma que es el mismo.</p><div class="row"><button type="button" class="pri" id="btnNC">Registrar como no catalogado</button></div>`;
@@ -1583,9 +1586,9 @@ function showResult(r){
 $('result').onclick=async e=>{
   const r=S.last; if(!r) return;
   const reg=e.target.closest('[data-reg]'), sim=e.target.closest('[data-sim]');
-  const picked=m=>({input:r.input,status:'conv',picked:true,matches:[{row:m.row,steps:[]}],notes:[],similar:[],others:[],sym:r.sym});
+  const picked=m=>({input:r.input,status:'conv',picked:true,fino:r.fino,matches:[{row:m.row,steps:[]}],notes:[],similar:[],others:[],sym:r.sym});
   if(reg){ const m=r.matches[+reg.dataset.reg]; register(m.row, (r.status==='multi'||r.picked)?'manual':r.status, r.input, {r:r.status==='multi'?picked(m):r}); }
-  if(sim){ const s=r.similar[+sim.dataset.sim]; if(await ask(`¿Confirmas que la pieza es ${s.row.c} (${s.row.d})? Se registra como elegido a mano y la app recordará esta equivalencia para este inventario.`)){ register(s.row,'manual',r.input,{r:picked(s)}); $('descq').value=''; requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } }
+  if(sim){ const s=r.similar[+sim.dataset.sim]; if(await ask(`¿Confirmas que la pieza es ${s.row.c} (${s.row.d})? Se registra como elegido a mano${r.fino?'':' y la app recordará esta equivalencia para este inventario'}.`)){ register(s.row,'manual',r.input,{r:picked(s)}); $('descq').value=''; requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } }
   if(e.target.id==='btnNC') register(null,'nc',r.input);
   if(e.target.id==='btnUndo' && r.done){ const d=r.done; if(d.count){ if(d.prev) putCnt(d.prev); else delCnt(d.id); } else { if(d.prev) putReg(d.prev); else delReg(d.id); } delete r.done; showResult(r); status(d.count?'Conteo deshecho.':'Registro deshecho.','ok'); }
   const pb=e.target.closest('#btnPrintOne,#btnAddList');
@@ -1678,6 +1681,8 @@ function closeAfterRead(){
 }
 function nativeSay(msg,kind){ nativeCard(kind==='loc'?{kind,title:'Ubicación tomada',code:String(msg).replace(/^Ubicación\s*/,''),count:false}:{kind,title:String(msg)}); }
 function nativeResult(r){
+  // La lectura normal ya encontró el código: el segundo lector espera
+  if(NATIVE&&S.live&&r&&(r.status==='ok'||r.status==='conv'||r.status==='multi')){ S.okT=Date.now(); try{ Android.fineHold&&Android.fineHold(5000); }catch{} }
   if(!NATIVE||!S.live||!r||r.needLoc) return;
   const m=r.matches?.[0]?.row;
   if(r.done?.count){ const d=r.done, q=d.entry.q, hasQ=q!=null&&q!=='', sob=hasQ&&d.total>+q;
@@ -1749,6 +1754,8 @@ window.nativePhoto=data=>{
   for(const t of toks){ const r=valid(t); if(!best||rank[r.status]<rank[best.status]) best=r; if(r.status==='ok') break; }
   if(best&&best.status==='multi'&&hints.length){ best.matches.sort((a,b)=>hintScore(b.row,hints)-hintScore(a.row,hints)); best.notes=[...(best.notes||[]),'Ordenado por la descripción de la etiqueta ('+hints.slice(0,3).join(', ')+')']; }
   if(!best||best.status==='none') for(const t of toks){ const m=confMatch(t); if(m){ best=confResult(t,m); break; } }
+  // La lectura normal no encontró el código: entra el segundo lector
+  if((!best||best.status==='none')&&fineAsk(()=>Android.finePhoto())) return;
   if(best&&best.status!=='none'){ const b=bars.find(x=>x.v===best.input); if(b) best.sym=SYM[b.fmt]||b.fmt; $('q').value=best.input; handle(best,{focus:false,scroll:true}); return; }
   // 2) Parecidos (también escrito a mano), ordenados por la descripción
   let cand=null;
@@ -1761,13 +1768,93 @@ window.nativePhoto=data=>{
   status(lines.length||bars.length?'No encontré el código en la foto: toca uno de los leídos (abajo) o escríbelo.':'No se leyó texto: acerca más la cámara y usa buena luz.','bad');
   requestAnimationFrame(()=>box.scrollIntoView({behavior:'smooth',block:'center'}));
 };
-$('photoRead').onclick=e=>{ const b=e.target.closest('[data-ptok]'); if(b){ $('q').value=b.dataset.ptok; runValidate(b.dataset.ptok,{focus:false}); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } };
+$('photoRead').onclick=e=>{ const u=e.target.closest('[data-ploc]'); if(u){ if(NATIVE&&S.live) nativeSay('Ubicación '+u.dataset.ploc,'loc'); setLoc(u.dataset.ploc,'confirmada'); $('photoRead').classList.add('hide'); return; }
+  const b=e.target.closest('[data-ptok]'); if(b){ $('q').value=b.dataset.ptok; runValidate(b.dataset.ptok,{focus:false}); requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'})); } };
 $('reScan').onclick=()=>$('btnLive').click();
 $('pqGo').onclick=()=>queueFlush();
 $('pqX').onclick=async()=>{ if(await ask(`¿Vaciar la lista? Quedan sin imprimir:\n${[...new Set(S.pq.map(x=>x.c))].slice(0,12).join(', ')}`)){ S.pq=[]; pqSave(); } };
 setTimeout(pqUI,500);
 setTimeout(()=>{ try{ syncReScan(); }catch{} },300);
 window.nativeSetLoc=v=>{ v=String(v||'').trim().toUpperCase(); if(!v) return; nativeSay('Ubicación '+v,'loc'); setLoc(v,'escrita en la cámara'); };
+/* ---------- Segundo lector: texto borroso o escrito a mano (app Android) ----------
+   Entra cuando la lectura normal no encuentra el código. Cada renglón trae varias lecturas posibles con su probabilidad:
+   si una está en la base y casi no hay duda, se toma; si hay duda, se propone y alguien la confirma. */
+const FINE_AUTO=.9, FINE_LOC=3;
+const fineState=()=>{ try{ return NATIVE&&typeof Android.fineState==='function'?Android.fineState():'no'; }catch{ return 'no'; } };
+function fineAsk(go){ const st=fineState(); if(st==='ok'){ status('Leyendo con más detalle…',''); go(); return true; }
+  if((st==='none'||st==='old')&&!S.fineOffered){ S.fineOffered=true; setTimeout(async()=>{ if(await ask('No entendí bien el texto. ¿Descargar el lector para texto borroso o escrito a mano? Son 36 MB, una sola vez, y después funciona sin internet.')) fineGet(); },900); }
+  return false; }
+function fineGet(){ try{ Android.fineDownload(); }catch{} fineUI({pct:0}); status('Descargando el lector de texto borroso… puedes seguir trabajando.',''); }
+function fineUI(d){ const st=fineState(), b=$('fineGet'); $('fineBox').classList.toggle('hide',st==='no');
+  const baja=!!(d&&d.pct!=null)||st==='bajando';
+  $('fineInfo').textContent=st==='ok'?'✓ Listo. Entra solo cuando la cámara o una foto no se entienden bien, y funciona sin internet. Si hay duda, te muestra los códigos para que elijas.':baja?`Descargando… ${d&&d.pct!=null?d.pct+' %':''}`:st==='old'?'Hay una versión nueva del lector.':'Lee etiquetas borrosas, gastadas o escritas a mano que la cámara no entiende. Se descarga una sola vez; hazlo con wifi antes de ir a la bodega.';
+  b.classList.toggle('hide',st==='ok'); b.disabled=baja; b.textContent=st==='old'?'Actualizar lector (36 MB)':'Descargar lector (36 MB)'; $('fineDel').classList.toggle('hide',st!=='ok'); }
+window.nativeFineDown=d=>{ if(d&&d.err){ fineUI(); status('No se descargó el lector: '+d.err,'bad'); return; } fineUI(d&&d.ok?null:d); if(d&&d.ok) status('✓ Lector de texto borroso listo.','ok'); };
+// ¿Qué códigos de la base pueden ser? Suma la probabilidad de todas las lecturas de un renglón que llevan al mismo código
+// En una foto pueden salir etiquetas vecinas: solo se registra sola la que está hacia el centro
+const medio=l=>l.x==null||(l.x>.12&&l.x<.88&&l.y>.12&&l.y<.88);
+function finePick(lines){
+  const dg=s=>(String(s).match(/\d/g)||[]).length;
+  const txt=lines.map(l=>String(l.t||'')), lotes=loteTokens(txt), hits=new Map(), reads=new Map();
+  const add=(s,p,line)=>{ if(s.length<5||dg(s)<3||lotes.has(s)) return; let r=valid(s);
+    if(r.status==='none'){ const m=confMatch(s); if(m) r=confResult(s,m); }
+    if(r.status==='none') return;
+    for(const m of r.matches){ const k=E.key(m.row.c), h=hits.get(k)||{row:m.row,by:new Map(),best:null,bp:0,multi:false}; h.by.set(line,(h.by.get(line)||0)+p); if(p>h.bp){ h.bp=p; h.best={...r,matches:[m]}; h.multi=r.status==='multi'; } hits.set(k,h); } };
+  lines.forEach((l,i)=>{ if(FILTRO()&&(URLISH.test(txt[i])||/@[\w-]+\./.test(txt[i]))) return;
+    for(const [s,p] of l.alts||[]){ if(LOC_RE.test(s)&&!S.ix.byKey.has(E.key(s))) continue; add(s,p,i); if(p>=.02&&!(l.ub&&l.ud<=9)) reads.set(s,Math.max(reads.get(s)||0,p*(.2+Math.min(1,(l.h||.05)*12))*Math.min(1,dg(s)/7)*(medio(l)?1:.5)*(/PART|P\s*\/\s*N|C[OÓ]D/i.test(txt[i]+' '+(txt[i-1]||''))?1.4:1))); } });
+  // Prefijo aparte (70U, 20A…) o código partido en dos renglones: solo se propone
+  const seen=new Set(lines.flatMap(l=>(l.alts||[]).map(a=>a[0]))); for(const c of ocrCands(txt,6,lotes)) if(!seen.has(c.toUpperCase())) add(c.toUpperCase(),.3,'x');
+  const list=[...hits.values()].map(h=>({...h,p:Math.min(1,Math.max(...h.by.values()))})).sort((a,b)=>b.p-a.p||(+(b.row.q>0))-(+(a.row.q>0)));
+  const t=list[0], sure=!!t&&t.p>=FINE_AUTO&&!t.multi&&!(list[1]&&list[1].p>.05)&&[...t.by].some(([i,p])=>p>=FINE_AUTO&&i!=='x'&&medio(lines[i]));
+  // Lo que se leyó: primero lo que tiene parecidos en la base, luego lo más grande y claro
+  const rs=[...reads].sort((a,b)=>b[1]-a[1]).slice(0,6).map(a=>a[0]), read=t?rs[0]:(rs.find(s=>fineSim(s).length)||rs[0]);
+  return {list:list.filter(h=>h.p>=.01||h===t).slice(0,5),sure,read,lotes}; }
+// Parecidos de una lectura que no está en la base; también si al código le falta el prefijo (6201-2RS → KY6201-2RS)
+function fineSim(s){ const n=E.norm(s), out=n.length>=6?S.ix.rows.filter(r=>{ const c=E.norm(r.c); return c.length>n.length&&c.length-n.length<=4&&(c.endsWith(n)||c.startsWith(n)); }).slice(0,5).map(row=>({row})):[];
+  for(const x of E.validate(S.ix,s,S.rules,S.learn).similar||[]) if(simClose(s,x.row.c)&&!out.some(o=>o.row===x.row)) out.push(x);
+  if(!out.length){ const h=handMatch(s); if(h) out.push(...h.all.map(row=>({row}))); } return out.slice(0,8); }
+function fineLoc(lines,lotes){ const known=new Set(knownLocs()); let c=null;
+  for(const l of lines){ if(!l.ub||l.ud>16||LOTE_RE.test(l.ub)||lotes.has(l.ub)||/BATCH|LOTE|\bLOT\b|QTY|MODEL|P\s*\/\s*N/i.test(l.t)||S.ix&&S.ix.byKey.has(E.key(l.t))) continue;
+    let v=l.ub, d=l.ud-(known.has(v)?6:0);
+    if(!known.has(v)&&d>FINE_LOC){ const f=fuzzyLoc([v],lotes); if(f) v=f; } // se parece a una que ya se usa: se propone esa
+    if(!c||d<c.d) c={v,d,sure:known.has(l.ub)?d<=FINE_LOC:l.ud<=1.5&&l.p>=.95&&medio(l)}; }
+  return c?{v:c.v,sure:c.sure}:null; }
+window.nativeFine=d=>{
+  const live=!!d&&d.src==='vivo'; if(live&&!S.live) return;
+  if(!d||d.err){ if(!live) status('No se pudo leer con más detalle: '+((d&&d.err)||''),'bad'); return; }
+  // Mientras leía, la lectura normal ya encontró el código
+  if(live&&S.okT&&Date.now()-S.okT<6000) return;
+  const lines=(d.lines||[]).filter(l=>l&&l.t), txt=lines.map(l=>String(l.t));
+  if(!lines.length){ if(!live) status('No se leyó texto: acerca más la cámara y usa buena luz.','bad'); return; }
+  if(!S.ix){ if(!live) status('Primero carga una base.','bad'); return; }
+  const pk=finePick(lines), loc=fineLoc(lines,pk.lotes), cur=$('loc').value.trim().toUpperCase(); setReadCtx(txt,lines.flatMap(l=>(l.alts||[]).map(a=>a[0])));
+  const now=Date.now(), toResult=()=>requestAnimationFrame(()=>$('result').scrollIntoView({behavior:'smooth',block:'start'}));
+  if(loc&&loc.sure&&loc.v!==cur){ if(live) nativeSay('Ubicación '+loc.v,'loc'); setLoc(loc.v,'leída de la etiqueta'); }
+  const box=$('photoRead'), dudaLoc=loc&&!loc.sure&&loc.v!==cur;
+  const locHtml=dudaLoc?`<div>¿La ubicación es <b>${esc(loc.v)}</b>? <button type="button" data-ploc="${esc(loc.v)}" style="min-height:34px;padding:4px 10px;margin:2px">Sí, usarla</button></div>`:'';
+  if(!live) box.innerHTML=`<b style="color:var(--ink)">Leído con más detalle</b>${loc&&loc.sure?`<div>Ubicación: <b>${esc(loc.v)}</b></div>`:''}${locHtml}${pk.read&&!pk.list.length?`<div>Toca para probar: <button type="button" data-ptok="${esc(pk.read)}" style="min-height:34px;padding:4px 10px;margin:2px">${esc(pk.read)}</button></div>`:''}<details><summary>Todo el texto (${txt.length} líneas)</summary><div style="white-space:pre-wrap">${esc(txt.join('\n'))}</div></details>`;
+  else if(dudaLoc) box.innerHTML=locHtml;
+  if(!live||dudaLoc) box.classList.remove('hide');
+  // La misma etiqueta sigue frente a la cámara: no se repite el aviso
+  const repite=k=>{ if(!live) return false; if(S.txt&&S.txt.k===k&&now-S.txt.t<12000){ S.txt.t=now; return true; } S.txt={k,t:now}; try{ Android.beep(); }catch{} return false; };
+  const t=pk.list[0];
+  if(t){
+    if(pk.sure){ if(repite(E.key(t.row.c))) return; const r=t.best; r.sym='Texto'; r.fino=true; $('q').value=r.input; if($('verify').checked) return verifyPrinted(r.input); handle(r,{focus:false,scroll:!live}); if(live) nativeResult(r); return; }
+    if(repite('F'+E.key(t.row.c))) return;
+    const hints=descHints(txt); let ms=pk.list; if(hints.length&&ms.length>1&&ms[0].p<.5) ms=[...ms].sort((a,b)=>hintScore(b.row,hints)-hintScore(a.row,hints)||b.p-a.p);
+    const r={input:pk.read||t.best.input,status:'multi',fino:true,sym:'Texto',matches:ms.map(h=>({row:h.row,steps:[]})),others:[],similar:[],notes:[]}; $('q').value=r.input; showResult(r);
+    if(live) nativeCard({kind:'warn',title:ms.length>1?'Texto difícil: elige abajo':'Texto difícil: confirma abajo',code:r.input,desc:`¿${ms[0].row.c}? ${ms[0].row.d||''}`,extra:'No se registra hasta que alguien lo confirme'});
+    else { status('Confirma el código abajo antes de registrar.','warn'); toResult(); } return; }
+  // Ninguna lectura está en la base: parecidos, como siempre, pero con el texto mejor leído
+  if(!pk.read){ if(!live&&!loc) status('No encontré un código en la foto: escríbelo o acerca más la cámara.','bad'); return; }
+  const r=E.validate(S.ix,pk.read,S.rules,S.learn); r.fino=true; r.status='none'; r.matches=[]; r.others=[]; r.notes=r.notes||[]; r.similar=fineSim(pk.read);
+  const kk='N'+E.norm(pk.read), p0=r.similar[0];
+  // En vivo debe leerse igual dos veces seguidas, para no avisar por una mala lectura
+  if(live){ if(!p0&&(pk.read.match(/\d/g)||[]).length<8) return; if(S.fineNo!==kk){ S.fineNo=kk; return; } if(repite(kk)) return; }
+  $('q').value=r.input; showResult(r);
+  if(live) nativeCard({kind:'warn',title:p0?'Parecido, no igual: confirma abajo':'Leído, pero no está en la base',code:r.input,desc:p0?`¿${p0.row.c}? ${p0.row.d||''}`:'',extra:'No se registra hasta que alguien lo confirme'});
+  else { status(p0?'Parecido: confirma abajo antes de registrar.':'Leído, pero no está en la base: revisa que diga eso.','bad'); toResult(); }
+};
 window.nativeText=lines=>{
   lines=(Array.isArray(lines)?lines:[]).map(x=>String(x).trim()).filter(Boolean); setReadCtx(lines);
   let locSet='';
@@ -1838,6 +1925,7 @@ function ajustesInit(){
   try{ if(NATIVE&&Android.setScanFilter) Android.setScanFilter(lsGet('filtroCod',true)); }catch{}
   $('contScan').checked=!$('oneShot').checked; $('contScan').onchange=()=>{ $('oneShot').checked=!$('contScan').checked; lsSet('oneShot',$('oneShot').checked); };
   chk('keepOn',false,keepApply); keepApply();
+  fineUI(); $('fineGet').onclick=fineGet; $('fineDel').onclick=async()=>{ if(await ask('¿Quitar del teléfono el lector de texto borroso? Puedes volver a descargarlo cuando quieras.')){ try{ Android.fineDelete(); }catch{} setTimeout(fineUI,400); } };
   for(const id of ['gunEnd','sndVol']){ $(id).value=lsGet(id,id==='gunEnd'?'both':'normal'); $(id).onchange=()=>{ lsSet(id,$(id).value); sndApply(); }; }
   for(const id of ['gunPre','gunSuf']){ $(id).value=lsGet(id,''); $(id).oninput=()=>lsSet(id,$(id).value.trim()); }
   chk('sndDistinct',true,sndApply); chk('vibOn',true,sndApply); sndApply();
@@ -2780,6 +2868,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.0','Lector para texto borroso o escrito a mano: entra solo cuando la cámara o una foto no se entienden. Se descarga una vez (36 MB) en Más › Escaneo y funciona sin internet. Si hay duda, muestra los códigos para que elijas y no registra nada hasta entonces'],
   ['9.7.9','Diseño de etiqueta: Deshacer, Rehacer y Cancelar. Listo guarda y pasa el diseño a los demás equipos; Cancelar lo deja como estaba al abrirlo. Para mover un elemento con el dedo, tócalo primero y después arrástralo, y ya no se sale de la etiqueta. El botón atrás del teléfono cierra lo que esté abierto (diseño, avisos, Sesión) en vez de salir de la app. Reglas: Descartar cambios y Deshacer el último guardado.'],
   ['9.7.8','Sesión › Corregir datos del evento: designator y tienda se corrigen para todos los equipos; si cambias el Auth o el CCode, la app pasa todo el evento a la llave correcta sin borrar lo de antes. Un Auth que ya tiene evento avisa «la clave no corresponde» y no crea otro. Se quitó «Deshacer el cambio de nombres».'],
   ['9.7.7','Botón «Nuevo evento» en el inicio de sesión para escribir designator, tienda, Auth, CCode y nombre de un evento nuevo. La entrada normal pide solo Auth, CCode y nombre. Ya no se puede usar la app sin iniciar sesión, y se quitó el aviso para pasar los nombres (Deshacer sigue en Sesión).'],
