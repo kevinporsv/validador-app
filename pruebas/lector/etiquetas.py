@@ -35,7 +35,7 @@ def movimiento(n, ang):
     for t in np.linspace(-n, n, 8 * n + 1): k[int(round(n + t * s)), int(round(n + t * c))] = 1
     return k / k.sum()
 
-def hacer(r, F, mano, nivel):
+def hacer(r, F, mano, nivel, cuadro=0):
     rn = np.random.default_rng(r.randrange(1 << 30))
     cod = codigo(r); ubic = f"{r.choice('AB')}{r.choice(['01','02','03','04'])}{r.choice('ABCDEFGHI')}{r.randrange(1, 13):02d}{r.randrange(1, 13):02d}" if mano or r.random() < .3 else ''
     fondo = r.choice([(236, 234, 228), (205, 195, 175), (190, 160, 125), (245, 245, 245), (215, 220, 222)])
@@ -69,12 +69,15 @@ def hacer(r, F, mano, nivel):
         cont = [1, .85, .65, .45][nivel]; base = np.array(fondo, np.float32); a = base + (a - base) * cont
         a += cv2.resize(rn.normal(0, 5 * nivel, (12, 28, 1)).astype(np.float32), (W, H))[..., None]
     ang = r.uniform(-1, 1) * [3, 8, 12, 15][nivel]; esc = r.uniform(.8, 1.05) * [1, 1, .9, .75][nivel]
+    borroso = r.random() < .6; mang = r.uniform(0, np.pi); semilla = r.randrange(1 << 30)
+    if cuadro:   # otro cuadro de la misma etiqueta: cambian el ruido, la luz y un poco la posición; el desenfoque sigue igual
+        r = random.Random(semilla + cuadro); rn = np.random.default_rng(semilla + cuadro); ang += r.uniform(-1.5, 1.5); mang += r.uniform(-.25, .25)
     M = cv2.getRotationMatrix2D((W / 2, H / 2), ang, esc); M[:, 2] += [360 - W / 2 + r.uniform(-15, 15), 640 - H / 2 + r.uniform(-15, 15)]
     masc = cv2.warpAffine(np.ones((H, W), np.float32), M, (720, 1280)); pegado = cv2.warpAffine(a, M, (720, 1280))
     im = im * (1 - masc[..., None]) + pegado
     if nivel:
-        if r.random() < .6: im = cv2.filter2D(im, -1, disco([0, 2, 4, 5][nivel]))
-        else: im = cv2.filter2D(im, -1, movimiento([0, 3, 6, 8][nivel], r.uniform(0, np.pi)))
+        if borroso: im = cv2.filter2D(im, -1, disco([0, 2, 4, 5][nivel]))
+        else: im = cv2.filter2D(im, -1, movimiento([0, 3, 6, 8][nivel], mang))
     luz = cv2.resize(rn.uniform(.72, 1.05, (4, 3)).astype(np.float32), (720, 1280)); im *= luz[..., None]
     im += rn.normal(0, [2, 4, 7, 9][nivel], im.shape)
     im = np.clip(im, 0, 255).astype(np.uint8)
@@ -87,7 +90,9 @@ if __name__ == '__main__':
     for mano in (0, 1):
         for nivel in range(4):
             for i in range(n):
-                r = random.Random(f'{os.environ.get("SEMILLA", "")}{mano}-{nivel}-{i}'); im, cod, ubic, k = hacer(r, F, mano, nivel)
-                f = f"{'mano' if mano else 'impresa'}_{nivel}_{i:03d}.png"
-                cv2.imwrite(f'{sal}/{f}', im[..., ::-1]); lista.append(dict(f=f, mano=mano, nivel=nivel, cod=cod, ubic=ubic, fuente=k))
+                for cu in range(int(os.environ.get('CUADROS', '1'))):
+                    r = random.Random(f'{os.environ.get("SEMILLA", "")}{mano}-{nivel}-{i}'); im, cod, ubic, k = hacer(r, F, mano, nivel, cu)
+                    f = f"{'mano' if mano else 'impresa'}_{nivel}_{i:03d}" + (f"_c{cu}" if cu else "") + ".png"
+                    cv2.imwrite(f'{sal}/{f}', im[..., ::-1])
+                    if not cu: lista.append(dict(f=f, mano=mano, nivel=nivel, cod=cod, ubic=ubic, fuente=k))
     json.dump(lista, open(sal + '/lista.json', 'w'), ensure_ascii=False, indent=0); print(len(lista), 'etiquetas')

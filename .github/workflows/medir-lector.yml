@@ -34,20 +34,17 @@ jobs:
             mkdir -p $f && (cd $f && npm pack --silent @fontsource/$f >/dev/null && tar xzf *.tgz)
           done
           cd $GITHUB_WORKSPACE
-          python pruebas/lector/etiquetas.py /tmp/fuentes /tmp/A 30
-          SEMILLA=b- python pruebas/lector/etiquetas.py /tmp/fuentes /tmp/B 30
+          CUADROS=3 python pruebas/lector/etiquetas.py /tmp/fuentes /tmp/A 30
+          CUADROS=3 SEMILLA=b- python pruebas/lector/etiquetas.py /tmp/fuentes /tmp/B 30
           for d in A B; do (cd /tmp/$d && for f in *.png; do python -c "import cv2,sys; cv2.imwrite(sys.argv[1][:-4]+'.jpg', cv2.imread(sys.argv[1]), [1,93])" $f && rm $f; done); done
       - name: Medir
         run: |
           set -o pipefail; mkdir -p /tmp/res; cd pruebas/lector/pc
           gradle_run() { ../../../gradlew --no-daemon -q -p . run --args="/tmp/m/det.onnx /tmp/m/rec.onnx $1 $(ls /tmp/$2/*.jpg | tr '\n' ' ')"; }
           chmod +x ../../../gradlew
-          export REC2=/tmp/m/grande.onnx MEJORA=/tmp/m/esrgan.onnx
           for d in A B; do
-            for v in base limpiar grande aclarar limpiar,grande limpiar,grande,aclarar; do
-              AYUDAS=$([ $v = base ] && echo "" || echo $v) gradle_run /tmp/res/$d-${v//,/+}.json $d | tee -a /tmp/res/tiempos.txt
-            done
-            python ../puntaje.py /tmp/$d/lista.json /tmp/res/$d-*.json | tee -a /tmp/res/puntaje.txt
+            for n in 2 3; do VOTAR=$n gradle_run /tmp/res/$d-votar$n.json $d | tee -a /tmp/res/tiempos.txt; done
+            python ../puntaje.py /tmp/$d/lista.json /tmp/res/$d-votar2.json /tmp/res/$d-votar2-votado.json /tmp/res/$d-votar3-votado.json | tee -a /tmp/res/puntaje.txt
           done
       - name: Guardar resultados
         if: always()
