@@ -1,6 +1,6 @@
 {
-  "versionCode": 114,
-  "versionName": "9.7.9",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.9/validador.apk",
-  "notas": "App 9.7.9 y PC 2.5.1: Deshacer, Rehacer y Cancelar en el diseño, y botón atrás"
+  "versionCode": 116,
+  "versionName": "9.8.1",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.1/validador.apk",
+  "notas": "App 9.8.1 y PC 2.5.2: todo es del evento (reglas, equivalencias, áreas, PIN y pistola) y segundo lector para texto borroso"
 }
