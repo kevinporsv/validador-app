@@ -124,6 +124,10 @@ class MainActivity : AppCompatActivity() {
 
     private val lectorBarras = BarcodeScanning.getClient()
     private val lectorTexto = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    /** Segundo lector (texto borroso o a mano): se descarga una vez y entra solo cuando el normal no encuentra el código */
+    private val fino by lazy { LecturaFina(this) }
+    private var ultimaFoto: Bitmap? = null
     private val pedirTexto = AtomicBoolean(false)
     @Volatile private var textoAuto = false
     private var giroOcr = 0
@@ -192,7 +196,7 @@ class MainActivity : AppCompatActivity() {
         hilo.execute {
             val res = JSONObject()
             try {
-                val bmp = cargarFoto(u)
+                val bmp = cargarFoto(u); ultimaFoto = bmp
                 val barras = JSONArray()
                 for (b in Tasks.await(lectorBarras.process(InputImage.fromBitmap(bmp, 0)), 20, TimeUnit.SECONDS)) {
                     val v = b.rawValue ?: continue
@@ -488,6 +492,7 @@ class MainActivity : AppCompatActivity() {
         proveedor?.unbindAll()
         lectorBarras.close()
         lectorTexto.close()
+        fino.cerrar()
         tono?.release()
         hilo.shutdown()
     }
@@ -499,6 +504,7 @@ class MainActivity : AppCompatActivity() {
             panel.visibility = View.VISIBLE
             ultimaDeteccion = System.currentTimeMillis()
             ultimoValor = ""; ultimoVisto = 0L
+            fino.reiniciar()
             ponerEstado("Apunta a la barra dentro del marco", "info")
             principal.removeCallbacks(vigilante); principal.postDelayed(vigilante, 2000)
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) iniciarCamara()
@@ -554,6 +560,7 @@ class MainActivity : AppCompatActivity() {
 
         val ahoraA = System.currentTimeMillis()
         val manual = pedirTexto.getAndSet(false)
+        if (textoAuto || manual) fino.mirar(proxy, manual, marco.zona(ancho, alto)) { json -> js("window.nativeFine && window.nativeFine($json)") }
         // Texto automático: solo cuando no se ha visto una barra en el último segundo y medio, una vez por segundo
         val soloTexto = modoLectura == 1
         val auto = !manual && textoAuto && (soloTexto && ahoraA - ultimoOcr > 450 || !soloTexto && ahoraA - ultimaDeteccion > 1500 && ahoraA - ultimoOcr > 700)
@@ -890,6 +897,20 @@ class MainActivity : AppCompatActivity() {
                 } else elegirFoto.launch("image/*")
             } catch (e: Exception) { js("window.nativePhoto && window.nativePhoto(${JSONObject().put("err", e.message ?: e.toString())})") }
         }
+        /** Segundo lector: "ok" (listo), "none" (falta descargarlo), "old" (hay uno nuevo), "bajando" o "no" (este teléfono no puede) */
+        @JavascriptInterface fun fineState(): String = fino.estado()
+        /** Descarga el segundo lector. Avisa en window.nativeFineDown({pct} | {ok} | {err}) */
+        @JavascriptInterface fun fineDownload() = fino.descargar { j -> js("window.nativeFineDown && window.nativeFineDown($j)") }
+        @JavascriptInterface fun fineDelete() = fino.borrar()
+        /** La página ya encontró el código: el segundo lector espera este tiempo antes de volver a mirar */
+        @JavascriptInterface fun fineHold(ms: Int) = fino.esperar(ms.toLong())
+        /** Lee otra vez, con el segundo lector, la última foto tomada o elegida. Responde en window.nativeFine */
+        @JavascriptInterface fun finePhoto() {
+            val b = ultimaFoto
+            if (b == null) js("window.nativeFine && window.nativeFine({src:'foto',err:'No hay foto'})")
+            else fino.foto(b) { json -> js("window.nativeFine && window.nativeFine($json)") }
+        }
+
         @JavascriptInterface fun openScanner() = runOnUiThread { mostrarPanel(true) }
         @JavascriptInterface fun setScanFilter(on: Boolean) { filtroCodigos = on }
         @JavascriptInterface fun setSound(nivel: String, distintos: Boolean, vibra: Boolean) = runOnUiThread {

@@ -9,3 +9,7 @@ captures/
 *.apk
 desktop/node_modules/
 desktop/dist/
+pruebas/lector/pc/build/
+pruebas/lector/pc/.gradle/
+pruebas/lector/**/.kotlin/
+__pycache__/
