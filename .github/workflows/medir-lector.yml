@@ -39,7 +39,7 @@ jobs:
           for d in A B; do (cd /tmp/$d && for f in *.png; do python -c "import cv2,sys; cv2.imwrite(sys.argv[1][:-4]+'.jpg', cv2.imread(sys.argv[1]), [1,93])" $f && rm $f; done); done
       - name: Medir
         run: |
-          mkdir -p /tmp/res; cd pruebas/lector/pc
+          set -o pipefail; mkdir -p /tmp/res; cd pruebas/lector/pc
           gradle_run() { ../../../gradlew --no-daemon -q -p . run --args="/tmp/m/det.onnx /tmp/m/rec.onnx $1 $(ls /tmp/$2/*.jpg | tr '\n' ' ')"; }
           chmod +x ../../../gradlew
           export REC2=/tmp/m/grande.onnx MEJORA=/tmp/m/esrgan.onnx

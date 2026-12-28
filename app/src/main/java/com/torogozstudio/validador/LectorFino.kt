@@ -47,6 +47,7 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4,
     private val rec: OrtSession
     private val rec2: OrtSession?
     private val mejora: OrtSession?
+    private var rec2Ok = true
     private val letras: CharArray          // letras[0] es el "blanco"
     private val deCodigo: IntArray         // índices permitidos en un código
     private val idx = HashMap<Char, Int>()
@@ -66,7 +67,6 @@ class LectorFino(rutaDet: String, rutaRec: String, hilos: Int = 4,
         // El lector grande debe traer las mismas letras en el mismo orden; si no, no se usa
         if (rec2 != null && rec2.metadata.customMetadata["character"] != String(letras, 1, letras.size - 1)) { rec2.close(); rec2Ok = false }
     }
-    private var rec2Ok = true
     private val grande get() = if (rec2Ok && "grande" in ayudas) rec2 else null
 
     override fun close() { det.close(); rec.close(); if (rec2Ok) rec2?.close(); mejora?.close() }
