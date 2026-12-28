@@ -114,7 +114,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var ultimaDeteccion = 0L
     /** Cómo se ve la etiqueta en el marco, para dar un consejo concreto (se mide unas 2 veces por segundo) */
     private class Vista(val brillo: Float, val quemado: Float, val contraste: Float, val nitidez: Float, val t: Long)
-    @Volatile private var vista: Vista? = null
+    @Volatile private var aspecto: Vista? = null
     @Volatile private var letraChica = 0L   // cuándo el segundo lector vio la letra muy pequeña
     @Volatile private var ultimoVisto = 0L
     @Volatile private var candidato = ""
@@ -571,7 +571,7 @@ class MainActivity : AppCompatActivity() {
 
         val ahoraA = System.currentTimeMillis()
         val manual = pedirTexto.getAndSet(false)
-        if (ahoraA - (vista?.t ?: 0L) > 450) try { vista = medirVista(proxy, rot, marco.zona(ancho, alto)) } catch (e: Exception) { }
+        if (ahoraA - (aspecto?.t ?: 0L) > 450) try { aspecto = medirVista(proxy, rot, marco.zona(ancho, alto)) } catch (e: Exception) { }
         if (textoAuto || manual) fino.mirar(proxy, manual, marco.zona(ancho, alto)) { json ->
             // Letra muy pequeña en el marco: hay que acercar la cámara
             try { val ls = JSONObject(json.toString()).getJSONArray("lines"); var h = 0.0; for (i in 0 until ls.length()) h = maxOf(h, ls.getJSONObject(i).optDouble("h", 0.0))
@@ -688,7 +688,7 @@ class MainActivity : AppCompatActivity() {
 
     /** El consejo que más ayuda según cómo se ve la etiqueta: reflejo, oscuridad, desenfoque o letra pequeña */
     private fun consejo(): String {
-        val v = vista?.takeIf { System.currentTimeMillis() - it.t < 3000 }
+        val v = aspecto?.takeIf { System.currentTimeMillis() - it.t < 3000 }
         val hayAlgo = v != null && v.contraste > 40f
         return when {
             v != null && hayAlgo && v.quemado > QUEMADO -> "Hay reflejo en la etiqueta: inclina un poco el teléfono" + if (linterna) " o apaga la linterna" else ""
