@@ -390,14 +390,17 @@ async function printList(list, { onDone, label, base, by } = {}) {
   const c = S.cfg; if (!list.length) return msg('No hay etiquetas seleccionadas.', 'bad');
   if (c.con === 'usb' && !c.name && X) { showTab('impresora'); return msg('Primero elige la impresora (pestaña Impresora).', 'bad'); }
   await Promise.all([...new Set(list.map(designFor))].map(preloadImgs));
-  const rows = rowsOf(list, c), batch = c.con === 'driver' ? 20 : c.modo === 'rapido' ? 200 : 60;
+  const rows = rowsOf(list, c), batch = c.con === 'driver' ? 10 : c.modo === 'rapido' ? 40 : 20;   // tandas chicas: Detener reacciona rápido
   const prog = $('prog'), bar = prog.firstElementChild; prog.classList.remove('hide'); S.stop = false;
-  const btn = $('goPrint'); btn.textContent = 'Detener'; btn.onclick = () => { S.stop = true; };
+  const btn = $('goPrint'); btn.textContent = 'Detener'; btn.onclick = () => { S.stop = true; btn.textContent = 'Deteniendo…'; };
   let sent = 0, ok = false, err = '', done = 0; if (c.con === 'pdf') S.pdfBuf = [];
   const ser = usesSerie(list), d0 = designFor(list[0]), bt = base && base.base ? base : baseTag();
   try {
     for (let i = 0; i < rows.length; i += batch) {
-      if (S.stop) { err = 'detenido'; msg(`Detenido: se enviaron ${sent} de ${rows.length} filas.`, 'bad'); break; }
+      if (S.stop) { err = 'detenido';
+        // Lo que la impresora ya tenía en espera también se borra (~JA), para que no siga sacando etiquetas
+        let vacio = false; if (c.con === 'usb' || c.con === 'red') { try { await send('~JA'); vacio = true; } catch (e) { } }
+        msg(`Detenido: se enviaron ${sent} de ${rows.length} filas` + (vacio ? '; se pidió a la impresora borrar lo que tenía en espera.' : '.'), 'bad'); break; }
       const part = rows.slice(i, i + batch);
       if (c.con === 'driver') { const pages = part.map(r => rowImage(r, c).toDataURL('image/png')); const wmm = (+c.ml || 0) + c.across * c.w + (c.across - 1) * (c.gap || 0); await X.imprimirDriver(c.name, pages, wmm, c.h); }
       else await send(part.map(r => zplRow(r, c)).join(''));
@@ -426,7 +429,12 @@ async function askBefore(list) {
 async function doPrint() {
   let list = labelsList(); if (!list.length) return;
   if (!(await askBefore(list))) return; list = labelsList();
-  if (list.length > 300 && !(await ask(`Se van a imprimir ${list.length} etiquetas (${rowsOf(list, S.cfg).length} filas). ¿Continuar?`))) return;
+  // Confirmación para no imprimir de más por error (Imprimir › Confirmar antes de imprimir)
+  const lim = S.cfg.confN ?? 10;
+  if (lim > 0 && list.length >= lim) { const c = S.cfg, filas = rowsOf(list, c).length, d = designFor(list[0]);
+    const prn = c.con === 'pdf' ? 'PDF de prueba' : c.con === 'red' ? `Red ${c.ip || ''}` : c.con === 'driver' ? `Windows · ${c.name || ''}` : `USB · ${c.name || 'sin elegir'}`;
+    const t = `¿Imprimir ${list.length} etiqueta${list.length === 1 ? '' : 's'} (${filas} fila${filas === 1 ? '' : 's'})?\n\nImpresora: ${prn}\nDiseño: ${d ? d.name : ''}\n` + (list.length > 1 ? `Del ${list[0].c} al ${list[list.length - 1].c}` : `Código: ${list[0].c}`);
+    if (!(await ask(t, undefined, `Imprimir ${list.length}`, 'Cancelar'))) return msg('Impresión cancelada: no se envió nada.'); }
   const fromApp = S.src === 'app' && S.cfg.fbMark;
   await printList(list, { onDone: fromApp ? markPrinted : null });
 
@@ -710,7 +718,7 @@ $('fbGo').onclick = () => { const c = $('fbTeam').value.trim().toUpperCase().rep
   if (k && !/^\d{6}$/.test(k)) return msg('La clave son 6 números.', 'bad');
   if (/^T\d+$/.test(c) && !k) return msg('Escribe también la clave de 6 dígitos del inventario.', 'bad');
   if ((c ? (k ? `${c}-${k}` : c) : '') !== S.cfg.team) S.ev.adoptSes = true; S.cfg.team = c ? (k ? `${c}-${k}` : c) : ''; S.cfg.fbCfg = $('fbCfg').value; save(); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; fbConnect().then(() => { if (S.cfg.pcRecv) pcRecvStart(); }); };
-$('fbMark').onchange = () => { S.cfg.fbMark = $('fbMark').checked; save(); }; $('fbBase').onchange = () => { S.cfg.fbBase = $('fbBase').checked; save(); };
+$('fbMark').onchange = () => { S.cfg.fbMark = $('fbMark').checked; save(); }; $('cfConf').onchange = () => { S.cfg.confN = +$('cfConf').value; save(); }; $('fbBase').onchange = () => { S.cfg.fbBase = $('fbBase').checked; save(); };
 
 
 // ---------------- vínculo con los teléfonos: diseños compartidos e impresiones desde el teléfono ----------------
@@ -1146,7 +1154,7 @@ function cfgToUI() { const c = S.cfg;
   $('eDpi').value = c.dpi; $('eDx').value = c.dx; $('eDy').value = c.dy; $('eMD').value = c.md; $('ePR').value = c.pr; $('eFill').checked = !!c.fill; $('porFila').value = c.porFila;
   ['xMN', 'xMT', 'xMM', 'xTA'].forEach(id => $(id).value = c[id] || ''); $('xPO').checked = !!c.xPO;
   $('qMax').value = c.qMax || ''; $('qZero').checked = c.qZero !== false; try { sortUI(); } catch (e) { } $('fDup').checked = !!c.dedupe; $('rFrom').value = c.rFrom || ''; $('rTo').value = c.rTo || ''; document.querySelectorAll('input[name=modo]').forEach(r => r.checked = r.value === (c.modo || 'exacto'));
-  { const m = String(c.team || '').match(/^(.*)-(\d{6})$/); $('fbTeam').value = m ? m[1] : (c.team || ''); $('fbKey').value = m ? m[2] : ''; } $('fbCfg').value = c.fbCfg || ''; $('fbMark').checked = c.fbMark !== false; $('fbBase').checked = c.fbBase !== false;
+  { const m = String(c.team || '').match(/^(.*)-(\d{6})$/); $('fbTeam').value = m ? m[1] : (c.team || ''); $('fbKey').value = m ? m[2] : ''; } $('fbCfg').value = c.fbCfg || ''; $('cfConf').value = String(c.confN ?? 10); $('fbMark').checked = c.fbMark !== false; $('fbBase').checked = c.fbBase !== false;
   conUI(); chip(); }
 function conUI() { const c = S.cfg.con; $('cUsb').classList.toggle('hide', c === 'red' || c === 'pdf'); $('cRed').classList.toggle('hide', c !== 'red');
   $('cHelp').textContent = c === 'pdf' ? 'PDF de prueba: no imprime nada. Hace el mismo ZPL que iría a la impresora y lo dibuja en un PDF (una página por fila, del ancho del cabezal, con los bordes de cada etiqueta en gris) para revisar tamaño, márgenes y corrimiento antes de gastar etiquetas.' : c === 'usb' ? 'USB: los comandos ZPL van directo a la cola de Windows (modo RAW), sin pasar por otro programa. Elige la Honeywell de la lista.' : c === 'red' ? 'Red: se conecta a la impresora por su IP en el puerto 9100.' : 'Driver: cada fila se manda como imagen al driver de Windows. Úsalo solo si el modo USB no imprime; configura en el driver el tamaño de la página igual al de la fila.'; }

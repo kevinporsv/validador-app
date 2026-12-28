@@ -291,7 +291,7 @@ button{overflow-wrap:break-word}
 /* Cuadros emergentes */
 dialog{min-width:min(420px,calc(100vw - 32px));max-width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}
 #zplDlg{width:min(720px,calc(100vw - 32px))}#zplTxt{max-height:calc(100vh - 190px)}
-#askTxt{overflow-wrap:anywhere;max-width:560px}#askIn{width:100%}
+#askTxt{overflow-wrap:anywhere;max-width:560px;white-space:pre-line}#askIn{width:100%}
 .ses-menu{max-height:calc(100vh - 76px);overflow:auto;overflow-wrap:anywhere}
 /* La app del teléfono dentro del programa ocupa lo que queda, también con un aviso arriba */
 #t-movil{overflow:hidden}#movilF{height:100%}
