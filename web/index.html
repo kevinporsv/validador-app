@@ -381,7 +381,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
 <section id="v-reglas" class="hide">
   <a href="#mas" class="back">‹ Más</a>
   <h2 style="font-size:26px;margin-bottom:6px" id="rTitle">Reglas de conversión</h2>
-  <p class="small" style="max-width:70ch">Cada inventario tiene sus propias reglas y las comparte todo el equipo. Cuando la etiqueta no está igual en la base, la app prueba primero las equivalencias aprendidas y luego estas reglas (hasta 3 combinadas), y se queda con la conversión más corta que sí existe. Guiones, puntos, espacios y ceros al inicio siempre se ignoran al comparar.</p>
+  <p class="small" style="max-width:70ch">Las reglas son del evento: las usan las dos bodegas y todos los equipos con la misma sesión. Cuando la etiqueta no está igual en la base, la app prueba primero las equivalencias aprendidas y luego estas reglas (hasta 3 combinadas), y se queda con la conversión más corta que sí existe. Guiones, puntos, espacios y ceros al inicio siempre se ignoran al comparar.</p>
   <div class="card" style="margin-top:12px" id="sugBox">
     <h3 style="font-size:18px">Reglas sugeridas</h3>
     <p class="small" style="margin:0">Salen de las equivalencias que el equipo confirmó a mano. Si un mismo cambio se repite, conviene volverlo regla.</p>
@@ -654,7 +654,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <h3 style="font-size:20px">Sincronizar entre teléfonos (Firebase)</h3>
     <div style="display:grid;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)">
       <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="evSync" checked style="width:22px;min-height:22px"><b>Compartir diseño y ajustes del evento</b></label>
-      <p class="small" style="margin:0">Con la misma sesión (Auth y CCode), la PC y los teléfonos usan el mismo diseño de etiqueta, el mismo tamaño y las mismas opciones (pedir ubicación, registrar automático, ignorar lo que no es código). No se comparten la base de cada bodega, la impresora de cada equipo ni tu nombre.</p>
+      <p class="small" style="margin:0">Con la misma sesión (Auth y CCode), la PC y los teléfonos usan lo mismo en las dos bodegas: diseño y tamaño de etiqueta, reglas, equivalencias aprendidas, áreas por persona, PIN del encargado y opciones de trabajo (pedir ubicación, registrar automático, ignorar lo que no es código y la pistola). Solo queda en cada equipo la base de su bodega, su impresora, apariencia, sonido y tu nombre.</p>
       <p class="small" style="margin:0" id="evSt"></p>
       <div class="row btnrow"><button type="button" id="evSend">Pasar mis ajustes a todos</button><button type="button" id="evPrev" class="hide">Volver a mi diseño anterior</button></div>
     </div>
@@ -986,14 +986,16 @@ const hm = t => new Date(t).toLocaleTimeString('es',{hour:'2-digit',minute:'2-di
 function loadRules(){ setRules(E.PRESETS.moto); }
 async function loadInvRules(id){
   let r=null;
-  if(S.db){ try{ const snap=await withTimeout(S.db.doc(`inventarios/${id}/cfg/reglas`).get(),10000,'tiempo'); if(snap.exists) r=snap.data().rules; }catch{} }
+  if(S.db&&evOn()){ try{ const e=await withTimeout(S.db.doc(evPath('reglas')).get(),8000,'tiempo'); if(e.exists&&e.data().rules) r=e.data().rules; }catch{} }
+  if(!r&&S.db){ try{ const snap=await withTimeout(S.db.doc(`inventarios/${id}/cfg/reglas`).get(),10000,'tiempo'); if(snap.exists){ r=snap.data().rules; evShare('reglas',{rules:r}); } }catch{} }
   else r=lsGet('rules:'+id,null);
   if(!r){ const c=await cliGet('/cfg/reglas'); if(c&&c.rules){ r=c.rules; if(S.cur===id) status(`Reglas del cliente ${CLI} aplicadas.`,'ok'); } }
   if(S.cur===id) setRules(r||E.PRESETS.moto);
 }
-async function saveInvRules(id,r){
+async function saveInvRules(id,r,nueva){
   if(S.db) await S.db.doc(`inventarios/${id}/cfg/reglas`).set({id:'reglas',rules:r,t:Date.now(),by:who()}); else lsSet('rules:'+id,r);
   cliSet('/cfg/reglas',{id:'reglas',rules:r,t:Date.now(),de:who()});
+  await evShare('reglas',{rules:r},!nueva);
 }
 function renderRules(){ try{ rUndoUI(); }catch{}
   $('rTitle').textContent = S.meta?`Reglas de “${S.meta.nombre}”`:'Reglas de conversión';
@@ -1017,7 +1019,7 @@ function renderRules(){ try{ rUndoUI(); }catch{}
 $('sugList').onclick=async e=>{ const b=e.target.closest('[data-sug]'); if(!b||!S.cur) return; if(!await needPin()) return; const g=S.sug[+b.dataset.sug];
   const r=JSON.parse(JSON.stringify(S.rules));
   if(g.type==='prefix') r.prefixes=[...(r.prefixes||[]),[g.from,g.to]]; else r.regex=[...(r.regex||[]),['-?'+g.from+'$','']];
-  try{ await saveInvRules(S.cur,r); setRules(r); status('Regla agregada al inventario.','ok'); }catch(err){ status('No se guardó la regla: '+err.message,'bad'); } };
+  try{ await saveInvRules(S.cur,r); setRules(r); status('Regla agregada para todo el evento.','ok'); }catch(err){ status('No se guardó la regla: '+err.message,'bad'); } };
 $('learnBody').onclick=async e=>{ const b=e.target.closest('[data-forget]'); if(!b) return; if(await needPin()&&await ask('¿Olvidar esta equivalencia?')) delLearn(b.dataset.forget); };
 const parseLines=v=>v.split('\n').map(l=>l.split(/→|->|=>/)).filter(p=>p.length===2).map(([a,b])=>[a.trim().toUpperCase(),b.trim().toUpperCase()]).filter(([a,b])=>a||b);
 $('btnRules').onclick=async()=>{
@@ -1030,7 +1032,7 @@ $('btnRules').onclick=async()=>{
   if(badT) return $('rMsg').textContent=`El patrón de tipo “${badT[0]}” no es válido.`;
   const r={...S.rules,types,prefixes:parseLines($('rPref').value),regex:parseLines($('rRegex').value).map(([a,b])=>[a,b])}; RULE_FLAGS.forEach(([k])=>r[k]=$('rf_'+k).checked);
   const prev=JSON.parse(JSON.stringify(S.rules)), inv=S.cur;
-  try{ await saveInvRules(S.cur,r); setRules(r); S.rUndo={inv,prev,next:JSON.parse(JSON.stringify(S.rules)),done:false}; rUndoUI(); $('rMsg').textContent='Reglas guardadas para todo el equipo en este inventario.'; }catch(err){ $('rMsg').textContent='No se guardaron: '+err.message; }
+  try{ await saveInvRules(S.cur,r); setRules(r); S.rUndo={inv,prev,next:JSON.parse(JSON.stringify(S.rules)),done:false}; rUndoUI(); $('rMsg').textContent='Reglas guardadas para todo el evento (las dos bodegas).'; }catch(err){ $('rMsg').textContent='No se guardaron: '+err.message; }
 };
 function rUndoUI(){ const u=S.rUndo&&S.rUndo.inv===S.cur?S.rUndo:null; $('rUndoRow').classList.toggle('hide',!u); if(u){ $('rUndo').classList.toggle('hide',u.done); $('rRedo').classList.toggle('hide',!u.done); } }
 async function rUndoDo(back){ const u=S.rUndo; if(!u||u.inv!==S.cur) return; if(!await needPin()) return; const r=back?u.prev:u.next;
@@ -1125,14 +1127,24 @@ function subscribeReg(){
     else IDB.get('cnt:'+id).then(o=>{ S.cnt=new Map(Object.entries(o||{})); render(); }); });
   part('pin',()=>loadPin(id));
   part('learn',()=>{ if(CLI) cliList('/aprend').then(a=>{ S.cliLearn=new Map(a.map(v=>[E.key(v.lab),v])); if(S.cur===id){ for(const [k,v] of S.cliLearn) if(!S.learn.has(k)) S.learn.set(k,v); } }).catch(()=>{});
-    if(S.db) S.unsubLearn=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ if(S.cur!==id)return; S.learn=new Map([...(S.cliLearn||new Map()), ...snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})]); if(!$('v-reglas').classList.contains('hide')) renderRules(); },()=>{});
+    S.invLearn=new Map(); S.evLearn=new Map();
+    const mergeL=()=>{ if(S.cur!==id) return; S.learn=new Map([...(S.cliLearn||new Map()),...S.evLearn,...S.invLearn]); if(!$('v-reglas').classList.contains('hide')) renderRules(); };
+    if(S.db){ const ev=evOn(); let evReady=!ev;
+      const u2=ev?S.db.collection(`${PC_PATH}/aprend`).onSnapshot(snap=>{ S.evLearn=new Map(snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})); evReady=true; mergeL(); },()=>{ evReady=true; }):null;
+      const u1=S.db.collection(`inventarios/${id}/aprend`).onSnapshot(snap=>{ S.invLearn=new Map(snap.docs.map(d=>{const v=d.data(); return [E.key(v.lab),v];})); mergeL();
+        // Las aprendidas de esta bodega pasan al evento para que la otra bodega también las use
+        if(ev) setTimeout(()=>{ if(!evReady) return; for(const d of snap.docs){ const v=d.data(); if(!S.evLearn.has(E.key(v.lab))) S.db.doc(`${PC_PATH}/aprend/${d.id}`).set(v).catch(()=>{}); } },1500); },()=>{});
+      S.unsubLearn=()=>{ try{ u1&&u1(); }catch{} try{ u2&&u2(); }catch{} }; }
     else S.learn=new Map(Object.values(lsGet('learn:'+id,{})).map(v=>[E.key(v.lab),v])); });
   part('rec',()=>{ if(S.db) S.unsubRec=S.db.collection(`inventarios/${id}/recuento`).onSnapshot(snap=>{ if(S.cur!==id)return; S.rec=new Map(snap.docs.map(d=>[d.id,d.data()])); recUI(); render(); },()=>{});
     else IDB.get('rec:'+id).then(o=>{ S.rec=new Map(Object.entries(o||{})); recUI(); render(); }); });
   part('areas',()=>{ const put=txt=>{ if(S.cur!==id) return; S.areasTxt=txt||''; S.areas=parseAreas(S.areasTxt); areasUI(); render(); };
-    if(S.db){ const ref=S.db.doc(`inventarios/${id}/cfg/areas`);
-      if(typeof ref.onSnapshot==='function') S.unsubAreas=ref.onSnapshot(sn=>put(sn.exists?sn.data().txt:''),()=>{});
-      else ref.get().then(sn=>put(sn.exists?sn.data().txt:'')).catch(()=>{}); }
+    if(S.db){ const ev=evOn(), ref=S.db.doc(ev?evPath('areas'):`inventarios/${id}/cfg/areas`); let first=true;
+      const on=sn=>{ if(sn.exists){ first=false; return put(sn.data().txt); }
+        // Primera vez con el evento: si esta bodega ya tenía áreas, pasan al evento
+        if(ev&&first){ first=false; S.db.doc(`inventarios/${id}/cfg/areas`).get().then(o=>{ if(o.exists&&o.data().txt){ put(o.data().txt); evShare('areas',{txt:o.data().txt}); } else put(''); }).catch(()=>put('')); return; } put(''); };
+      if(typeof ref.onSnapshot==='function') S.unsubAreas=ref.onSnapshot(on,()=>{});
+      else ref.get().then(on).catch(()=>{}); }
     else setTimeout(()=>put(lsGet('areas:'+id,'')),0); });
 }
 async function putReg(entry){
@@ -1163,9 +1175,10 @@ async function putLearn(label,row){
   S.learn.set(E.key(label),v);
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).set(v); else { const o=lsGet('learn:'+S.cur,{}); o[id]=v; lsSet('learn:'+S.cur,o); } }catch{}
   S.cliLearn.set(E.key(label),v); cliSet(`/aprend/${id}`,v);
+  try{ if(S.db&&evOn()) await S.db.doc(`${PC_PATH}/aprend/${id}`).set(v); }catch{}
 }
 async function delLearn(id){ for(const v of S.learn.values()) if(v.id===id){ delLog('aprendido',{...v,c:v.lab,d:'= '+v.c}); break; }
-  for(const [k,v] of S.learn) if(v.id===id) S.learn.delete(k); for(const [k,v] of S.cliLearn) if(v.id===id) S.cliLearn.delete(k); cliDel(`/aprend/${id}`);
+  for(const [k,v] of S.learn) if(v.id===id) S.learn.delete(k); for(const [k,v] of S.cliLearn) if(v.id===id) S.cliLearn.delete(k); cliDel(`/aprend/${id}`); try{ if(S.db&&evOn()) S.db.doc(`${PC_PATH}/aprend/${id}`).delete(); }catch{}
   try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/aprend/${id}`).delete(); else { const o=lsGet('learn:'+S.cur,{}); delete o[id]; lsSet('learn:'+S.cur,o); } }catch{}
   renderRules();
 }
@@ -2152,7 +2165,8 @@ $('btnSaveBase').onclick=async()=>{
   let rules=presetFor($('mPreset').value);
   if(!rules){ const src=$('mPreset').value.slice(5); if(S.db){ try{ const sn=await S.db.doc(`inventarios/${src}/cfg/reglas`).get(); rules=sn.exists?sn.data().rules:E.PRESETS.moto; }catch{ rules=E.PRESETS.generico; } } else rules=lsGet('rules:'+src,E.PRESETS.generico); }
   try{
-    await saveInvRules(id,rules);
+    if(evOn()&&S.db){ try{ const ev=await S.db.doc(evPath('reglas')).get(); if(ev.exists&&ev.data()?.rules) rules=ev.data().rules; }catch{} }
+    await saveInvRules(id,rules,true);
     if(S.db){
       for(let n=0;n<chunks;n++){ const part=rows.slice(n*CHUNK,(n+1)*CHUNK).map(r=>[r.c,r.d,r.q,r.u]); await S.db.doc(`inventarios/${id}/chunks/c${String(n).padStart(4,'0')}`).set({id:'c'+n,r:part}); status(`Guardando base… ${Math.round((n+1)/chunks*100)}%`); }
       await IDB.set('rows:'+id+':'+meta.creado,rows);
@@ -2649,10 +2663,12 @@ async function needPin(){ if(!S.pinHash||Date.now()<S.pinUntil) return true;
   for(let i=0;i<3;i++){ const p=await askPin(i?'PIN incorrecto. Intenta otra vez.':''); if(p==null) return false; if(p==='__olvido') return pinReset(); if(await sha(p)===S.pinHash){ S.pinUntil=Date.now()+600000; return true; } }
   status('PIN incorrecto.','bad'); return false; }
 async function loadPin(id){ S.pinHash=null; S.pinUntil=0; S.pinInfo=null;
-  try{ if(S.db){ const sn=await withTimeout(S.db.doc(`inventarios/${id}/cfg/seguridad`).get(),8000,'tiempo'); if(sn.exists){ S.pinHash=sn.data().pin||null; S.pinInfo=sn.data(); } } else S.pinHash=lsGet('pin:'+id,null); }catch{}
+  try{ if(S.db){ let sn=null; if(evOn()){ try{ const e=await withTimeout(S.db.doc(evPath('seguridad')).get(),8000,'tiempo'); if(e.exists) sn=e; }catch{} }
+    if(!sn){ sn=await withTimeout(S.db.doc(`inventarios/${id}/cfg/seguridad`).get(),8000,'tiempo'); if(sn.exists&&sn.data().pin) evShare('seguridad',sn.data()); }
+    if(sn.exists){ S.pinHash=sn.data().pin||null; S.pinInfo=sn.data(); } } else S.pinHash=lsGet('pin:'+id,null); }catch{}
   if(S.cur===id) renderPinState(); }
-function renderPinState(){ const i=S.pinInfo||{}, f=t=>t?new Date(t).toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric'}):''; $('pinState').textContent=!S.cur?'Carga una base para ponerle PIN.':S.pinHash?`“${S.meta?.nombre||''}” tiene PIN de encargado${i.por?`, puesto por ${i.por}${i.t?' el '+f(i.t):''}`:''}. Ese es el encargado.`:i.resetPor?`“${S.meta?.nombre||''}” no tiene PIN: lo restableció ${i.resetPor} el ${f(i.resetT)}. Pon uno nuevo.`:`“${S.meta?.nombre||''}” no tiene PIN: cualquiera puede confirmar y borrar.`; }
-async function savePin(h,extra={}){ const d={id:'seguridad',pin:h,t:Date.now(),por:h?($('who').value||lsGet('who','')||''):'',...extra}; if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/seguridad`).set(d); else lsSet('pin:'+S.cur,h); S.pinHash=h; S.pinInfo=d; renderPinState(); }
+function renderPinState(){ const i=S.pinInfo||{}, f=t=>t?new Date(t).toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric'}):''; $('pinState').textContent=!S.cur?'Carga una base para ponerle PIN.':S.pinHash?`El evento tiene PIN de encargado (vale en las dos bodegas)${i.por?`, puesto por ${i.por}${i.t?' el '+f(i.t):''}`:''}. Ese es el encargado.`:i.resetPor?`El evento no tiene PIN: lo restableció ${i.resetPor} el ${f(i.resetT)}. Pon uno nuevo.`:`El evento no tiene PIN: cualquiera puede confirmar y borrar.`; }
+async function savePin(h,extra={}){ const d={id:'seguridad',pin:h,t:Date.now(),por:h?($('who').value||lsGet('who','')||''):'',...extra}; if(S.db){ await S.db.doc(`inventarios/${S.cur}/cfg/seguridad`).set(d); await evShare('seguridad',d,true); } else lsSet('pin:'+S.cur,h); S.pinHash=h; S.pinInfo=d; renderPinState(); }
 // Olvidé el PIN: con sesión, se confirma con la clave de 6 dígitos del inventario; sin sesión, escribiendo RESTABLECER.
 // Queda anotado quién y cuándo lo restableció, y el inventario queda sin PIN hasta que pongan uno nuevo.
 async function pinReset(){ const sp=teamSplit(window.TEAM||''), who=$('who').value||lsGet('who','')||'';
@@ -2664,7 +2680,7 @@ async function pinReset(){ const sp=teamSplit(window.TEAM||''), who=$('who').val
 $('pinSet').onclick=async()=>{ if(!S.cur) return status('Primero carga una base.','bad'); const v=$('pinNew').value.trim();
   if(!/^\d{4,12}$/.test(v)) return status('El PIN debe tener de 4 a 12 números.','bad'); if(S.pinHash&&!await needPin()) return;
   await savePin(await sha(v)); S.pinUntil=Date.now()+600000; $('pinNew').value=''; status('PIN guardado.','ok'); };
-$('pinOff').onclick=async()=>{ if(!S.cur||!S.pinHash) return; if(!await needPin()) return; if(!await ask('¿Quitar el PIN de este inventario?')) return; await savePin(null); status('PIN quitado.','ok'); };
+$('pinOff').onclick=async()=>{ if(!S.cur||!S.pinHash) return; if(!await needPin()) return; if(!await ask('¿Quitar el PIN del evento? Queda sin PIN en las dos bodegas.')) return; await savePin(null); status('PIN quitado.','ok'); };
 
 /* ---------- Firebase y actualizaciones (app Android) ---------- */
 function fbRender(){ let o=null; try{ o=JSON.parse(localStorage.getItem('fbcfg')||'null'); }catch{} const off=lsGet('fbOff',false); const cfg=off?null:(o&&o.apiKey?o:(window.FIREBASE_CONFIG&&!/PEGA/i.test(window.FIREBASE_CONFIG.apiKey||'')?window.FIREBASE_CONFIG:null));
@@ -3006,7 +3022,7 @@ function myAreasLine(){ const m=myAreas(); const el=$('myAreas'); if(!el) return
 $('areasSave').onclick=async()=>{ const txt=$('areasTxt').value.trim(); const list=parseAreas(txt);
   const bad=txt.split('\n').map(l=>l.trim()).filter(l=>l&&!parseAreas(l).length); if(bad.length){ status('Revisa estas líneas (formato «Nombre: A01-A05»): '+bad.slice(0,3).join(' | '),'bad'); return; }
   if(!S.cur){ status('Primero elige un inventario.','bad'); return; } if(!await needPin()) return;
-  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/areas`).set({txt,t:Date.now(),by:who()}); else lsSet('areas:'+S.cur,txt); }catch(e){ status('No se guardaron las áreas: '+e.message,'bad'); return; }
+  try{ if(S.db) await S.db.doc(`inventarios/${S.cur}/cfg/areas`).set({txt,t:Date.now(),by:who()}); else lsSet('areas:'+S.cur,txt); await evShare('areas',{txt},true); }catch(e){ status('No se guardaron las áreas: '+e.message,'bad'); return; }
   S.areasTxt=txt; S.areas=list; areasUI(); renderReg(); status(`Áreas guardadas para ${list.length} persona${list.length===1?'':'s'}.`,'ok'); };
 function renderTeam(){ const rows=S.ix?.rows||[]; const hasU=rows.some(r=>r.u); const d0=new Date(); d0.setHours(0,0,0,0);
   const fmtT=t=>t?new Date(t).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -3607,10 +3623,10 @@ function presetEls(opt,c){ const W=+c.w||50,H=+c.h||25,m=1.5,k=72/25.4,r=v=>Math
   return els; }
 function dsOptLabel(){ const o=document.querySelector('#prOpt option[value="design"]'), r=lsGet('evDisRx',null); if(o) o.textContent=r&&r.nombre&&!OPT_NAME[r.id]?`Diseño “${r.nombre}”`:'Mi diseño (Más › Diseño de etiqueta)'; }
 const evPrnOn=()=>NATIVE&&!EN_PC&&lsGet('evPrn',true)!==false;
-const EV_TEL=['reqLoc','filtroCod','auto','tW','tPt','bH','bMod'];
-const EV_TEL_DEF={reqLoc:false,filtroCod:true,auto:true};
+const EV_TEL=['reqLoc','filtroCod','auto','tW','tPt','bH','bMod','gunEnd','gunPre','gunSuf'];
+const EV_TEL_DEF={reqLoc:false,filtroCod:true,auto:true,gunEnd:'both',gunPre:'',gunSuf:''};
 const EV_PR=['tW','tPt','bH','bMod'];
-const EV_KEYS={design:['diseno'],printer:['diseno','etiqueta','telefono','impresora'],evPrn:['impresora'],reqLoc:['telefono'],filtroCod:['telefono'],auto:['telefono']};
+const EV_KEYS={design:['diseno'],printer:['diseno','etiqueta','telefono','impresora'],evPrn:['impresora'],reqLoc:['telefono'],filtroCod:['telefono'],auto:['telefono'],gunEnd:['telefono'],gunPre:['telefono'],gunSuf:['telefono']};
 const evOn=()=>!!window.TEAM&&!!S.db&&lsGet('evSync',true)!==false;
 const evPath=(d='')=>`${PC_PATH}/ajustes${d?'/'+d:''}`;
 const evStrip=els=>(els||[]).map(({_bb,...e})=>{ const o={...e}; delete o.rot; delete o.cond; return o; });
@@ -3655,9 +3671,9 @@ function evApply(id,d){ if(!d||d.dev===EV.dev) return []; if(id==='diseno'&&S.ds
     if(id==='telefono'){ const c=lsGet('printer',{}); let pm=false;
       for(const k of EV_TEL){ if(d[k]===undefined) continue;
         if(EV_PR.includes(k)){ if(c[k]!==d[k]){ c[k]=d[k]; pm=true; } continue; }
-        if(lsGet(k,EV_TEL_DEF[k])!==d[k]){ lsSet(k,d[k]); try{ $(k).checked=!!d[k]; }catch{} if(k==='reqLoc'&&!d[k]) S.pend=null;
+        if(lsGet(k,EV_TEL_DEF[k])!==d[k]){ lsSet(k,d[k]); try{ const el=$(k); if(el.type==='checkbox') el.checked=!!d[k]; else el.value=d[k]; }catch{} if(k==='reqLoc'&&!d[k]) S.pend=null;
           if(k==='filtroCod'){ try{ if(NATIVE&&Android.setScanFilter) Android.setScanFilter(!!d[k]); }catch{} }
-          ch.push({reqLoc:'pedir ubicación',filtroCod:'ignorar lo que no es código',auto:'registrar automático'}[k]); } }
+          ch.push({reqLoc:'pedir ubicación',filtroCod:'ignorar lo que no es código',auto:'registrar automático',gunEnd:'la pistola',gunPre:'la pistola',gunSuf:'la pistola'}[k]); } }
       if(pm){ lsSet('printer',c); try{ $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); }catch{} if(!ch.length) ch.push('el formato de impresión'); } }
     if(id==='impresora'&&evPrnOn()&&d.ip){ const c=lsGet('printer',{}), conn=c.conn||PR_DEF.conn;
       // Un teléfono con Bluetooth o que imprime por la PC se queda con lo suyo
@@ -3667,11 +3683,21 @@ function evApply(id,d){ if(!d||d.dev===EV.dev) return []; if(id==='diseno'&&S.ds
         try{ prLoad(); }catch{} ch.push(`la impresora de red ${d.ip}`); } }
   } finally { EV.applying=false; }
   const L=evLocal(); EV.sig[id]=evSig(L[id]); try{ evPrnUI(); }catch{} return ch.map(nameFix); }
+/* Reglas, áreas, PIN y equivalencias son del evento (las dos bodegas): _pc/ajustes/{reglas,areas,seguridad} y _pc/aprend */
+async function evShare(id,data,force){ if(!evOn()) return; try{ const ref=S.db.doc(evPath(id));
+    if(!force){ const o=await ref.get(); if(o.exists) return; }   // sin «force» solo se pone si el evento aún no lo tiene
+    const t=Date.now(); EV.tSeen[id]=t; await ref.set({...data,t,dev:EV.dev,de:who()||(EN_PC?'PC':'Teléfono')}); }catch{} }
+function evApplyMore(have){ const ch=[]; let de='';
+  if(!EV.moreInit){ EV.moreInit=true; for(const id of ['reglas','seguridad']){ const d=have.get(id); if(d) EV.tSeen[id]=Math.max(EV.tSeen[id]||0,+d.t||0); } return; }
+  for(const id of ['reglas','seguridad']){ const d=have.get(id); if(!d||d.dev===EV.dev) continue; const t=+d.t||0; if(t<=(EV.tSeen[id]||0)) continue; EV.tSeen[id]=t;
+    if(id==='reglas'&&d.rules&&S.cur){ setRules(d.rules); ch.push('las reglas'); de=d.de||de; }
+    if(id==='seguridad'&&S.cur){ S.pinHash=d.pin||null; S.pinInfo=d; try{ renderPinState(); }catch{} ch.push('el PIN'); de=d.de||de; } }
+  if(ch.length) status(`Cambios del evento${de?' de '+de:''}: ${ch.join(' y ')}.`,'ok'); }
 async function evStart(){ if(EV.unsub||!evOn()) return;
   EV.unsub=S.db.collection(evPath()).onSnapshot(sn=>{ const have=new Map(sn.docs.map(x=>[x.id,x.data()])), ch=[]; let de='';
     for(const [id,d] of have){ if(!EV_SEC.includes(id)) continue; const t=+d.t||0; if(t<=(EV.tSeen[id]||0)) continue; EV.tSeen[id]=t;
       const c=evApply(id,d); if(c.length){ ch.push(...c); de=d.de||de; } }
-    EV.have=have; evUI(); try{ evListsUI(); }catch{}
+    EV.have=have; evUI(); try{ evListsUI(); }catch{} try{ evApplyMore(have); }catch{}
     const tm=have.get('tamanos'); if(EV.tamReady&&tm&&tm.dev!==EV.dev) tamSync(tm);
     if(ch.length) status(`Ajustes del evento actualizados${de?' desde '+de:''}: ${ch.join(', ')}.`,'ok');
   },()=>{ EV.unsub=null; evUI(); });
