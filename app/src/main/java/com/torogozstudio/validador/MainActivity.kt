@@ -88,6 +88,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Contenedor de la app web (assets/www) con funciones del teléfono:
  * escáner de barras en vivo, lectura de texto, guardar archivos en Descargas y compartir.
  */
+// Consejos de la cámara (medidos con etiquetas de prueba: nítidas ≥ 0,7; donde el lector empieza a fallar < 0,45)
+private const val BORROSO = .40f      // nitidez de los bordes
+private const val QUEMADO = .06f      // parte del marco quemada de blanco (el ruido de una foto muy borrosa llega a 0,05)
+private const val OSCURO = 55f        // brillo medio (0..255)
+private const val LETRA_CHICA = .04   // alto de la letra respecto al marco
+
 class MainActivity : AppCompatActivity() {
 
     private lateinit var web: WebView
@@ -106,6 +112,10 @@ class MainActivity : AppCompatActivity() {
     private val principal = Handler(Looper.getMainLooper())
     private var nTotal = 0; private var nOk = 0; private var nWarn = 0; private var nBad = 0
     @Volatile private var ultimaDeteccion = 0L
+    /** Cómo se ve la etiqueta en el marco, para dar un consejo concreto (se mide unas 2 veces por segundo) */
+    private class Vista(val brillo: Float, val quemado: Float, val contraste: Float, val nitidez: Float, val t: Long)
+    @Volatile private var vista: Vista? = null
+    @Volatile private var letraChica = 0L   // cuándo el segundo lector vio la letra muy pequeña
     @Volatile private var ultimoVisto = 0L
     @Volatile private var candidato = ""
     /** Filtro: no tomar como código los QR/barras con enlaces, correos, teléfonos, Wi-Fi o textos largos */
@@ -561,7 +571,12 @@ class MainActivity : AppCompatActivity() {
 
         val ahoraA = System.currentTimeMillis()
         val manual = pedirTexto.getAndSet(false)
-        if (textoAuto || manual) fino.mirar(proxy, manual, marco.zona(ancho, alto)) { json -> js("window.nativeFine && window.nativeFine($json)") }
+        if (ahoraA - (vista?.t ?: 0L) > 450) try { vista = medirVista(proxy, rot, marco.zona(ancho, alto)) } catch (e: Exception) { }
+        if (textoAuto || manual) fino.mirar(proxy, manual, marco.zona(ancho, alto)) { json ->
+            // Letra muy pequeña en el marco: hay que acercar la cámara
+            try { val ls = JSONObject(json.toString()).getJSONArray("lines"); var h = 0.0; for (i in 0 until ls.length()) h = maxOf(h, ls.getJSONObject(i).optDouble("h", 0.0))
+                  if (ls.length() > 0 && h < LETRA_CHICA) letraChica = System.currentTimeMillis() else if (ls.length() > 0) letraChica = 0L } catch (e: Exception) { }
+            js("window.nativeFine && window.nativeFine($json)") }
         // Texto automático: solo cuando no se ha visto una barra en el último segundo y medio, una vez por segundo
         val soloTexto = modoLectura == 1
         val auto = !manual && textoAuto && (soloTexto && ahoraA - ultimoOcr > 450 || !soloTexto && ahoraA - ultimaDeteccion > 1500 && ahoraA - ultimoOcr > 700)
@@ -662,14 +677,60 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             if (panel.visibility != View.VISIBLE) return
             val quieto = System.currentTimeMillis() - ultimaDeteccion > 6000
-            if (quieto && pista.visibility != View.VISIBLE) {
-                pista.text = if (linterna) "No veo una barra: acércala al marco o toca para enfocar"
-                             else "No veo una barra: acércala al marco, toca para enfocar o usa la linterna"
-                pista.visibility = View.VISIBLE
-            } else if (!quieto) pista.visibility = View.GONE
+            if (quieto) {
+                val t = consejo()
+                if (pista.visibility != View.VISIBLE || pista.text != t) { pista.text = t; pista.visibility = View.VISIBLE }
+            } else pista.visibility = View.GONE
             marco.setBuscando(true)
             principal.postDelayed(this, 2000)
         }
+    }
+
+    /** El consejo que más ayuda según cómo se ve la etiqueta: reflejo, oscuridad, desenfoque o letra pequeña */
+    private fun consejo(): String {
+        val v = vista?.takeIf { System.currentTimeMillis() - it.t < 3000 }
+        val hayAlgo = v != null && v.contraste > 40f
+        return when {
+            v != null && hayAlgo && v.quemado > QUEMADO -> "Hay reflejo en la etiqueta: inclina un poco el teléfono" + if (linterna) " o apaga la linterna" else ""
+            v != null && v.brillo < OSCURO -> if (linterna) "Está oscuro: acerca la etiqueta a la linterna" else "Está oscuro: enciende la linterna"
+            System.currentTimeMillis() - letraChica < 6000 -> "La letra se ve pequeña: acerca más la cámara"
+            v != null && hayAlgo && v.nitidez < BORROSO -> "Se ve borroso: toca la etiqueta para enfocar y no muevas el teléfono"
+            linterna -> "No veo una barra: acércala al marco o toca para enfocar"
+            else -> "No veo una barra: acércala al marco, toca para enfocar o usa la linterna"
+        }
+    }
+
+    /**
+     * Mide el marco en la imagen de la cámara (plano de brillo): brillo medio, cuánto está quemado de blanco,
+     * contraste y nitidez de los bordes. La nitidez no depende del ruido: se promedia de 2 en 2 antes de medir.
+     */
+    private fun medirVista(p: ImageProxy, rot: Int, zona: android.graphics.Rect?): Vista {
+        val pl = p.planes[0]; val buf = pl.buffer; val fila = pl.rowStride; val paso = pl.pixelStride; val W = p.width; val H = p.height
+        // Zona (en la imagen derecha) llevada a la imagen del sensor
+        val uw = if (rot == 90 || rot == 270) H else W; val uh = if (rot == 90 || rot == 270) W else H
+        val z = zona ?: android.graphics.Rect(uw * 3 / 10, uh * 3 / 10, uw * 7 / 10, uh * 7 / 10)
+        fun sx(u: Int, v: Int) = when (rot) { 90 -> v; 270 -> W - 1 - v; 180 -> W - 1 - u; else -> u }
+        fun sy(u: Int, v: Int) = when (rot) { 90 -> H - 1 - u; 270 -> u; 180 -> H - 1 - v; else -> v }
+        val x0 = minOf(sx(z.left, z.top), sx(z.right - 1, z.bottom - 1)).coerceIn(0, W - 2); val x1 = maxOf(sx(z.left, z.top), sx(z.right - 1, z.bottom - 1)).coerceIn(x0 + 2, W)
+        val y0 = minOf(sy(z.left, z.top), sy(z.right - 1, z.bottom - 1)).coerceIn(0, H - 2); val y1 = maxOf(sy(z.left, z.top), sy(z.right - 1, z.bottom - 1)).coerceIn(y0 + 2, H)
+        // Promedio de 2×2 (cada 2 px): quita el ruido del sensor
+        val ew = (x1 - x0) / 2; val eh = (y1 - y0) / 2; if (ew < 8 || eh < 8) return Vista(128f, 0f, 0f, 1f, System.currentTimeMillis())
+        val e = IntArray(ew * eh); val hist = IntArray(256); var suma = 0L; var quem = 0
+        for (j in 0 until eh) for (i in 0 until ew) {
+            val o = (y0 + 2 * j) * fila + (x0 + 2 * i) * paso
+            val a = buf.get(o).toInt() and 255; val b = buf.get(o + paso).toInt() and 255; val c = buf.get(o + fila).toInt() and 255; val d = buf.get(o + fila + paso).toInt() and 255
+            val m = (a + b + c + d) / 4; e[j * ew + i] = m; hist[m]++; suma += m; if (maxOf(maxOf(a, b), maxOf(c, d)) >= 250) quem++
+        }
+        val n = ew * eh
+        fun pct(h: IntArray, tot: Int, q: Float): Int { var acc = 0; val lim = (tot * q).toInt(); for (k in h.indices) { acc += h[k]; if (acc > lim) return k }; return h.size - 1 }
+        val cont = (pct(hist, n, .95f) - pct(hist, n, .05f)).toFloat()
+        // Bordes: el 1 % de los cambios más fuertes (a 4 px), comparado con el contraste
+        val hg = IntArray(256); var tg = 0
+        for (j in 0 until eh) for (i in 0 until ew) { val v = e[j * ew + i]
+            if (i + 2 < ew) { hg[kotlin.math.abs(e[j * ew + i + 2] - v)]++; tg++ }
+            if (j + 2 < eh) { hg[kotlin.math.abs(e[(j + 2) * ew + i] - v)]++; tg++ } }
+        val fuerte = pct(hg, tg, .99f).toFloat()
+        return Vista(suma.toFloat() / n, quem.toFloat() / n, cont, fuerte / (cont + 8f), System.currentTimeMillis())
     }
 
     /** Tocar enfoca en ese punto; pellizcar hace zoom. */
