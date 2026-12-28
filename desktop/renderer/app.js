@@ -540,6 +540,8 @@ async function loadPdf(buf, name) {
 function loadFile(buf, name) { return /\.pdf$/i.test(name) ? loadPdf(buf, name) : loadXls(buf, name); }
 function loadTable(name, head, data) {
   try {
+    // Cargar un archivo deja la fuente en Excel (los registros de los teléfonos ya no tocan esta lista)
+    if (S.src !== 'excel') { S.src = 'excel'; document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === 'excel')); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-excel')); }
     S.xls = { name, head, data };
     const opt = (sel, allowNone) => (allowNone ? '<option value="-1">— ninguna —</option>' : '') + head.map((x, i) => `<option value="${i}">${esc(x)}</option>`).join('');
     const pick = re => head.findIndex(x => re.test(x));
@@ -652,7 +654,8 @@ function appOpts() { const days = [...new Set(S.app.reg.map(r => regDay(r.t || 0
 function appList() { const dv = $('aDay').value, wv = $('aWho').value, ni = $('aNoImp').checked, bv = $('aBod').value, inB = r => { if (!bv) return true; const s = S.app.bodOf && S.app.bodOf.get(K(r.c)); return !!(s && s.has(bv)); };
   return S.app.reg.filter(r => (!dv || regDay(r.t || 0) === dv) && (!wv || (r.by || 'Sin nombre') === wv) && (!ni || !r.imp) && inB(r)).sort((a, b) => (b.t || 0) - (a.t || 0))
     .map(r => ({ c: r.c, d: r.d, loc: r.loc, q: r.q ?? '', by: r.by, n: Math.max(1, +r.n || 1), _nReg: Math.max(1, +r.n || 1), _reg: r._id })); }
-function appFilter() { const list = appList(), ni = $('aNoImp').checked;
+// Solo toca la lista si la fuente elegida son los registros: si cargaste un Excel, los registros no lo reemplazan
+function appFilter() { if (S.src !== 'app') return; const list = appList(), ni = $('aNoImp').checked;
   setItems(list); msg(`${list.length} registros${ni ? ' sin imprimir' : ''}.`, 'ok');
 }
 // Registros de la app en vivo: lo que registran los teléfonos aparece solo en la lista, sin quitar lo que ya marcaste o cambiaste
@@ -665,7 +668,7 @@ function appWatch(id) { if (S.app.unsubReg && S.app.watchFor === id && S.app.wat
       if (first) { first = false; res(true); return; }
       if (S.app.regFor === id) { try { appOpts(); if (S.src === 'app') appMerge(); } catch (e) { } }
     }, e => { appUnwatch(); if (first) { first = false; res(e instanceof Error ? e : new Error(String(e))); } }); }); }
-function appMerge() { const list = appList(), have = new Map(S.items.filter(i => i._reg).map(i => [i._reg, i])), keep = new Set(list.map(x => x._reg)); let nuevos = 0, cambio = false;
+function appMerge() { if (S.src !== 'app') return; const list = appList(), have = new Map(S.items.filter(i => i._reg).map(i => [i._reg, i])), keep = new Set(list.map(x => x._reg)); let nuevos = 0, cambio = false;
   const out = list.map(it => { const ex = have.get(it._reg);
     if (!ex) { nuevos++; return { sel: true, ...it, _fixN: true }; }
     for (const k of ['c', 'd', 'loc', 'q', 'by']) if (ex[k] !== it[k]) { ex[k] = it[k]; cambio = true; }
