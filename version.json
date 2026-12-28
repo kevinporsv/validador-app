@@ -1,6 +1,6 @@
 {
-  "versionCode": 113,
-  "versionName": "9.7.8",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.8/validador.apk",
-  "notas": "App 9.7.8 y PC 2.5.0: corregir datos del evento y un Auth = un evento"
+  "versionCode": 114,
+  "versionName": "9.7.9",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.7.9/validador.apk",
+  "notas": "App 9.7.9 y PC 2.5.1: Deshacer, Rehacer y Cancelar en el diseño, y botón atrás"
 }
