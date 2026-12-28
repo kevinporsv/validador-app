@@ -1,0 +1,4 @@
+240 imágenes, 748 ms por imagen (1 hilo)
+240 imágenes, 745 ms por imagen (1 hilo)
+240 imágenes, 750 ms por imagen (1 hilo)
+240 imágenes, 754 ms por imagen (1 hilo)
