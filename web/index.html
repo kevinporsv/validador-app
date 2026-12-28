@@ -401,8 +401,8 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <label for="rTypes">Tipos</label>
     <textarea id="rTypes" rows="6" spellcheck="false"></textarea>
     <div class="row" id="rChecks"></div>
-    <div class="row"><button type="button" class="pri" id="btnRules">Guardar reglas del inventario</button><label for="rPreset" class="hide">Preset</label><select id="rPreset" style="flex:0 1 240px"><option value="">Cargar preset…</option><option value="generico">Genérico</option><option value="moto">Repuestos de moto (Suzuki, Haojue, Keeway)</option></select></div>
-    <p class="small" id="rMsg"></p>
+    <div class="row"><button type="button" class="pri" id="btnRules">Guardar reglas del inventario</button><button type="button" id="rDiscard">Descartar cambios</button><label for="rPreset" class="hide">Preset</label><select id="rPreset" style="flex:0 1 240px"><option value="">Cargar preset…</option><option value="generico">Genérico</option><option value="moto">Repuestos de moto (Suzuki, Haojue, Keeway)</option></select></div>
+    <p class="small" id="rMsg"></p><div class="row hide" id="rUndoRow"><button type="button" id="rUndo">↶ Deshacer el último guardado</button><button type="button" id="rRedo" class="hide">↷ Rehacer</button></div>
   </div>
   <div class="card" style="margin-top:16px">
     <h3 style="font-size:18px">Equivalencias aprendidas</h3>
@@ -886,9 +886,10 @@ mark{background:#fde68a;color:#111827;border-radius:3px;padding:0 1px}
 </form></div>
 <div id="dsDlg" class="hide" role="dialog" aria-modal="true" aria-labelledby="dsTitle" style="position:fixed;inset:0;background:var(--bg);z-index:12;overflow:auto;padding:12px 14px 40px">
   <div style="max-width:620px;margin:0 auto;display:grid;gap:12px">
-    <div class="row" style="align-items:center"><h2 id="dsTitle" style="flex:1;margin:0;font-size:22px">Diseño de etiqueta</h2><button type="button" class="pri" id="dsClose">Listo</button></div>
-    <div style="background:#e2e8f0;border-radius:12px;padding:10px;position:sticky;top:0;z-index:2;box-shadow:0 4px 12px #0002"><canvas id="dsCv" style="width:100%;display:block;background:#fff;touch-action:none;image-rendering:pixelated;border-radius:4px"></canvas></div>
-    <p class="small" style="margin:0">Así sale impresa (blanco y negro, tamaño real de la etiqueta). Toca un elemento para seleccionarlo y arrástralo para moverlo.</p>
+    <div class="row" style="align-items:center"><h2 id="dsTitle" style="flex:1;margin:0;font-size:22px">Diseño de etiqueta</h2><button type="button" id="dsCancel">Cancelar</button><button type="button" class="pri" id="dsClose">Listo</button></div>
+    <div style="background:#e2e8f0;border-radius:12px;padding:10px;position:sticky;top:0;z-index:2;box-shadow:0 4px 12px #0002"><canvas id="dsCv" style="width:100%;display:block;background:#fff;touch-action:none;image-rendering:pixelated;border-radius:4px"></canvas>
+      <div class="row" style="margin-top:8px;gap:8px"><button type="button" id="dsUndo" style="flex:1" disabled>↶ Deshacer</button><button type="button" id="dsRedo" style="flex:1" disabled>↷ Rehacer</button></div></div>
+    <p class="small" style="margin:0">Así sale impresa (blanco y negro, tamaño real de la etiqueta). Toca un elemento para seleccionarlo; tócalo otra vez y arrástralo para moverlo. Listo guarda y lo pasa a los demás equipos; Cancelar lo deja como estaba al abrirlo.</p>
     <div class="row"><div style="flex:1 1 180px"><label for="dsTry">Probar con el código</label><input id="dsTry" autocomplete="off" autocapitalize="characters" placeholder="El último registrado"></div>
       <div style="flex:1 1 160px"><label for="dsTpl">Empezar de una plantilla</label><select id="dsTpl"><option value="">Elegir…</option><option value="lm">Código arriba + barra</option><option value="desc">Con descripción</option><option value="loc">Con ubicación</option><option value="big">Código grande</option></select></div></div>
     <div class="card" id="dsProps" style="margin:0;display:grid;gap:10px"></div>
@@ -994,7 +995,7 @@ async function saveInvRules(id,r){
   if(S.db) await S.db.doc(`inventarios/${id}/cfg/reglas`).set({id:'reglas',rules:r,t:Date.now(),by:who()}); else lsSet('rules:'+id,r);
   cliSet('/cfg/reglas',{id:'reglas',rules:r,t:Date.now(),de:who()});
 }
-function renderRules(){
+function renderRules(){ try{ rUndoUI(); }catch{}
   $('rTitle').textContent = S.meta?`Reglas de “${S.meta.nombre}”`:'Reglas de conversión';
   $('rPref').value = (S.rules.prefixes||[]).map(([a,b])=>`${a} → ${b}`).join('\n');
   $('rRegex').value = (S.rules.regex||[]).map(([a,b])=>`${a} → ${b}`).join('\n');
@@ -1028,8 +1029,14 @@ $('btnRules').onclick=async()=>{
   const badT=types.find(([a])=>{ try{ new RegExp(a); return false; }catch{ return true; } });
   if(badT) return $('rMsg').textContent=`El patrón de tipo “${badT[0]}” no es válido.`;
   const r={...S.rules,types,prefixes:parseLines($('rPref').value),regex:parseLines($('rRegex').value).map(([a,b])=>[a,b])}; RULE_FLAGS.forEach(([k])=>r[k]=$('rf_'+k).checked);
-  try{ await saveInvRules(S.cur,r); setRules(r); $('rMsg').textContent='Reglas guardadas para todo el equipo en este inventario.'; }catch(err){ $('rMsg').textContent='No se guardaron: '+err.message; }
+  const prev=JSON.parse(JSON.stringify(S.rules)), inv=S.cur;
+  try{ await saveInvRules(S.cur,r); setRules(r); S.rUndo={inv,prev,next:JSON.parse(JSON.stringify(S.rules)),done:false}; rUndoUI(); $('rMsg').textContent='Reglas guardadas para todo el equipo en este inventario.'; }catch(err){ $('rMsg').textContent='No se guardaron: '+err.message; }
 };
+function rUndoUI(){ const u=S.rUndo&&S.rUndo.inv===S.cur?S.rUndo:null; $('rUndoRow').classList.toggle('hide',!u); if(u){ $('rUndo').classList.toggle('hide',u.done); $('rRedo').classList.toggle('hide',!u.done); } }
+async function rUndoDo(back){ const u=S.rUndo; if(!u||u.inv!==S.cur) return; if(!await needPin()) return; const r=back?u.prev:u.next;
+  try{ await saveInvRules(S.cur,r); setRules(r); u.done=back; rUndoUI(); $('rMsg').textContent=back?'Se volvieron a poner las reglas de antes, para todo el equipo.':'Se volvieron a poner las reglas que guardaste.'; }catch(err){ $('rMsg').textContent='No se pudo: '+err.message; } }
+$('rUndo').onclick=()=>rUndoDo(true); $('rRedo').onclick=()=>rUndoDo(false);
+$('rDiscard').onclick=()=>{ renderRules(); $('rMsg').textContent='Se descartaron los cambios sin guardar: quedan las reglas guardadas del inventario.'; };
 $('rPreset').onchange=e=>{ const v=e.target.value; e.target.value=''; if(!v) return; setRules(E.PRESETS[v]); $('rMsg').textContent='Preset cargado. Revisa y toca “Guardar reglas del inventario” para aplicarlo.'; };
 
 /* ---------- navegación ---------- */
@@ -2753,6 +2760,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.7.9','Diseño de etiqueta: Deshacer, Rehacer y Cancelar. Listo guarda y pasa el diseño a los demás equipos; Cancelar lo deja como estaba al abrirlo. Para mover un elemento con el dedo, tócalo primero y después arrástralo, y ya no se sale de la etiqueta. El botón atrás del teléfono cierra lo que esté abierto (diseño, avisos, Sesión) en vez de salir de la app. Reglas: Descartar cambios y Deshacer el último guardado.'],
   ['9.7.8','Sesión › Corregir datos del evento: designator y tienda se corrigen para todos los equipos; si cambias el Auth o el CCode, la app pasa todo el evento a la llave correcta sin borrar lo de antes. Un Auth que ya tiene evento avisa «la clave no corresponde» y no crea otro. Se quitó «Deshacer el cambio de nombres».'],
   ['9.7.7','Botón «Nuevo evento» en el inicio de sesión para escribir designator, tienda, Auth, CCode y nombre de un evento nuevo. La entrada normal pide solo Auth, CCode y nombre. Ya no se puede usar la app sin iniciar sesión, y se quitó el aviso para pasar los nombres (Deshacer sigue en Sesión).'],
   ['9.7.6','Al iniciar sesión se escribe el nombre de quien usa el teléfono (con un botón para el último), y en Sesión › Cambiar de persona se cambia sin volver a escribir el Auth. El nombre queda en registros, conteos, recuentos, cambios, borrados, impresiones, bases, reglas, tamaños y diseños. Historial de la PC muestra la persona y el equipo aparte.'],
@@ -3432,7 +3440,15 @@ const DS_TPL={
   big:{name:'Código grande',els:[{t:'text',f:'c',x:1,y:1.5,w:48,pt:18,b:1,al:'c',lines:1,fit:1},{t:'bar',f:'c',x:1,y:10,w:48,h:12,al:'c'}]}
 };
 S.ds=lsGet('design',null)||JSON.parse(JSON.stringify(DS_TPL.lm.els)); S.dsSel=-1; S.dsImg=new Map();
-const dsSave=()=>lsSet('design',S.ds);
+// Historial para Deshacer / Rehacer. Los cambios seguidos en menos de 0.7 s (una barra que se desliza) cuentan como uno.
+// Mientras el editor está abierto el diseño no se pasa a los demás equipos: se pasa con Listo, y Cancelar lo deja como estaba.
+S.dsU=[]; S.dsR=[]; S.dsEditing=false; S.dsBase=null; S.dsBaseOpt=null; let dsLast=null, dsLastT=0;
+const dsSnap=()=>JSON.stringify((S.ds||[]).map(({_bb,...e})=>e));
+function dsUndoUI(){ const u=$('dsUndo'), r=$('dsRedo'); if(u) u.disabled=!S.dsU.length; if(r) r.disabled=!S.dsR.length; }
+function dsTrack(){ const s2=dsSnap(); if(dsLast!==null&&s2!==dsLast){ if(Date.now()-dsLastT>700){ S.dsU.push(dsLast); if(S.dsU.length>100) S.dsU.shift(); } S.dsR=[]; dsLastT=Date.now(); } dsLast=s2; dsUndoUI(); }
+const dsSave=()=>{ dsTrack(); lsSet('design',S.ds); };
+function dsSet(snap){ S.ds=JSON.parse(snap); S.dsSel=-1; dsLast=dsSnap(); dsLastT=0; lsSet('design',S.ds); dsPreload().then(dsDraw); dsDraw(); dsUndoUI(); }
+function dsUndoRedo(back){ const from=back?S.dsU:S.dsR, to=back?S.dsR:S.dsU; if(!from.length) return; to.push(dsSnap()); dsSet(from.pop()); }
 function dsLoadImg(src){ return new Promise(r=>{ if(S.dsImg.has(src)&&S.dsImg.get(src).complete) return r(); const im=new Image(); im.onload=()=>r(); im.onerror=()=>r(); im.src=src; S.dsImg.set(src,im); }); }
 async function dsPreload(){ await Promise.all(S.ds.filter(e=>e.t==='img'&&e.src).map(e=>dsLoadImg(e.src))); }
 function dsVal(e,it){ if(e.f==='fix') return e.txt||'';
@@ -3523,8 +3539,28 @@ function dsAdd(t,f){ const c=prCfg(), W=+c.w||50; let e;
   if(t==='line') e={t,x:1,y:+c.h/2||12,w:W-2,lw:0.3};
   if(t==='box') e={t,x:0.5,y:0.5,w:W-1,h:(+c.h||25)-1,lw:0.3};
   S.ds.push(e); S.dsSel=S.ds.length-1; dsSave(); dsDraw(); }
-function dsOpen(){ $('dsDlg').classList.remove('hide'); $('dsUse').checked=prCfg().opt==='design'; dsPreload().then(dsDraw); dsDraw(); }
-$('dsOpen').onclick=dsOpen; $('dsClose').onclick=()=>{ $('dsDlg').classList.add('hide'); };
+function dsOpen(){ S.dsBase=dsSnap(); S.dsBaseOpt=lsGet('printer',{}).opt||null; S.dsEditing=true; lsSet('dsEditBase',1); S.dsU=[]; S.dsR=[]; dsLast=S.dsBase; dsLastT=0; S.dsSel=-1; EV.dsHeld=null; dsUndoUI();
+  $('dsDlg').classList.remove('hide'); $('dsUse').checked=prCfg().opt==='design'; dsPreload().then(dsDraw); dsDraw(); }
+const dsChanged=()=>S.dsEditing&&(dsSnap()!==S.dsBase||(lsGet('printer',{}).opt||null)!==S.dsBaseOpt);
+function dsEnd(){ S.dsEditing=false; S.dsBase=null; S.dsSel=-1; S.dsU=[]; S.dsR=[]; try{ localStorage.removeItem('dsEditBase'); }catch{} $('dsDlg').classList.add('hide'); }
+function dsDone(){ const ch=dsChanged(), held=EV.dsHeld; dsEnd(); EV.dsHeld=null; if(!ch) return;
+  try{ window.evOnSet&&window.evOnSet('printer'); }catch{} status(evOn()?`Diseño guardado y pasado a los demás equipos.${held?' Otro equipo lo había cambiado mientras editabas: quedó el tuyo.':''}`:'Diseño guardado.','ok'); }
+function dsCancelNow(){ const base=S.dsBase, opt=S.dsBaseOpt, held=EV.dsHeld; S.ds=JSON.parse(base); lsSet('design',S.ds);
+  const c=lsGet('printer',{}); if((c.opt||null)!==opt){ if(opt) c.opt=opt; else delete c.opt; lsSet('printer',c); try{ $('prOpt').value=c.opt||PR_DEF.opt; prAcrossUI(); }catch{} }
+  dsEnd(); EV.dsHeld=null; if(held){ EV.tSeen.diseno=0; const ch=evApply('diseno',held); if(ch.length) status(`Se descartaron tus cambios. Otro equipo había cambiado el diseño mientras editabas: ya tienes el suyo.`,'ok'); else status('Se descartaron los cambios: el diseño quedó como estaba.','ok'); }
+  else status('Se descartaron los cambios: el diseño quedó como estaba.','ok'); dsOptLabel(); }
+async function dsCancel(){ if(!dsChanged()) return dsEnd(); if(await ask('¿Descartar los cambios que hiciste ahora? El diseño vuelve a como estaba al abrirlo, aquí y en los demás equipos.','Descartar','Seguir editando')) dsCancelNow(); }
+async function dsBack(){ if(!dsChanged()) return dsEnd(); if(await ask('Tienes cambios en el diseño. ¿Guardarlos y salir? Para no guardarlos, usa Cancelar.','Guardar y salir','Seguir editando')) dsDone(); }
+// Botón atrás de Android (y Esc en la PC): cierra lo que esté abierto encima, sin perder nada. Devuelve true si hizo algo.
+window.appBack=()=>{ const vis=id=>{ const el=$(id); return !!el&&!el.classList.contains('hide'); };
+  if(vis('dlg')){ $('dlgNo').click(); return true; } if(vis('pinDlg')){ $('pinNo').click(); return true; } if(vis('txtDlg')){ $('txtNo').click(); return true; }
+  if(vis('bcDlg')){ $('bcClose').click(); return true; } if(vis('evEdit')){ $('eeCancel').click(); return true; } if(vis('sesSheet')){ $('sesClose').click(); return true; }
+  if(vis('dsDlg')){ dsBack(); return true; } if(vis('login')) return false;
+  if(/^mas\/./.test(location.hash.slice(1))){ location.hash='#mas'; return true; } return false; };
+addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&window.appBack()) ev.preventDefault(); });
+$('dsOpen').onclick=dsOpen; $('dsClose').onclick=dsDone; $('dsCancel').onclick=dsCancel; $('dsUndo').onclick=()=>dsUndoRedo(true); $('dsRedo').onclick=()=>dsUndoRedo(false);
+addEventListener('keydown',ev=>{ if($('dsDlg').classList.contains('hide')||!(ev.ctrlKey||ev.metaKey)||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')) return; const k=ev.key.toLowerCase();
+  if(k==='z'){ ev.preventDefault(); dsUndoRedo(!ev.shiftKey); } else if(k==='y'){ ev.preventDefault(); dsUndoRedo(false); } });
 $('dsTry').oninput=dsDraw;
 $('dsAddBtns').onclick=e=>{ const b=e.target.closest('[data-add]'); if(!b) return; const [t,f]=b.dataset.add.split(':'); if(t==='img') return $('dsImgIn').click(); dsAdd(t,f); };
 $('dsImgIn').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const rd=new FileReader();
@@ -3541,9 +3577,10 @@ $('dsTest').onclick=async()=>{ if(prCfg().lang!=='zpl') return status('El diseñ
 (()=>{ const cv=$('dsCv'); let drag=null;
   const pt=ev=>{ const r=cv.getBoundingClientRect(), k=cv._k||1, sx=cv.width/r.width; return [(ev.clientX-r.left)*sx/k,(ev.clientY-r.top)*sx/k]; };
   cv.addEventListener('pointerdown',ev=>{ const [px,py]=pt(ev); let hit=-1; for(let i=S.ds.length-1;i>=0;i--){ const b=S.ds[i]._bb; if(b&&px>=b[0]-4&&px<=b[0]+b[2]+4&&py>=b[1]-4&&py<=b[1]+b[3]+4){ hit=i; break; } }
-    S.dsSel=hit; if(hit>=0){ const e=S.ds[hit]; drag={px,py,x:+e.x,y:+e.y}; cv.setPointerCapture(ev.pointerId); } dsDraw(); });
+    const was=S.dsSel; S.dsSel=hit; if(hit>=0&&(hit===was||ev.pointerType==='mouse')){ const e=S.ds[hit], b=e._bb||[0,0,0,0]; drag={px,py,x:+e.x,y:+e.y,bw:b[2],bh:b[3],ox:b[0],oy:b[1]}; try{ cv.setPointerCapture(ev.pointerId); }catch{} } dsDraw(); });
   cv.addEventListener('pointermove',ev=>{ if(!drag) return; const e=S.ds[S.dsSel]; if(!e) return; const [px,py]=pt(ev), dpm=prCfg().dpi/25.4;
-    e.x=Math.round((drag.x+(px-drag.px)/dpm)*10)/10; e.y=Math.round((drag.y+(py-drag.py)/dpm)*10)/10; dsDraw(); });
+    const c=prCfg(), W=(+c.w||50)*dpm, H=(+c.h||25)*dpm, mx=Math.min(Math.max(px-drag.px,-drag.ox),W-drag.ox-drag.bw), my=Math.min(Math.max(py-drag.py,-drag.oy),H-drag.oy-drag.bh);
+    e.x=Math.round((drag.x+(drag.bw>W?px-drag.px:mx)/dpm)*10)/10; e.y=Math.round((drag.y+(drag.bh>H?py-drag.py:my)/dpm)*10)/10; dsDraw(); });
   const end=()=>{ if(drag){ drag=null; dsSave(); } }; cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end); })();
 // ===== Ajustes del evento: el mismo diseño y configuración en los teléfonos y la PC con la misma sesión (Auth y CCode) =====
 // Viven en la nube del evento: inventarios/_pc/ajustes/{diseno,etiqueta,telefono,sesion}. La base de cada bodega no se comparte.
@@ -3580,7 +3617,7 @@ const evStrip=els=>(els||[]).map(({_bb,...e})=>{ const o={...e}; delete o.rot; d
 function evLocal(){ const c=prCfg(), tel={};
   EV_TEL.forEach(k=>{ if(EV_PR.includes(k)){ if(c[k]!==undefined) tel[k]=c[k]; } else tel[k]=lsGet(k,EV_TEL_DEF[k]); });
   const prn=evPrnOn()&&c.conn==='tcp'&&c.ip?Object.fromEntries(EV_PRN.map(k=>[k,c[k]??null])):null;
-  const dis=c.opt!=='design'&&OPT_NAME[c.opt]?{els:JSON.stringify(presetEls(c.opt,c)),usar:true,opt:c.opt}:{els:JSON.stringify((S.ds||[]).map(({_bb,...e})=>e)),usar:c.opt==='design',opt:'design'};
+  const co=S.dsEditing?{...c,opt:S.dsBaseOpt||PR_DEF.opt}:c, dis=co.opt!=='design'&&OPT_NAME[co.opt]?{els:JSON.stringify(presetEls(co.opt,co)),usar:true,opt:co.opt}:{els:S.dsEditing?S.dsBase:JSON.stringify((S.ds||[]).map(({_bb,...e})=>e)),usar:co.opt==='design',opt:'design'};
   const etq={w:+c.w||50,h:+c.h||25}, have=EV.have&&EV.have.get('etiqueta');
   for(const k of EV_ETQ){ const v=c.conn==='tcp'&&!EN_PC?(k==='head'?(c.head??104):k==='fill'?c.fill!==false:(c[k]??null)):(have?have[k]??null:null); if(v!=null) etq[k]=v; }
   return { diseno:dis, etiqueta:etq, telefono:tel, impresora:prn }; }
@@ -3599,7 +3636,7 @@ async function evPush(which,force){ if(!evOn()||EV.applying) return 0; const L=e
 window.evOnSet=k=>{ const s=EV_KEYS[k]; if(!s||EV.applying||!evOn()) return; s.forEach(x=>EV.dirty.add(x)); clearTimeout(EV.t);
   EV.t=setTimeout(()=>{ const w=[...EV.dirty]; EV.dirty.clear(); evPush(w); },1200); };
 // Aplica lo que llegó de otro teléfono o de la PC. Devuelve qué cambió (para avisar).
-function evApply(id,d){ if(!d||d.dev===EV.dev) return []; const ch=[]; EV.applying=true;
+function evApply(id,d){ if(!d||d.dev===EV.dev) return []; if(id==='diseno'&&S.dsEditing){ EV.dsHeld=d; return []; } const ch=[]; EV.applying=true;
   try{
     if(id==='diseno'&&d.opt&&d.opt!=='design'&&OPT_NAME[d.opt]){ const c=lsGet('printer',{});
       if(c.opt!==d.opt){ c.opt=d.opt; lsSet('printer',c); try{ $('prOpt').value=c.opt; $('dsUse').checked=false; prAcrossUI(); }catch{} ch.push('el diseño “'+OPT_NAME[d.opt]+'”'); } }
@@ -3641,6 +3678,7 @@ async function evStart(){ if(EV.unsub||!evOn()) return;
   // Lo que todavía no está en la nube del evento lo pone este teléfono (la PC solo lo toma).
   try{ const col=S.db.collection(evPath()); const sn=await (col.getServer?col.getServer():col.get()); const ids=new Set(sn.docs.map(x=>x.id));
     if(!EV_SEC.some(k=>EV.tSeen[k])) evMark();
+    if(lsGet('dsEditBase',null)&&!S.dsEditing){ try{ localStorage.removeItem('dsEditBase'); }catch{} await evPush(['diseno'],true); }
     await tamSync(sn.docs.find(x=>x.id==='tamanos')?.data()||null);
     if(NATIVE&&!EN_PC){ const L0=evLocal(), miss=EV_SEC.filter(k=>!ids.has(k)&&L0[k]!=null); if(miss.length) await evPush(miss,true); }
     if(!ids.has('sesion')&&lsGet('cliente','')) await S.db.doc(evPath('sesion')).set({cliente:lsGet('cliente',''),tienda:lsGet('tienda','')||'',t:Date.now(),de:lsGet('who','')||''});

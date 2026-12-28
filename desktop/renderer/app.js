@@ -1073,7 +1073,7 @@ async function pdfPrueba(zpl, c) {
 
 // ---------------- pestañas y fuentes ----------------
 function showTab(t, vista) { if (!/…$/.test($('msg').textContent)) $('msg').classList.remove('on'); if (t === 'movil') { vista = vista || S.vista || 'validar'; S.vista = vista; } document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t && (!b.dataset.vista || b.dataset.vista === vista))); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : ''; document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
-  if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') dDraw(); if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
+  if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') { if (!S.dTabOn) { S.dBase = {}; try { lastSnap = snapOf(); } catch (e) { } } dDraw(); } S.dTabOn = t === 'diseno'; if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
 function setSrc(s) { S.src = s; document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
@@ -1240,7 +1240,8 @@ const selIdx = () => (S.msel.size ? [...S.msel] : (S.sel >= 0 ? [S.sel] : [])).f
 // deshacer / rehacer (por diseño)
 S.undo = []; S.redo = []; let lastSnap = null;
 const snapOf = () => JSON.stringify(cur().els, (k, v) => (k === '_bb' || k === '_hid') ? undefined : v);
-function trackUndo() { const s2 = snapOf(); if (lastSnap !== null && s2 !== lastSnap) { S.undo.push(lastSnap); if (S.undo.length > 100) S.undo.shift(); S.redo = []; } lastSnap = s2; }
+S.dBase = {}; // cómo estaba cada diseño al abrir la pestaña Diseño (para Descartar cambios)
+function trackUndo() { const s2 = snapOf(); if (lastSnap !== null && s2 !== lastSnap && !(S.edit in S.dBase)) S.dBase[S.edit] = lastSnap; if (lastSnap !== null && s2 !== lastSnap) { S.undo.push(lastSnap); if (S.undo.length > 100) S.undo.shift(); S.redo = []; } lastSnap = s2; }
 function undoRedo(back) { const from = back ? S.undo : S.redo, to = back ? S.redo : S.undo; if (!from.length) return msg(back ? 'Nada que deshacer.' : 'Nada que rehacer.'); to.push(snapOf()); cur().els = JSON.parse(from.pop()); lastSnap = snapOf(); S.sel = -1; S.msel.clear(); save(true); dDraw(); }
 // alinear y repartir
 function alignTool(t) {
@@ -1256,7 +1257,9 @@ function alignTool(t) {
     const k = t === 'dist-h' ? 1 : 2, sz = t === 'dist-h' ? 3 : 4, s2 = [...boxes].sort((a, b) => a[k] - b[k]), tot = s2.reduce((a, b) => a + b[sz], 0), span = (s2[s2.length - 1][k] + s2[s2.length - 1][sz]) - s2[0][k], gap = (span - tot) / (s2.length - 1);
     let p = s2[0][k]; for (const b of s2) { const e = d.els[b[0]]; if (k === 1) e.x = r(p + (e.x - b[1])); else e.y = r(p + (e.y - b[2])); p += b[sz] + gap; } }
   save(); dDraw(); }
-$('dTools').onclick = ev => { const b = ev.target.closest('[data-tool]'); if (!b) return; const t = b.dataset.tool; if (t === 'undo') return undoRedo(true); if (t === 'redo') return undoRedo(false); alignTool(t); };
+function dDiscard() { const base = S.dBase[S.edit]; if (base == null || base === snapOf()) return msg('No hay cambios que descartar.');
+  S.undo.push(snapOf()); if (S.undo.length > 100) S.undo.shift(); S.redo = []; cur().els = JSON.parse(base); lastSnap = snapOf(); delete S.dBase[S.edit]; S.sel = -1; S.msel.clear(); save(true); dDraw(); msg('Se descartaron los cambios: el diseño quedó como al abrir Diseño. Deshacer los recupera.', 'ok'); }
+$('dTools').onclick = ev => { const b = ev.target.closest('[data-tool]'); if (!b) return; const t = b.dataset.tool; if (t === 'undo') return undoRedo(true); if (t === 'redo') return undoRedo(false); if (t === 'discard') return dDiscard(); alignTool(t); };
 document.addEventListener('keydown', ev => { if ($('t-diseno').classList.contains('hide') || !ev.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
   if (ev.key.toLowerCase() === 'z') { ev.preventDefault(); undoRedo(!ev.shiftKey); } if (ev.key.toLowerCase() === 'y') { ev.preventDefault(); undoRedo(false); } });
 $('dZoom').oninput = () => { S.zoomSet = true; dDraw(); }; $('dGrid').onchange = dDraw; $('dTry').onchange = dDraw;
