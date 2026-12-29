@@ -2867,6 +2867,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.8','En Buscar, al tocar un resultado se ve la barra del código, y los botones quedan ordenados (Validar y Copiar a todo el ancho)'],
   ['9.8.7','Corregido: al volver a abrir la cámara se podía registrar la etiqueta anterior (el lector de texto usaba una imagen de antes). Además, la cámara solo lee las barras que están dentro del marco'],
   ['9.8.6','En Validar y en Buscar puedes elegir cuántas etiquetas imprimir de ese código (− 1 +), para Imprimir o Añadir a la lista'],
   ['9.8.5','Código arriba + barra sale igual desde el teléfono que desde la PC (misma posición del código y de la barra). Con Mi diseño, el ajuste de subir o bajar se aplicaba dos veces: ya no'],
@@ -3258,7 +3259,9 @@ $('bqList').onclick=async e=>{ if(e.target.closest('.pqty')) return; const card=
     return; }
   card.parentElement.querySelectorAll('.bqAct').forEach(x=>{ if(x!==card.querySelector('.bqAct')) x.classList.add('hide'); });
   const box=card.querySelector('.bqAct'); const lab=S.last&&S.last.status==='none'&&S.last.input?S.last.input:'';
-  box.innerHTML=`${lab?`<button type="button" class="pri" data-ba="lab" style="grid-column:1/-1">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val">Validar este código</button>${prReady()?`<div style="grid-column:1/-1">${pqtyHTML(1)}</div><button type="button" data-ba="add">+ Añadir a la lista</button><button type="button" class="dark" data-ba="pr">${S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir'}</button>`:''}<button type="button" data-ba="copy">Copiar</button>`;
+  box.innerHTML=`<div class="bc" style="grid-column:1/-1"><svg class="bqSvg"></svg></div>${lab?`<button type="button" class="pri" data-ba="lab" style="grid-column:1/-1">Es la pieza de la etiqueta ${esc(lab)}</button>`:''}<button type="button" class="${lab?'':'pri'}" data-ba="val" style="grid-column:1/-1">Validar este código</button>${prReady()?`<div style="grid-column:1/-1">${pqtyHTML(1)}</div><button type="button" data-ba="add">+ Añadir a la lista</button><button type="button" class="dark" data-ba="pr">${S.pq.length?`Imprimir (${S.pq.length+1})`:'Imprimir'}</button>`:''}<button type="button" data-ba="copy" style="grid-column:1/-1">Copiar</button>`;
+  // La barra del código, como en Validar
+  { const svg=box.querySelector('.bqSvg'); try{ if(window.JsBarcode) JsBarcode(svg,r.c,{format:'CODE128',width:2,height:70,fontSize:16,margin:6}); else throw 0; }catch{ svg.parentElement.remove(); } }
   box.classList.toggle('hide'); };
 
 // Teclado abierto: se esconde la barra de abajo y lo que se escribe queda arriba, a la vista
