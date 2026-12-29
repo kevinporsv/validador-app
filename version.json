@@ -1,6 +1,6 @@
 {
-  "versionCode": 122,
-  "versionName": "9.8.7",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.7/validador.apk",
-  "notas": "PC 2.5.16: incluye la pantalla del teléfono 9.8.7"
+  "versionCode": 123,
+  "versionName": "9.8.8",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.8/validador.apk",
+  "notas": "App 9.8.8 y PC 2.5.17: barra del código en Buscar y botones ordenados"
 }
