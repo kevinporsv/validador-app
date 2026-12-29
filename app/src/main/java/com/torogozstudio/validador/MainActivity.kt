@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
     private val principal = Handler(Looper.getMainLooper())
     private var nTotal = 0; private var nOk = 0; private var nWarn = 0; private var nBad = 0
     @Volatile private var ultimaDeteccion = 0L
+    private var avisoFuera = 0L
     /** Cómo se ve la etiqueta en el marco, para dar un consejo concreto (se mide unas 2 veces por segundo) */
     private class Vista(val brillo: Float, val quemado: Float, val contraste: Float, val nitidez: Float, val t: Long)
     @Volatile private var aspecto: Vista? = null
@@ -612,8 +613,14 @@ class MainActivity : AppCompatActivity() {
 
         lectorBarras.process(imagen)
             .addOnSuccessListener { lista ->
-                // Si hay varias barras en la imagen, se queda con la más cercana al centro
-                val validas = lista.filter { !it.rawValue.isNullOrBlank() }
+                // Solo cuentan las barras dentro del marco: una etiqueta de al lado no se lee por error
+                // (si no hay ninguna dentro, se sigue leyendo el texto de la etiqueta). Si hay varias, la más cercana al centro
+                val todas = lista.filter { !it.rawValue.isNullOrBlank() }
+                val validas = todas.filter { marco.dentro(it.boundingBox) }
+                if (validas.isEmpty() && todas.any { esCodigo(it) }) {
+                    val ahora = System.currentTimeMillis()
+                    if (ahora - avisoFuera > 4000) { avisoFuera = ahora; ponerEstado("Hay una barra fuera del marco: no se lee. Pon dentro del marco la etiqueta que quieres validar", "info") }
+                }
                 val b = validas.filter { esCodigo(it) }.minByOrNull { bc ->
                     val r = bc.boundingBox ?: return@minByOrNull Float.MAX_VALUE
                     val dx = r.exactCenterX() - ancho / 2f
