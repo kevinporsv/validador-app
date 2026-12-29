@@ -515,7 +515,7 @@ class MainActivity : AppCompatActivity() {
         if (ver) {
             panel.visibility = View.VISIBLE
             ultimaDeteccion = System.currentTimeMillis()
-            ultimoValor = ""; ultimoVisto = 0L
+            ultimoValor = ""; ultimoVisto = 0L; candidato = ""; candidatoTiempo = 0L
             fino.reiniciar()
             ponerEstado("Apunta a la barra dentro del marco", "info")
             principal.removeCallbacks(vigilante); principal.postDelayed(vigilante, 2000)
@@ -527,6 +527,7 @@ class MainActivity : AppCompatActivity() {
             linterna = false
             btnLuz.text = "Linterna"
             principal.removeCallbacks(vigilante)
+            fino.parar(); candidato = ""
             pista.visibility = View.GONE
             panel.visibility = View.GONE
             web.visibility = View.VISIBLE

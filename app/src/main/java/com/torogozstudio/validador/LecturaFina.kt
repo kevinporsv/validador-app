@@ -74,8 +74,12 @@ class LecturaFina(ctx: Context) {
     fun borrar() { listo = false; hilo.execute { lector?.close(); lector = null; CATALOGO.keys.forEach { modelos.borrar(it) } } }
     fun cerrar() { listo = false; hilo.execute { lector?.close(); lector = null }; hilo.shutdown() }
 
-    /** Se abrió la cámara */
-    fun reiniciar() { estado(); vacias = 0; desde = System.currentTimeMillis() + PRIMERA }
+    /** Cada vez que se abre o se cierra la cámara: lo de antes no sirve (otra etiqueta) */
+    @Volatile private var sesion = 0
+    /** Se abrió la cámara: se olvidan los cuadros juntados y lo que se estaba leyendo de la vez anterior */
+    fun reiniciar() { estado(); sesion++; soltar(); vacias = 0; desde = System.currentTimeMillis() + PRIMERA }
+    /** Se cerró la cámara */
+    fun parar() { sesion++; soltar() }
     fun esperar(ms: Long) { desde = maxOf(desde, System.currentTimeMillis() + ms) }
 
     /** Llega cada cuadro de la cámara. zona: el marco de lectura en la imagen derecha. */
@@ -87,7 +91,7 @@ class LecturaFina(ctx: Context) {
             val n = nitidez(proxy)
             if (mejor == null || n > mejorNitidez) { mejor = proxy.toBitmap(); mejorNitidez = n }
             if (++juntados < CUADROS) return
-            val b = mejor!!; val giro = proxy.imageInfo.rotationDegrees; val m = pedido
+            val b = mejor!!; val giro = proxy.imageInfo.rotationDegrees; val m = pedido; val ses = sesion
             soltar(); ocupado.set(true)
             hilo.execute {
                 try {
@@ -97,7 +101,8 @@ class LecturaFina(ctx: Context) {
                     if (r.getJSONArray("lines").length() == 0) vacias++ else vacias = 0
                     // Si no hay texto a la vista, mira cada vez menos seguido para no gastar batería
                     desde = maxOf(desde, System.currentTimeMillis() + minOf(6000L, 1500L + 1500L * vacias))
-                    responder(r.put("src", "vivo").put("manual", m))
+                    // Si la cámara se cerró o se volvió a abrir mientras se leía, esta lectura es de otra etiqueta: no se usa
+                    if (ses == sesion) responder(r.put("src", "vivo").put("manual", m))
                 } catch (e: Throwable) { falla(e) } finally { ocupado.set(false) }
             }
         } catch (e: Throwable) { soltar(); falla(e) }
