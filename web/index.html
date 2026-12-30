@@ -1488,8 +1488,9 @@ async function moveLoc(old){
 }
 function regView(){
   const q=E.foldTxt($('regq').value).trim(); const f=$('regf').value, dd=$('regd').value, ww=$('regw').value;
+  const yo=staffOn()?normNom(who()):null; // el personal solo ve lo que registró; los supervisores ven todo
   return [...S.reg.values()].sort((a,b)=>b.t-a.t).filter(e=>{
-    if(dd && dayKey(e.t)!==dd) return false; if(ww && (e.by||'Sin nombre')!==ww) return false;
+    if(dd && dayKey(e.t)!==dd) return false; if(yo!==null){ if(normNom(e.by)!==yo) return false; } else if(ww && (e.by||'Sin nombre')!==ww) return false;
     if(f==='pend'){ if(e.imp||e.st==='nc') return false; } else if(f==='nover'){ if(!e.imp||e.ver) return false; } else if(f==='ver'){ if(!e.ver) return false; } else if(f==='manual'){ if(!(e.st==='manual'||e.st==='multi')) return false; } else if(f && e.st!==f) return false;
     return !q || E.foldTxt(`${e.c} ${e.d} ${e.loc} ${e.lab} ${e.by||''} ${e.ty||''}`).includes(q);
   });
@@ -1498,7 +1499,7 @@ function regFill(){ const days=new Map(), ws=new Map(); for(const e of S.reg.val
   const today=dayKey(Date.now()), yest=dayKey(Date.now()-864e5);
   const fill=(id,first,opts)=>{ const el=$(id), v=el.value, h=`<option value="">${first}</option>`+opts.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join(''); if(el.dataset.h!==h){ el.innerHTML=h; el.dataset.h=h; el.value=opts.some(o=>o[0]===v)?v:''; } };
   fill('regd','Todos',[...days].sort((a,b)=>a[0]<b[0]?1:-1).map(([k,c])=>[k,(k===today?'Hoy':k===yest?'Ayer':dayLbl(k))+` (${c.toLocaleString('es')})`]));
-  fill('regw','Todos',[...ws].sort((a,b)=>b[1]-a[1]).map(([k,c])=>[k,`${k} (${c.toLocaleString('es')})`])); }
+  fill('regw','Todos',[...ws].sort((a,b)=>b[1]-a[1]).map(([k,c])=>[k,`${k} (${c.toLocaleString('es')})`])); $('regw').parentElement.classList.toggle('hide',staffOn()); }
 const regReset=()=>{ S.regPage=1; renderReg(); };
 $('regq').oninput=regReset; $('regf').onchange=regReset; $('regd').onchange=regReset; $('regw').onchange=regReset;
 const regGo=e=>{ const b=e.target.closest('[data-pg]'); if(!b||b.disabled) return; S.regPage=+b.dataset.pg; renderReg(); $('regPgTop').scrollIntoView({block:'start',behavior:'smooth'}); };
@@ -2903,6 +2904,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.25','En Registro, el personal solo ve lo que registró; los supervisores ven a todos'],
   ['9.8.24','Todos los listados con páginas (antes se cortaban): registro, por confirmar, pendientes, variaciones, recuento, equipo, búsqueda, bases, usuarios, historial y más'],
   ['9.8.23','Usuarios agrupados por bodega'],
   ['9.8.22','Más › Usuarios (solo supervisores): quién usa cada equipo, qué base tiene y cambiarle la base'],
@@ -3214,7 +3216,7 @@ const normNom=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').t
 function esSup(){ const l=lsGet('supList',[])||[]; const w=normNom(lsGet('who','')); return !!w&&l.includes(w); }
 function staffOn(){ return !EN_PC&&!!window.TEAM&&!esSup(); }
 function soloOn(){ return !EN_PC&&(lsGet('soloVal',false)||staffOn()); }
-let supUnsub=null; function supSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:{}; lsSet('supList',Array.isArray(d.sup)?d.sup:[]); soloApply(); soloGuard(); }
+let supUnsub=null; function supSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:{}; lsSet('supList',Array.isArray(d.sup)?d.sup:[]); soloApply(); soloGuard(); try{ renderReg(); }catch{} }
 // Un supervisor puede cambiarle el inventario a este teléfono desde la PC (Usuarios)
 let cambioOn=false; function cambioSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:null; if(!d||!d.id||!(d.t>(+lsGet('cambioT',0)||0))) return; lsSet('cambioT',d.t);
   if(d.id===S.cur) return; if(!(S.invs||[]).some(i=>i.id===d.id)) return status(`${d.por||'El supervisor'} quiso cambiarte a “${d.nombre||d.id}”, pero ese inventario no está en este teléfono.`,'bad');
@@ -3488,7 +3490,7 @@ $('sesSwitch').onclick=()=>{ sesCloseSheet(); lgShow(); };
 $('lgWhoLast').onclick=()=>{ $('lgWho').value=String(lsGet('who','')||'').trim(); $('lgWhoLast').classList.add('hide'); };
 // Quién usa el teléfono: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth.
 // Lo ya registrado se queda con el nombre que tenía.
-function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); setTimeout(()=>presUp(true),0); soloApply(); soloGuard(); $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
+function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); setTimeout(()=>presUp(true),0); soloApply(); soloGuard(); try{ renderReg(); }catch{} $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
   if(EN_PC) try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:v}},'*'); }catch{} }
 async function askWho(force){ for(let i=0;i<20;i++){ const v=(await askText(force?'¿Quién usa este teléfono?':'Cambiar de persona',force?'Escribe tu nombre. Queda en todo lo que registres, cuentes e imprimas.':'Escribe el nombre de quien va a usar el teléfono. Lo ya registrado se queda con el nombre que tenía.',force?'':'',true)||'').trim(); if(v){ setWho(v); status(`Ahora se registra como ${v}.`,'ok'); return v; } if(!force) return null; } return null; }
 $('sesWho').onclick=()=>{ sesCloseSheet(); askWho(false); };
