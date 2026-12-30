@@ -275,13 +275,13 @@ button{overflow-wrap:break-word}
 #dTry{width:260px}
 /* Historial: columnas medidas; los botones pasan al renglón de abajo si no caben */
 /* Historial y Usuarios: cada columna con el ancho que pide su contenido; si la ventana es angosta, la tabla se desplaza de lado en vez de partir las palabras letra por letra */
-#hTbl{table-layout:auto;min-width:900px}#hTbl td{overflow-wrap:normal;word-break:normal}#hTbl td button{white-space:nowrap}
-#hTbl td:nth-child(1){white-space:nowrap}#hTbl td:nth-child(2){min-width:230px}#hTbl td:nth-child(3){min-width:120px;max-width:240px}
-#hTbl td:nth-child(4){min-width:110px}#hTbl td:nth-child(5),#hTbl td:nth-child(6){white-space:nowrap;width:1%}#hTbl td:last-child{white-space:nowrap;width:1%}#hTbl td:last-child .row{flex-direction:row;flex-wrap:nowrap;gap:6px}#hTbl td:last-child button{padding-inline:10px}
+#hTbl{table-layout:auto;min-width:0}#hTbl td{overflow-wrap:normal;word-break:normal}#hTbl td button{white-space:nowrap}
+#hTbl td:nth-child(1){white-space:nowrap}#hTbl td:nth-child(2){min-width:200px}#hTbl td:nth-child(3){min-width:120px;max-width:240px}
+#hTbl td:nth-child(4){min-width:90px}#hTbl td:nth-child(5){white-space:nowrap;width:1%}#hTbl td:nth-child(6){min-width:150px}#hTbl td:last-child{white-space:nowrap;width:1%}#hTbl td:last-child .row{flex-direction:row;flex-wrap:nowrap;gap:6px}#hTbl td:last-child button{padding-inline:10px}
 #uTbl{min-width:900px}#uTbl td{overflow-wrap:normal}#uTbl td:nth-child(1){min-width:190px}#uTbl td:nth-child(2){min-width:150px}#uTbl td:nth-child(3){min-width:220px}#uTbl td:nth-child(4),#uTbl td:nth-child(5){white-space:nowrap}
 #hTbl th:nth-child(1){width:104px}#hTbl th:nth-child(3){width:16%}#hTbl th:nth-child(4){width:84px}#hTbl th:nth-child(5){width:18%}#hTbl th:nth-child(6){width:326px!important}
 #hTbl td .row{gap:6px}#hTbl td button{padding:6px 11px;font-size:13px;min-height:34px}
-@media (max-width:1500px){#hTbl td .row{flex-wrap:wrap!important}#hTbl th:nth-child(6){width:206px!important}}
+#hTbl td:last-child .row{flex-wrap:nowrap!important}#hTbl td:nth-child(6){max-width:260px;white-space:normal}
 @media (max-width:920px){#hTbl th:nth-child(6){width:122px!important}#hTbl th:nth-child(1){width:88px}#hTbl th:nth-child(4){width:76px}}
 /* Secciones plegables: lo de adentro lleva el mismo espacio que el resto de la tarjeta (botones, campos y cuadros no quedan pegados) */
 .card details:not(.apick):not(.addm)>:not(summary):not(p){margin-top:12px}

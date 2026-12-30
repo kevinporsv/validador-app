@@ -2908,6 +2908,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.30','Historial: errores en palabras simples (“No se conectó a la impresora”)'],
   ['9.8.29','Los nombres guardados en mayúsculas se corrigen solos (“KEVIN PORTILLO” → “Kevin Portillo”) en filtros, conteos, reportes y exportaciones'],
   ['9.8.28','Tablas más ordenadas: las columnas ya no parten las palabras letra por letra'],
   ['9.8.27','Los nombres se ven como “Kevin Portillo” y con el teléfono donde se hizo; el historial de impresiones se filtra por usuario y muestra las áreas'],
@@ -3515,6 +3516,7 @@ async function phLoad(){ const box=$('phList'); if(!S.db){ box.innerHTML='<p cla
   catch(e){ box.innerHTML=`<p class="small">No se pudo leer: ${esc(e.message||e)}</p>`; } }
 // La base de cada impresión es el inventario elegido cuando se imprimió (las de antes de la 9.7.1 no la tienen)
 function phBase(){ return S.cur?{base:'inv:'+S.cur,baseN:(S.meta&&S.meta.nombre)||''}:{base:'',baseN:''}; }
+function errCorto(e){ e=String(e||''); if(!e) return 'Incompleto'; let m; if((m=e.match(/connect to \/?([\d.]+)/i))||/ECONNREFUSED|EHOSTUNREACH|ETIMEDOUT|timed? ?out/i.test(e)) return `No se conectó a la impresora${m?' ('+m[1]+')':''}`; if(/bluetooth|socket/i.test(e)) return 'No se conectó a la impresora (Bluetooth)'; return e.length>60?e.slice(0,57)+'…':e; }
 function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.cur?'inv:'+S.cur:'';
   const all=S.phHist.map((j,i)=>{ let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{} return {j,i,it}; }).filter(x=>!q||x.it.some(o=>E.key(o.c||'').includes(q)));
   const rows0=cur&&!S.phAll?all.filter(x=>x.j.base===cur):all, otras=all.length-all.filter(x=>x.j.base===cur).length;
@@ -3523,7 +3525,7 @@ function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.c
   const rows=rows0.filter(x=>!$('phUsr').value||(normNom(x.j.by)||'_')===$('phUsr').value);
   const nota=!cur?'':S.phAll?`<p class="small" style="margin:0">Se ven todas las bases. <a href="#" data-phall="0">Ver solo las de “${esc((S.meta&&S.meta.nombre)||'esta base')}”</a></p>`:otras?`<p class="small" style="margin:0">Solo lo impreso con “${esc((S.meta&&S.meta.nombre)||'esta base')}”. Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-phall="1">Verlas también</a></p>`:'';
   box.innerHTML=nota+(rows.length?paginar('ph',rows,box,20,phRender).map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
-    <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(j.err||'incompleto')}</span></div>
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(errCorto(j.err))}</span></div>
     <span class="small">${j.by?`<b>${quienEq(j.by,j.equipo,j.pc==='Teléfono'?'Teléfono':j.pc?'PC '+j.pc:'')}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
 ${(()=>{ const ar=[...new Set(it.map(o=>String(o.loc||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})); return ar.length?`<span class="small">📍 ${esc(ar.length<=6?ar.join(', '):ar.slice(0,5).join(', ')+'…')}${ar.length>1?` (${ar.length})`:''}</span>`:''; })()}
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>

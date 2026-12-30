@@ -1590,6 +1590,11 @@ function histEquipo(j) { const tel = j.pc === 'Teléfono' || /^Teléfono/.test(j
 function histAreas(j) { const set = [...new Set((j.items || []).map(i => String(i.loc || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
   if (!set.length) return '<span class="muted">—</span>'; const tx = set.length <= 6 ? set.join(', ') : set.slice(0, 5).join(', ') + '…';
   return `${esc(tx)}${set.length > 1 ? `<div class="small muted">${set.length} ${/Registros de la app|Teléfono/.test(j.src || '') ? 'ubicaciones' : 'áreas'}</div>` : ''}`; }
+// Errores de impresión en palabras simples (el detalle completo queda al pasar el ratón)
+function errCorto(e) { e = String(e || ''); if (!e) return 'Incompleto'; let m;
+  if ((m = e.match(/connect to \/?([\d.]+)/i)) || /ECONNREFUSED|EHOSTUNREACH|ETIMEDOUT|timed? ?out/i.test(e)) return `No se conectó a la impresora${m ? ' (' + m[1] + ')' : ''}`;
+  if (/detenido/i.test(e)) return 'Detenido'; if (/bluetooth|socket/i.test(e)) return 'No se conectó a la impresora (Bluetooth)';
+  return e.length > 60 ? e.slice(0, 57) + '…' : e; }
 function renderHist() {
   const q = $('hq').value.trim().toUpperCase(), cur = curBase(), all = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + (j.baseN || '') + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
   // Una base por bodega: cada una tiene su historial. Con una sola base (lo normal) es un solo historial.
@@ -1603,7 +1608,7 @@ function renderHist() {
   const rows = (ver === '*' ? all : all.filter(j => j.base === ver)).filter(j => !S.hUsr || (normNom(j.by) || '_') === S.hUsr), otras = 0, bn = ver === '*' ? 'todas las bases' : ((invs.find(i => 'inv:' + i.id === ver) || {}).nombre || 'esta base'); S.histRows = rows;
   { const k = `${rows.length} ${rows.length === 1 ? 'impresión' : 'impresiones'}`; $('hBase').textContent = varias ? (ver === '*' ? `${k} de todas las bases.` : `${k} de “${bn}”.`) : `${k}.`; }
   $('hTbl').tBodies[0].innerHTML = paginar('hist', rows, $('hTbl'), 50, renderHist).map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(nomFmt(j.by))}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}<div class="muted small">${histEquipo(j)}${S.histAll && varias ? ` · ${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div></td><td>${histAreas(j)}</td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
-    <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
+    <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : `<span title="${esc(j.err || '')}">⚠ ${esc(errCorto(j.err))}</span>`}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || `<tr><td colspan="7" class="muted" style="padding:24px;text-align:center">${cur && !S.histAll && (S.hist || []).length ? 'No hay impresiones con esta base.' : 'Aún no hay impresiones.'}</td></tr>`;
 }
 function jobList(j, from = 0) { const out = []; for (const it of j.items) for (let i = 0; i < it.n; i++) out.push({ ...it, n: 1, _els: j.els || undefined, ask: j.ask || null }); return out.slice(from).map((it, i, a) => ({ ...it, idx: i + 1, tot: a.length })); }
