@@ -2894,6 +2894,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.23','Usuarios agrupados por bodega'],
   ['9.8.22','Más › Usuarios (solo supervisores): quién usa cada equipo, qué base tiene y cambiarle la base'],
   ['9.8.21','Las actualizaciones se instalan solas en todos los equipos; Usuarios muestra la versión de cada teléfono'],
   ['9.8.20','Escaneo, pistola y sonido: el personal solo puede descargar el lector de texto; lo demás es para supervisores'],
@@ -3517,8 +3518,9 @@ async function usrLoad(){ if(!S.db){ $('usrSum').textContent='Sin conexión a la
   const now=Date.now(), ACT=10*60000; us=us.filter(u=>now-(u.t||0)<7*864e5).sort((a,b)=>(b.t||0)-(a.t||0)); const act=us.filter(u=>now-(u.t||0)<ACT), varias=(S.invs||[]).length>1, sup=lsGet('supList',[])||[];
   const por={}; for(const u of act){ const k=u.invN||'Sin inventario'; por[k]=(por[k]||0)+1; }
   $('usrSum').textContent=act.length?`${act.length} ${act.length===1?'equipo activo':'equipos activos'} · `+Object.entries(por).map(([k,n])=>`${k}: ${n}`).join(' · '):'Ningún equipo activo en los últimos 10 minutos.';
-  $('usrList').innerHTML=us.map(u=>{ const on=now-(u.t||0)<ACT, yo=u.dev===EV.dev, esS=sup.includes(normNom(u.who));
-    return `<div class="card" style="padding:10px 12px;margin:8px 0;${on?'':'opacity:.6'}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(u.who||'Sin nombre')}</b>${yo?' <span class="small">(este teléfono)</span>':''}${esS?' <span class="small">· supervisor</span>':''}<div class="small">${u.tipo==='PC'?'PC'+(u.equipo?' · '+esc(u.equipo):''):'Teléfono'}${u.ver?' · versión '+esc(u.ver):''}</div></div><span class="small" style="color:${on?'var(--ok)':'var(--mute)'}">${on?'● '+haceT(u.t||0):'Inactivo · '+haceT(u.t||0)}</span></div>
+  const gk=u=>u.invN||'Sin inventario', gs=[...new Set(us.map(gk))].sort((a,b)=>(por[b]||0)-(por[a]||0)||a.localeCompare(b,'es')); us.sort((a,b)=>gs.indexOf(gk(a))-gs.indexOf(gk(b))||(b.t||0)-(a.t||0)); let gp=null;
+  $('usrList').innerHTML=us.map(u=>{ const on=now-(u.t||0)<ACT, yo=u.dev===EV.dev, esS=sup.includes(normNom(u.who)), g=gk(u), hd=gs.length>1&&g!==gp?`<h4 class="sub-h" style="margin-top:12px">${esc(g)} <span class="small" style="font-weight:500;text-transform:none">· ${por[g]||0} ${por[g]===1?'activo':'activos'} de ${us.filter(x=>gk(x)===g).length}</span></h4>`:''; gp=g;
+    return hd+`<div class="card" style="padding:10px 12px;margin:8px 0;${on?'':'opacity:.6'}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(u.who||'Sin nombre')}</b>${yo?' <span class="small">(este teléfono)</span>':''}${esS?' <span class="small">· supervisor</span>':''}<div class="small">${u.tipo==='PC'?'PC'+(u.equipo?' · '+esc(u.equipo):''):'Teléfono'}${u.ver?' · versión '+esc(u.ver):''}</div></div><span class="small" style="color:${on?'var(--ok)':'var(--mute)'}">${on?'● '+haceT(u.t||0):'Inactivo · '+haceT(u.t||0)}</span></div>
       ${u.tipo!=='PC'&&!yo&&varias?`<label class="small" style="display:block;margin-top:6px">Inventario<select data-uinv="${esc(u.dev)}" data-who="${esc(u.who||'')}">${u.inv?'':'<option value="">Sin inventario</option>'}${S.invs.map(i=>`<option value="${esc(i.id)}"${i.id===u.inv?' selected':''}>${esc(i.nombre||i.id)}</option>`).join('')}</select></label>`:`<div class="small" style="margin-top:4px">Inventario: <b>${esc(u.invN||'Sin inventario')}</b></div>`}</div>`; }).join('')||'<p class="small">Aún no hay equipos.</p>'; }
 $('usrRef').onclick=usrLoad;
 $('usrList').addEventListener('change',async e=>{ const sel=e.target.closest('[data-uinv]'); if(!sel) return; const id=sel.value, meta=(S.invs||[]).find(i=>i.id===id); if(!id||!meta) return;
