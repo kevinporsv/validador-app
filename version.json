@@ -1,6 +1,6 @@
 {
-  "versionCode": 134,
-  "versionName": "9.8.19",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.19/validador.apk",
-  "notas": "App 9.8.19: Escaneo, pistola y sonido solo para supervisores"
+  "versionCode": 135,
+  "versionName": "9.8.20",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.20/validador.apk",
+  "notas": "App 9.8.20: el personal solo puede descargar el lector en Escaneo"
 }
