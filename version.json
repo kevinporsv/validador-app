@@ -1,6 +1,6 @@
 {
-  "versionCode": 133,
-  "versionName": "9.8.18",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.18/validador.apk",
-  "notas": "App 9.8.18 y PC 2.5.33: calibración compartida automática"
+  "versionCode": 134,
+  "versionName": "9.8.19",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.19/validador.apk",
+  "notas": "App 9.8.19: Escaneo, pistola y sonido solo para supervisores"
 }
