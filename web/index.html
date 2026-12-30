@@ -2886,6 +2886,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.16','Un supervisor puede cambiarle el inventario a un teléfono desde la PC (Usuarios)'],
   ['9.8.15','En el teléfono el personal solo ve lo de trabajo; los supervisores (se eligen en la PC, en Usuarios) ven bases, reglas, reportes y configuración'],
   ['9.8.14','Lo que se imprime directo desde el teléfono queda en el historial del evento; la PC ve qué usuario tiene qué inventario'],
   ['9.8.13','En la PC, Validar ya no muestra su propio selector de inventario: se usa el de arriba'],
@@ -3190,6 +3191,13 @@ function esSup(){ const l=lsGet('supList',[])||[]; const w=normNom(lsGet('who','
 function staffOn(){ return !EN_PC&&!!window.TEAM&&!esSup(); }
 function soloOn(){ return !EN_PC&&(lsGet('soloVal',false)||staffOn()); }
 let supUnsub=null; function supSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:{}; lsSet('supList',Array.isArray(d.sup)?d.sup:[]); soloApply(); soloGuard(); }
+// Un supervisor puede cambiarle el inventario a este teléfono desde la PC (Usuarios)
+let cambioOn=false; function cambioSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:null; if(!d||!d.id||!(d.t>(+lsGet('cambioT',0)||0))) return; lsSet('cambioT',d.t);
+  if(d.id===S.cur) return; if(!(S.invs||[]).some(i=>i.id===d.id)) return status(`${d.por||'El supervisor'} quiso cambiarte a “${d.nombre||d.id}”, pero ese inventario no está en este teléfono.`,'bad');
+  selectInv(d.id); setTimeout(()=>status(`${d.por||'El supervisor'} te cambió al inventario “${d.nombre||d.id}”.`,'ok'),800); }
+function cambioWatch(){ if(EN_PC||!S.db||cambioOn) return; cambioOn=true; const ref=S.db.doc(`${PC_PATH}/cfg/cambio_${EV.dev}`);
+  try{ if(typeof ref.onSnapshot==='function'){ ref.onSnapshot(cambioSet,()=>{}); return; } }catch{}
+  const poll=async()=>{ try{ cambioSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },30000); }
 function supWatch(){ if(EN_PC||!S.db||supUnsub) return; const ref=S.db.doc(`${PC_PATH}/cfg/roles`);
   try{ if(typeof ref.onSnapshot==='function'){ supUnsub=ref.onSnapshot(supSet,()=>{}); return; } }catch{}
   supUnsub=true; const poll=async()=>{ try{ supSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },60000); }
@@ -3579,7 +3587,7 @@ status('Conectando…');
   if(!window.TEAM){ status(''); return; } // sin sesión la app no abre ningún inventario: primero se inicia sesión
   const c=window.claude;
   const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
-  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch();
+  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch(); setTimeout(cambioWatch,6000);
   $('btnPhotoPiece').classList.toggle('hide',!sm);
   if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
   $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;
