@@ -1,6 +1,6 @@
 {
-  "versionCode": 124,
-  "versionName": "9.8.9",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.9/validador.apk",
-  "notas": "App 9.8.9 y PC 2.5.18: copias iguales con ^PQ e imágenes ^GF comprimidas (impresión mucho más rápida)"
+  "versionCode": 125,
+  "versionName": "9.8.10",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.10/validador.apk",
+  "notas": "App 9.8.10 y PC 2.5.19: impresión personalizada por la PC centrada (texto solo y otros códigos)"
 }
