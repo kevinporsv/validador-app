@@ -1,0 +1,1922 @@
+[
+{
+"f": "impresa_0_000.png",
+"mano": 0,
+"nivel": 0,
+"cod": "80580-39654",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_0_001.png",
+"mano": 0,
+"nivel": 0,
+"cod": "20A02470H56559",
+"ubic": "B01A0402",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_0_002.png",
+"mano": 0,
+"nivel": 0,
+"cod": "20349-23E47",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_0_003.png",
+"mano": 0,
+"nivel": 0,
+"cod": "23019-93C70",
+"ubic": "B04G1212",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_0_004.png",
+"mano": 0,
+"nivel": 0,
+"cod": "12613-93N66",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_0_005.png",
+"mano": 0,
+"nivel": 0,
+"cod": "78666C52G62",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_0_006.png",
+"mano": 0,
+"nivel": 0,
+"cod": "6794359974",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_0_007.png",
+"mano": 0,
+"nivel": 0,
+"cod": "21020J02N94",
+"ubic": "B03E0808",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_0_008.png",
+"mano": 0,
+"nivel": 0,
+"cod": "56686-34543",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_0_009.png",
+"mano": 0,
+"nivel": 0,
+"cod": "95470-74177",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_0_010.png",
+"mano": 0,
+"nivel": 0,
+"cod": "20A68193H83777",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_0_011.png",
+"mano": 0,
+"nivel": 0,
+"cod": "P16T721330",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_0_012.png",
+"mano": 0,
+"nivel": 0,
+"cod": "61948-322Z-87387",
+"ubic": "B04A0412",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_0_013.png",
+"mano": 0,
+"nivel": 0,
+"cod": "71140-44557",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_0_014.png",
+"mano": 0,
+"nivel": 0,
+"cod": "9989129774162",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_0_015.png",
+"mano": 0,
+"nivel": 0,
+"cod": "5413201934007",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_0_016.png",
+"mano": 0,
+"nivel": 0,
+"cod": "5840688338",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_0_017.png",
+"mano": 0,
+"nivel": 0,
+"cod": "34216-16323",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_0_018.png",
+"mano": 0,
+"nivel": 0,
+"cod": "00687H45137",
+"ubic": "",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_0_019.png",
+"mano": 0,
+"nivel": 0,
+"cod": "2506575915371",
+"ubic": "A03E0112",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_0_020.png",
+"mano": 0,
+"nivel": 0,
+"cod": "76864-07985",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_0_021.png",
+"mano": 0,
+"nivel": 0,
+"cod": "18260-973Z-93478",
+"ubic": "A04B1206",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_0_022.png",
+"mano": 0,
+"nivel": 0,
+"cod": "41728H50K84",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_0_023.png",
+"mano": 0,
+"nivel": 0,
+"cod": "43703-013Z-57135",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_0_024.png",
+"mano": 0,
+"nivel": 0,
+"cod": "462471990",
+"ubic": "A01C0207",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_0_025.png",
+"mano": 0,
+"nivel": 0,
+"cod": "468292613",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_0_026.png",
+"mano": 0,
+"nivel": 0,
+"cod": "5309055283",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_0_027.png",
+"mano": 0,
+"nivel": 0,
+"cod": "6262193197359",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_0_028.png",
+"mano": 0,
+"nivel": 0,
+"cod": "7952393185",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_0_029.png",
+"mano": 0,
+"nivel": 0,
+"cod": "07881-877Z-32458",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_1_000.png",
+"mano": 0,
+"nivel": 1,
+"cod": "85723M02G96",
+"ubic": "",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_1_001.png",
+"mano": 0,
+"nivel": 1,
+"cod": "637577465",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_1_002.png",
+"mano": 0,
+"nivel": 1,
+"cod": "613254685",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_1_003.png",
+"mano": 0,
+"nivel": 1,
+"cod": "912642779",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_1_004.png",
+"mano": 0,
+"nivel": 1,
+"cod": "P16A268470",
+"ubic": "",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_1_005.png",
+"mano": 0,
+"nivel": 1,
+"cod": "884752263",
+"ubic": "A01I1212",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_1_006.png",
+"mano": 0,
+"nivel": 1,
+"cod": "07454-299Z-20888",
+"ubic": "",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_1_007.png",
+"mano": 0,
+"nivel": 1,
+"cod": "161377466",
+"ubic": "",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_1_008.png",
+"mano": 0,
+"nivel": 1,
+"cod": "1294149308473",
+"ubic": "",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_1_009.png",
+"mano": 0,
+"nivel": 1,
+"cod": "20A33873H83980",
+"ubic": "B04H0101",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_1_010.png",
+"mano": 0,
+"nivel": 1,
+"cod": "P16T309813",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_1_011.png",
+"mano": 0,
+"nivel": 1,
+"cod": "7368780079612",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_1_012.png",
+"mano": 0,
+"nivel": 1,
+"cod": "76595M28F59",
+"ubic": "B01E0602",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_1_013.png",
+"mano": 0,
+"nivel": 1,
+"cod": "716237500",
+"ubic": "A04F0101",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_1_014.png",
+"mano": 0,
+"nivel": 1,
+"cod": "01861-410Z-78903",
+"ubic": "B04G0709",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_1_015.png",
+"mano": 0,
+"nivel": 1,
+"cod": "639790031",
+"ubic": "A03B1009",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_1_016.png",
+"mano": 0,
+"nivel": 1,
+"cod": "20A10654H64190",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_1_017.png",
+"mano": 0,
+"nivel": 1,
+"cod": "22478H00471",
+"ubic": "B04H0709",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_1_018.png",
+"mano": 0,
+"nivel": 1,
+"cod": "74882-040Z-28012",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_1_019.png",
+"mano": 0,
+"nivel": 1,
+"cod": "95356-77E81",
+"ubic": "A02H0108",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_1_020.png",
+"mano": 0,
+"nivel": 1,
+"cod": "45744T76B23",
+"ubic": "A03E1109",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_1_021.png",
+"mano": 0,
+"nivel": 1,
+"cod": "39053-37H95",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_1_022.png",
+"mano": 0,
+"nivel": 1,
+"cod": "20A18821H47718",
+"ubic": "",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_1_023.png",
+"mano": 0,
+"nivel": 1,
+"cod": "1309827363",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_1_024.png",
+"mano": 0,
+"nivel": 1,
+"cod": "78673S04D47",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_1_025.png",
+"mano": 0,
+"nivel": 1,
+"cod": "2688050961342",
+"ubic": "",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_1_026.png",
+"mano": 0,
+"nivel": 1,
+"cod": "51659-01700",
+"ubic": "",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_1_027.png",
+"mano": 0,
+"nivel": 1,
+"cod": "13337-24L18",
+"ubic": "B02G0603",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_1_028.png",
+"mano": 0,
+"nivel": 1,
+"cod": "78506H08411",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_1_029.png",
+"mano": 0,
+"nivel": 1,
+"cod": "910862434",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_2_000.png",
+"mano": 0,
+"nivel": 2,
+"cod": "26198-02276",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_2_001.png",
+"mano": 0,
+"nivel": 2,
+"cod": "4681558578174",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_2_002.png",
+"mano": 0,
+"nivel": 2,
+"cod": "19561-68S84",
+"ubic": "",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_2_003.png",
+"mano": 0,
+"nivel": 2,
+"cod": "23349H11973",
+"ubic": "A01A0802",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_2_004.png",
+"mano": 0,
+"nivel": 2,
+"cod": "4322575617708",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_2_005.png",
+"mano": 0,
+"nivel": 2,
+"cod": "5033229354",
+"ubic": "",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_2_006.png",
+"mano": 0,
+"nivel": 2,
+"cod": "15986-32B24",
+"ubic": "A04G1207",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_2_007.png",
+"mano": 0,
+"nivel": 2,
+"cod": "20A84621H95508",
+"ubic": "A02F1011",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_2_008.png",
+"mano": 0,
+"nivel": 2,
+"cod": "85808H34229",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_2_009.png",
+"mano": 0,
+"nivel": 2,
+"cod": "66045B69J83",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_2_010.png",
+"mano": 0,
+"nivel": 2,
+"cod": "3854604495",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_2_011.png",
+"mano": 0,
+"nivel": 2,
+"cod": "10631-583Z-21760",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_2_012.png",
+"mano": 0,
+"nivel": 2,
+"cod": "23089L47T51",
+"ubic": "A04D0103",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_2_013.png",
+"mano": 0,
+"nivel": 2,
+"cod": "530815420",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_2_014.png",
+"mano": 0,
+"nivel": 2,
+"cod": "504810824",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_2_015.png",
+"mano": 0,
+"nivel": 2,
+"cod": "9861807752",
+"ubic": "",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_2_016.png",
+"mano": 0,
+"nivel": 2,
+"cod": "729334410",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_2_017.png",
+"mano": 0,
+"nivel": 2,
+"cod": "701706659",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_2_018.png",
+"mano": 0,
+"nivel": 2,
+"cod": "20A65965H04875",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_2_019.png",
+"mano": 0,
+"nivel": 2,
+"cod": "20A49807H84420",
+"ubic": "A03I0807",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_2_020.png",
+"mano": 0,
+"nivel": 2,
+"cod": "69119H48875",
+"ubic": "",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_2_021.png",
+"mano": 0,
+"nivel": 2,
+"cod": "20A63152H34411",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_2_022.png",
+"mano": 0,
+"nivel": 2,
+"cod": "35013-02R86",
+"ubic": "B01F0702",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_2_023.png",
+"mano": 0,
+"nivel": 2,
+"cod": "5794877671",
+"ubic": "A02F0210",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_2_024.png",
+"mano": 0,
+"nivel": 2,
+"cod": "4355585015",
+"ubic": "A01A1005",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_2_025.png",
+"mano": 0,
+"nivel": 2,
+"cod": "01975-062Z-60236",
+"ubic": "A02G0706",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_2_026.png",
+"mano": 0,
+"nivel": 2,
+"cod": "07421-32317",
+"ubic": "B02B1002",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_2_027.png",
+"mano": 0,
+"nivel": 2,
+"cod": "P16K285782",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_2_028.png",
+"mano": 0,
+"nivel": 2,
+"cod": "112855111",
+"ubic": "",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_2_029.png",
+"mano": 0,
+"nivel": 2,
+"cod": "96232T12N44",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_3_000.png",
+"mano": 0,
+"nivel": 3,
+"cod": "P16H217837",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_3_001.png",
+"mano": 0,
+"nivel": 3,
+"cod": "40759-24034",
+"ubic": "",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_3_002.png",
+"mano": 0,
+"nivel": 3,
+"cod": "P16H280962",
+"ubic": "B04I0109",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_3_003.png",
+"mano": 0,
+"nivel": 3,
+"cod": "47288-88E78",
+"ubic": "B03I0112",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_3_004.png",
+"mano": 0,
+"nivel": 3,
+"cod": "21377H20219",
+"ubic": "B04B0206",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_3_005.png",
+"mano": 0,
+"nivel": 3,
+"cod": "24376-66R84",
+"ubic": "A02I1008",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_3_006.png",
+"mano": 0,
+"nivel": 3,
+"cod": "71058-609Z-39405",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_3_007.png",
+"mano": 0,
+"nivel": 3,
+"cod": "87218-080Z-28730",
+"ubic": "",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_3_008.png",
+"mano": 0,
+"nivel": 3,
+"cod": "78800H02881",
+"ubic": "",
+"fuente": "roboto-mono-latin-400"
+},
+{
+"f": "impresa_3_009.png",
+"mano": 0,
+"nivel": 3,
+"cod": "37675-05291",
+"ubic": "B02F1206",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_3_010.png",
+"mano": 0,
+"nivel": 3,
+"cod": "53172-943Z-27006",
+"ubic": "B01C0212",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_3_011.png",
+"mano": 0,
+"nivel": 3,
+"cod": "47211-55365",
+"ubic": "A03H0711",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_3_012.png",
+"mano": 0,
+"nivel": 3,
+"cod": "P16M117633",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_3_013.png",
+"mano": 0,
+"nivel": 3,
+"cod": "2891439789",
+"ubic": "B03H0809",
+"fuente": "courier-prime-latin-700"
+},
+{
+"f": "impresa_3_014.png",
+"mano": 0,
+"nivel": 3,
+"cod": "690431790",
+"ubic": "B03C0110",
+"fuente": "arimo-latin-700"
+},
+{
+"f": "impresa_3_015.png",
+"mano": 0,
+"nivel": 3,
+"cod": "4583890856",
+"ubic": "",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_3_016.png",
+"mano": 0,
+"nivel": 3,
+"cod": "42554H52767",
+"ubic": "B04H0205",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_3_017.png",
+"mano": 0,
+"nivel": 3,
+"cod": "59533-13L57",
+"ubic": "",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_3_018.png",
+"mano": 0,
+"nivel": 3,
+"cod": "87930-946Z-74414",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_3_019.png",
+"mano": 0,
+"nivel": 3,
+"cod": "72413-71J76",
+"ubic": "A03I1109",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_3_020.png",
+"mano": 0,
+"nivel": 3,
+"cod": "08049-95848",
+"ubic": "",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_3_021.png",
+"mano": 0,
+"nivel": 3,
+"cod": "3892689860",
+"ubic": "",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_3_022.png",
+"mano": 0,
+"nivel": 3,
+"cod": "2548620079",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_3_023.png",
+"mano": 0,
+"nivel": 3,
+"cod": "8282450372",
+"ubic": "B04D1211",
+"fuente": "dotgothic16-latin-400"
+},
+{
+"f": "impresa_3_024.png",
+"mano": 0,
+"nivel": 3,
+"cod": "6925196930",
+"ubic": "B03F1105",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "impresa_3_025.png",
+"mano": 0,
+"nivel": 3,
+"cod": "1612007653",
+"ubic": "B04G0711",
+"fuente": "share-tech-mono-latin-400"
+},
+{
+"f": "impresa_3_026.png",
+"mano": 0,
+"nivel": 3,
+"cod": "7318958323488",
+"ubic": "A02A0612",
+"fuente": "arimo-latin-400"
+},
+{
+"f": "impresa_3_027.png",
+"mano": 0,
+"nivel": 3,
+"cod": "2966140266652",
+"ubic": "",
+"fuente": "barlow-condensed-latin-700"
+},
+{
+"f": "impresa_3_028.png",
+"mano": 0,
+"nivel": 3,
+"cod": "20A21561H63566",
+"ubic": "",
+"fuente": "inconsolata-latin-700"
+},
+{
+"f": "impresa_3_029.png",
+"mano": 0,
+"nivel": 3,
+"cod": "3734027366",
+"ubic": "A03C0604",
+"fuente": "oswald-latin-400"
+},
+{
+"f": "mano_0_000.png",
+"mano": 1,
+"nivel": 0,
+"cod": "1786247124",
+"ubic": "A04I0205",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_0_001.png",
+"mano": 1,
+"nivel": 0,
+"cod": "280379706",
+"ubic": "B02D1210",
+"fuente": "architects-daughter-latin-400"
+},
+{
+"f": "mano_0_002.png",
+"mano": 1,
+"nivel": 0,
+"cod": "90811-92B78",
+"ubic": "B03F1011",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_0_003.png",
+"mano": 1,
+"nivel": 0,
+"cod": "48639-39646",
+"ubic": "A02C1107",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_0_004.png",
+"mano": 1,
+"nivel": 0,
+"cod": "5021884024",
+"ubic": "A03A0408",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_0_005.png",
+"mano": 1,
+"nivel": 0,
+"cod": "06751-092Z-75071",
+"ubic": "A02F0412",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_0_006.png",
+"mano": 1,
+"nivel": 0,
+"cod": "30786-73802",
+"ubic": "B04D0606",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_0_007.png",
+"mano": 1,
+"nivel": 0,
+"cod": "22020H62161",
+"ubic": "B03C0507",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_0_008.png",
+"mano": 1,
+"nivel": 0,
+"cod": "82659-02G82",
+"ubic": "A03I1210",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_0_009.png",
+"mano": 1,
+"nivel": 0,
+"cod": "76075A64N73",
+"ubic": "A01H0904",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_0_010.png",
+"mano": 1,
+"nivel": 0,
+"cod": "04044-81T27",
+"ubic": "B04A1108",
+"fuente": "covered-by-your-grace-latin-400"
+},
+{
+"f": "mano_0_011.png",
+"mano": 1,
+"nivel": 0,
+"cod": "70669-56701",
+"ubic": "A02H1205",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_0_012.png",
+"mano": 1,
+"nivel": 0,
+"cod": "4512192184754",
+"ubic": "B02I0702",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_0_013.png",
+"mano": 1,
+"nivel": 0,
+"cod": "31568H83945",
+"ubic": "B01B0109",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_0_014.png",
+"mano": 1,
+"nivel": 0,
+"cod": "51961-481Z-40531",
+"ubic": "A04G0102",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_0_015.png",
+"mano": 1,
+"nivel": 0,
+"cod": "9029823861",
+"ubic": "A01A0906",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_0_016.png",
+"mano": 1,
+"nivel": 0,
+"cod": "03391-67A11",
+"ubic": "A02I1205",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_0_017.png",
+"mano": 1,
+"nivel": 0,
+"cod": "P16H112266",
+"ubic": "A01A0306",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_0_018.png",
+"mano": 1,
+"nivel": 0,
+"cod": "P16K540679",
+"ubic": "A04H0408",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_0_019.png",
+"mano": 1,
+"nivel": 0,
+"cod": "0139540539",
+"ubic": "A03D0601",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_0_020.png",
+"mano": 1,
+"nivel": 0,
+"cod": "6065978286440",
+"ubic": "B01E0502",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_0_021.png",
+"mano": 1,
+"nivel": 0,
+"cod": "07399-56496",
+"ubic": "B03E1209",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_0_022.png",
+"mano": 1,
+"nivel": 0,
+"cod": "32967H77866",
+"ubic": "B01E1106",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_0_023.png",
+"mano": 1,
+"nivel": 0,
+"cod": "824266495",
+"ubic": "B04F0603",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_0_024.png",
+"mano": 1,
+"nivel": 0,
+"cod": "P16T766526",
+"ubic": "B03G0112",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_0_025.png",
+"mano": 1,
+"nivel": 0,
+"cod": "59742-92019",
+"ubic": "B03H0608",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_0_026.png",
+"mano": 1,
+"nivel": 0,
+"cod": "51757-63192",
+"ubic": "A01G0109",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_0_027.png",
+"mano": 1,
+"nivel": 0,
+"cod": "P16F252676",
+"ubic": "B04G0104",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_0_028.png",
+"mano": 1,
+"nivel": 0,
+"cod": "1220067833875",
+"ubic": "B04D0403",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_0_029.png",
+"mano": 1,
+"nivel": 0,
+"cod": "11670-88B86",
+"ubic": "A01I0105",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_1_000.png",
+"mano": 1,
+"nivel": 1,
+"cod": "21811-145Z-34860",
+"ubic": "A03H0308",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_1_001.png",
+"mano": 1,
+"nivel": 1,
+"cod": "50746F96L32",
+"ubic": "B02H1106",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_1_002.png",
+"mano": 1,
+"nivel": 1,
+"cod": "20A75332H94737",
+"ubic": "A01I1110",
+"fuente": "architects-daughter-latin-400"
+},
+{
+"f": "mano_1_003.png",
+"mano": 1,
+"nivel": 1,
+"cod": "7947828741",
+"ubic": "B01I1208",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_1_004.png",
+"mano": 1,
+"nivel": 1,
+"cod": "20A30484H00365",
+"ubic": "A01B0101",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_1_005.png",
+"mano": 1,
+"nivel": 1,
+"cod": "52296J13G21",
+"ubic": "A04D0709",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_1_006.png",
+"mano": 1,
+"nivel": 1,
+"cod": "08070G73C31",
+"ubic": "B03I0406",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_1_007.png",
+"mano": 1,
+"nivel": 1,
+"cod": "81572-67273",
+"ubic": "A01G1102",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_1_008.png",
+"mano": 1,
+"nivel": 1,
+"cod": "46190S32J85",
+"ubic": "A02C0406",
+"fuente": "covered-by-your-grace-latin-400"
+},
+{
+"f": "mano_1_009.png",
+"mano": 1,
+"nivel": 1,
+"cod": "93893A90J05",
+"ubic": "B03C0310",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_1_010.png",
+"mano": 1,
+"nivel": 1,
+"cod": "75234K00P21",
+"ubic": "A02C0706",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_1_011.png",
+"mano": 1,
+"nivel": 1,
+"cod": "47210-34478",
+"ubic": "A04I0910",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_1_012.png",
+"mano": 1,
+"nivel": 1,
+"cod": "84206-57697",
+"ubic": "B01F0901",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_1_013.png",
+"mano": 1,
+"nivel": 1,
+"cod": "218182299",
+"ubic": "B01F0707",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_1_014.png",
+"mano": 1,
+"nivel": 1,
+"cod": "20A25366H08635",
+"ubic": "B04B0807",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_1_015.png",
+"mano": 1,
+"nivel": 1,
+"cod": "34936B10L85",
+"ubic": "B03B1109",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_1_016.png",
+"mano": 1,
+"nivel": 1,
+"cod": "827764936",
+"ubic": "A01I1102",
+"fuente": "covered-by-your-grace-latin-400"
+},
+{
+"f": "mano_1_017.png",
+"mano": 1,
+"nivel": 1,
+"cod": "47250-86957",
+"ubic": "A03G0908",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_1_018.png",
+"mano": 1,
+"nivel": 1,
+"cod": "20A05239H21491",
+"ubic": "B04H1203",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_1_019.png",
+"mano": 1,
+"nivel": 1,
+"cod": "19336H60513",
+"ubic": "B04H0608",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_1_020.png",
+"mano": 1,
+"nivel": 1,
+"cod": "20A20248H59400",
+"ubic": "A03E0201",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_1_021.png",
+"mano": 1,
+"nivel": 1,
+"cod": "65042-225Z-77277",
+"ubic": "B02H0505",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_1_022.png",
+"mano": 1,
+"nivel": 1,
+"cod": "76968-94N44",
+"ubic": "A04D0105",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_1_023.png",
+"mano": 1,
+"nivel": 1,
+"cod": "69138-117Z-39539",
+"ubic": "B03C1011",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_1_024.png",
+"mano": 1,
+"nivel": 1,
+"cod": "9570393594822",
+"ubic": "B01F0512",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_1_025.png",
+"mano": 1,
+"nivel": 1,
+"cod": "4325441814367",
+"ubic": "A02D0202",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_1_026.png",
+"mano": 1,
+"nivel": 1,
+"cod": "96983H70647",
+"ubic": "B02D0305",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_1_027.png",
+"mano": 1,
+"nivel": 1,
+"cod": "72654-29956",
+"ubic": "B01F1002",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_1_028.png",
+"mano": 1,
+"nivel": 1,
+"cod": "49327-403Z-89282",
+"ubic": "A04B1007",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_1_029.png",
+"mano": 1,
+"nivel": 1,
+"cod": "2008734329",
+"ubic": "A01G0706",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_2_000.png",
+"mano": 1,
+"nivel": 2,
+"cod": "20A18071H46150",
+"ubic": "A04E1107",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_2_001.png",
+"mano": 1,
+"nivel": 2,
+"cod": "4393482035",
+"ubic": "A02C0708",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_2_002.png",
+"mano": 1,
+"nivel": 2,
+"cod": "45675-401Z-10006",
+"ubic": "A02I1112",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_2_003.png",
+"mano": 1,
+"nivel": 2,
+"cod": "8836179250443",
+"ubic": "A03F0706",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_2_004.png",
+"mano": 1,
+"nivel": 2,
+"cod": "8814433029",
+"ubic": "A02E1110",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_2_005.png",
+"mano": 1,
+"nivel": 2,
+"cod": "6441538737",
+"ubic": "A03D1007",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_2_006.png",
+"mano": 1,
+"nivel": 2,
+"cod": "52942-51003",
+"ubic": "A02A0608",
+"fuente": "architects-daughter-latin-400"
+},
+{
+"f": "mano_2_007.png",
+"mano": 1,
+"nivel": 2,
+"cod": "P16H026440",
+"ubic": "A01C0105",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_2_008.png",
+"mano": 1,
+"nivel": 2,
+"cod": "21594-925Z-93720",
+"ubic": "A01B0304",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_2_009.png",
+"mano": 1,
+"nivel": 2,
+"cod": "4832575393280",
+"ubic": "B03C1102",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_2_010.png",
+"mano": 1,
+"nivel": 2,
+"cod": "P16T509172",
+"ubic": "B03F0807",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_2_011.png",
+"mano": 1,
+"nivel": 2,
+"cod": "P16A991635",
+"ubic": "B04C0708",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_2_012.png",
+"mano": 1,
+"nivel": 2,
+"cod": "20A55461H67113",
+"ubic": "A03B0207",
+"fuente": "permanent-marker-latin-400"
+},
+{
+"f": "mano_2_013.png",
+"mano": 1,
+"nivel": 2,
+"cod": "37708-77E00",
+"ubic": "B02H0408",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_2_014.png",
+"mano": 1,
+"nivel": 2,
+"cod": "48527-70511",
+"ubic": "B02E0301",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_2_015.png",
+"mano": 1,
+"nivel": 2,
+"cod": "96865N47G14",
+"ubic": "B04A1011",
+"fuente": "architects-daughter-latin-400"
+},
+{
+"f": "mano_2_016.png",
+"mano": 1,
+"nivel": 2,
+"cod": "608731738",
+"ubic": "B03A0403",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_2_017.png",
+"mano": 1,
+"nivel": 2,
+"cod": "32970H61406",
+"ubic": "B04I0803",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_2_018.png",
+"mano": 1,
+"nivel": 2,
+"cod": "46685R68B22",
+"ubic": "B03D0810",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_2_019.png",
+"mano": 1,
+"nivel": 2,
+"cod": "88256-26E60",
+"ubic": "A03C0807",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_2_020.png",
+"mano": 1,
+"nivel": 2,
+"cod": "27144B89G50",
+"ubic": "A02C0307",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_2_021.png",
+"mano": 1,
+"nivel": 2,
+"cod": "20A84472H49919",
+"ubic": "A02A0601",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_2_022.png",
+"mano": 1,
+"nivel": 2,
+"cod": "20A01248H09161",
+"ubic": "A03H0703",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_2_023.png",
+"mano": 1,
+"nivel": 2,
+"cod": "04352-05023",
+"ubic": "A04C1201",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_2_024.png",
+"mano": 1,
+"nivel": 2,
+"cod": "5089822971",
+"ubic": "A02B0708",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_2_025.png",
+"mano": 1,
+"nivel": 2,
+"cod": "05792-50539",
+"ubic": "B04E1101",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_2_026.png",
+"mano": 1,
+"nivel": 2,
+"cod": "43819P80P05",
+"ubic": "A03E0603",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_2_027.png",
+"mano": 1,
+"nivel": 2,
+"cod": "85685-60S20",
+"ubic": "B02C1210",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_2_028.png",
+"mano": 1,
+"nivel": 2,
+"cod": "490996737",
+"ubic": "B03E1204",
+"fuente": "architects-daughter-latin-400"
+},
+{
+"f": "mano_2_029.png",
+"mano": 1,
+"nivel": 2,
+"cod": "41793H97424",
+"ubic": "A01F0806",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_3_000.png",
+"mano": 1,
+"nivel": 3,
+"cod": "9791448193856",
+"ubic": "B01D0705",
+"fuente": "architects-daughter-latin-400"
+},
+{
+"f": "mano_3_001.png",
+"mano": 1,
+"nivel": 3,
+"cod": "914479309",
+"ubic": "B02I1204",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_3_002.png",
+"mano": 1,
+"nivel": 3,
+"cod": "509311386",
+"ubic": "A01E0101",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_3_003.png",
+"mano": 1,
+"nivel": 3,
+"cod": "71227-569Z-05252",
+"ubic": "A04A0409",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_3_004.png",
+"mano": 1,
+"nivel": 3,
+"cod": "20A40293H19170",
+"ubic": "A04A0910",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_3_005.png",
+"mano": 1,
+"nivel": 3,
+"cod": "P16G471106",
+"ubic": "B03F0606",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_3_006.png",
+"mano": 1,
+"nivel": 3,
+"cod": "12218H10705",
+"ubic": "A03C0306",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_3_007.png",
+"mano": 1,
+"nivel": 3,
+"cod": "83543R25D82",
+"ubic": "A02B0805",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_3_008.png",
+"mano": 1,
+"nivel": 3,
+"cod": "P16T637757",
+"ubic": "B02I0110",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_3_009.png",
+"mano": 1,
+"nivel": 3,
+"cod": "20A21164H02335",
+"ubic": "B04C0311",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_3_010.png",
+"mano": 1,
+"nivel": 3,
+"cod": "40867H15411",
+"ubic": "B01H0604",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_3_011.png",
+"mano": 1,
+"nivel": 3,
+"cod": "21615-05112",
+"ubic": "B02D0102",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_3_012.png",
+"mano": 1,
+"nivel": 3,
+"cod": "3039684308097",
+"ubic": "B03F0108",
+"fuente": "kalam-latin-700"
+},
+{
+"f": "mano_3_013.png",
+"mano": 1,
+"nivel": 3,
+"cod": "25376-12P73",
+"ubic": "A01I0712",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_3_014.png",
+"mano": 1,
+"nivel": 3,
+"cod": "0549978378",
+"ubic": "B03F0201",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_3_015.png",
+"mano": 1,
+"nivel": 3,
+"cod": "2273007079687",
+"ubic": "A04C1009",
+"fuente": "caveat-latin-700"
+},
+{
+"f": "mano_3_016.png",
+"mano": 1,
+"nivel": 3,
+"cod": "6974134928",
+"ubic": "A03G0305",
+"fuente": "gochi-hand-latin-400"
+},
+{
+"f": "mano_3_017.png",
+"mano": 1,
+"nivel": 3,
+"cod": "31534-64C96",
+"ubic": "B02H0908",
+"fuente": "shadows-into-light-latin-400"
+},
+{
+"f": "mano_3_018.png",
+"mano": 1,
+"nivel": 3,
+"cod": "86320-73378",
+"ubic": "B02I0603",
+"fuente": "covered-by-your-grace-latin-400"
+},
+{
+"f": "mano_3_019.png",
+"mano": 1,
+"nivel": 3,
+"cod": "50219S02B03",
+"ubic": "A04D1201",
+"fuente": "nanum-pen-script-latin-400"
+},
+{
+"f": "mano_3_020.png",
+"mano": 1,
+"nivel": 3,
+"cod": "52296-01866",
+"ubic": "A02B0501",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_3_021.png",
+"mano": 1,
+"nivel": 3,
+"cod": "20A60225H41572",
+"ubic": "A02E0512",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_3_022.png",
+"mano": 1,
+"nivel": 3,
+"cod": "98293-27G10",
+"ubic": "A03H1111",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_3_023.png",
+"mano": 1,
+"nivel": 3,
+"cod": "96984G51K22",
+"ubic": "B04E0411",
+"fuente": "indie-flower-latin-400"
+},
+{
+"f": "mano_3_024.png",
+"mano": 1,
+"nivel": 3,
+"cod": "528619160",
+"ubic": "A02H0204",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_3_025.png",
+"mano": 1,
+"nivel": 3,
+"cod": "P16H799689",
+"ubic": "B03G0905",
+"fuente": "covered-by-your-grace-latin-400"
+},
+{
+"f": "mano_3_026.png",
+"mano": 1,
+"nivel": 3,
+"cod": "13533H80864",
+"ubic": "B04G0407",
+"fuente": "coming-soon-latin-400"
+},
+{
+"f": "mano_3_027.png",
+"mano": 1,
+"nivel": 3,
+"cod": "67759-649Z-56410",
+"ubic": "B01C0410",
+"fuente": "patrick-hand-latin-400"
+},
+{
+"f": "mano_3_028.png",
+"mano": 1,
+"nivel": 3,
+"cod": "95254-80A62",
+"ubic": "B02A0911",
+"fuente": "covered-by-your-grace-latin-400"
+},
+{
+"f": "mano_3_029.png",
+"mano": 1,
+"nivel": 3,
+"cod": "78359-04536",
+"ubic": "A01A0607",
+"fuente": "indie-flower-latin-400"
+}
+]

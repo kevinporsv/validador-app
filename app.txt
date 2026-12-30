@@ -1,0 +1,8 @@
+
+com.torogozstudio.validador.SegundoLectorTest:.
+
+Time: 84.824
+
+OK (1 test)
+
+

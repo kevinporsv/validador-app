@@ -1,0 +1,8 @@
+
+lector.Comparar:.
+
+Time: 167.611
+
+OK (1 test)
+
+
