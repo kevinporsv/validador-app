@@ -1566,6 +1566,9 @@ $('prDel').onclick = async () => { const nm = $('prSel').value; if (!nm) return;
 // ---------------- modo de impresión ----------------
 document.querySelectorAll('input[name=modo]').forEach(r => r.onchange = () => { S.cfg.modo = r.value; save(); });
 // ---------------- historial ----------------
+// Origen: si lo mandó un teléfono o una PC (y en cuál PC se imprimió)
+function histEquipo(j) { const tel = j.pc === 'Teléfono' || /^Teléfono/.test(j.src || '');
+  if (j.pc === 'Teléfono') return '📱 Teléfono'; if (tel) return `📱 Teléfono · impreso en la PC${j.pc && j.pc !== 'PC' ? ' ' + esc(j.pc) : ''}`; return `🖥 PC${j.pc && j.pc !== 'PC' ? ' · ' + esc(j.pc) : ''}`; }
 function renderHist() {
   const q = $('hq').value.trim().toUpperCase(), cur = curBase(), all = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + (j.baseN || '') + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
   // Una base por bodega: cada una tiene su historial. Con una sola base (lo normal) es un solo historial.
@@ -1574,7 +1577,7 @@ function renderHist() {
   const ver = !varias ? '*' : ($('hVer').value || cur || '*'); S.histAll = ver === '*';
   const rows = ver === '*' ? all : all.filter(j => j.base === ver), otras = 0, bn = ver === '*' ? 'todas las bases' : ((invs.find(i => 'inv:' + i.id === ver) || {}).nombre || 'esta base'); S.histRows = rows;
   { const k = `${rows.length} ${rows.length === 1 ? 'impresión' : 'impresiones'}`; $('hBase').textContent = varias ? (ver === '*' ? `${k} de todas las bases.` : `${k} de “${bn}”.`) : `${k}.`; }
-  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(j.by)}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}${j.pc || S.histAll ? `<div class="muted small">${j.pc ? 'equipo ' + esc(j.pc) : ''}${S.histAll && varias ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
+  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(j.by)}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}<div class="muted small">${histEquipo(j)}${S.histAll && varias ? ` · ${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div></td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
     <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${cur && !S.histAll && (S.hist || []).length ? 'No hay impresiones con esta base.' : 'Aún no hay impresiones.'}</td></tr>`;
 }
