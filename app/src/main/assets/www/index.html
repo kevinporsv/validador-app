@@ -2890,6 +2890,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.17','La calibración de la impresora que pasa la PC se aplica sola en todos los teléfonos'],
   ['9.8.16','Un supervisor puede cambiarle el inventario a un teléfono desde la PC (Usuarios)'],
   ['9.8.15','En el teléfono el personal solo ve lo de trabajo; los supervisores (se eligen en la PC, en Usuarios) ven bases, reglas, reportes y configuración'],
   ['9.8.14','Lo que se imprime directo desde el teléfono queda en el historial del evento; la PC ve qué usuario tiene qué inventario'],
@@ -3202,6 +3203,13 @@ let cambioOn=false; function cambioSet(sn){ const d=sn&&sn.exists?(typeof sn.dat
 function cambioWatch(){ if(EN_PC||!S.db||cambioOn) return; cambioOn=true; const ref=S.db.doc(`${PC_PATH}/cfg/cambio_${EV.dev}`);
   try{ if(typeof ref.onSnapshot==='function'){ ref.onSnapshot(cambioSet,()=>{}); return; } }catch{}
   const poll=async()=>{ try{ cambioSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },30000); }
+// Calibración de la impresora enviada desde la PC (Impresora › Pasar esta calibración a los teléfonos)
+let calibOn=false; function calibSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:null; if(!d||!(d.t>(+lsGet('calibT',0)||0))) return; lsSet('calibT',d.t);
+  const c=lsGet('printer',{})||{}; for(const k of ['dpi','dx','dy','head','md','pr']) if(k in d) c[k]=d[k]; lsSet('printer',c); try{ prLoad(); }catch{}
+  status(`${d.por||'La PC'} actualizó la calibración de la impresora: ${d.dpi} dpi, izquierda/derecha ${d.dx} mm, subir/bajar ${d.dy} mm.`,'ok'); }
+function calibWatch(){ if(EN_PC||!S.db||calibOn) return; calibOn=true; const ref=S.db.doc(`${PC_PATH}/cfg/calib`);
+  try{ if(typeof ref.onSnapshot==='function'){ ref.onSnapshot(calibSet,()=>{}); return; } }catch{}
+  const poll=async()=>{ try{ calibSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },60000); }
 function supWatch(){ if(EN_PC||!S.db||supUnsub) return; const ref=S.db.doc(`${PC_PATH}/cfg/roles`);
   try{ if(typeof ref.onSnapshot==='function'){ supUnsub=ref.onSnapshot(supSet,()=>{}); return; } }catch{}
   supUnsub=true; const poll=async()=>{ try{ supSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },60000); }
@@ -3591,7 +3599,7 @@ status('Conectando…');
   if(!window.TEAM){ status(''); return; } // sin sesión la app no abre ningún inventario: primero se inicia sesión
   const c=window.claude;
   const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
-  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch(); setTimeout(cambioWatch,6000);
+  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch(); setTimeout(cambioWatch,6000); setTimeout(calibWatch,7000);
   $('btnPhotoPiece').classList.toggle('hide',!sm);
   if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
   $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;

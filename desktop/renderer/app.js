@@ -708,7 +708,7 @@ async function fbConnect() {
     S.app.invs = snap.docs.map(d => ({ id: d.id, ...dec(d.data()) })).sort((a, b) => (b.creado || 0) - (a.creado || 0));
     $('aInv').innerHTML = S.app.invs.length ? S.app.invs.map(i => `<option value="${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') : '<option value="">No hay inventarios (revisa el código de equipo)</option>';
     st.textContent = `✓ Conectado · ${S.app.invs.length} inventarios`; st.style.color = 'var(--ok)';
-    shList(); histSync(); setTimeout(() => presUpPc(true), 3000); try { evStart(); } catch (e) { } try { evWatchSesPc(); } catch (e) { }
+    shList(); histSync(); setTimeout(() => presUpPc(true), 3000); setTimeout(calibPull, 3500); try { evStart(); } catch (e) { } try { evWatchSesPc(); } catch (e) { }
     const keep = S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.invs.some(i => i.id === S.cfg.baseSel.slice(4));
     // Sin base elegida (o ya no existe): la misma que tiene abierta Validar; si no hay, la primera
     let mv = ''; try { mv = JSON.parse(localStorage.getItem('curInv') || '""'); } catch (e) { }
@@ -1286,6 +1286,13 @@ $('eDpi').onchange = () => { S.cfg.dpi = +$('eDpi').value; save(); refreshTotals
   if (d && d !== S.cfg.dpi) msg(`Ojo: "${p.nombre}" es de ${d} dpi. Con ${S.cfg.dpi} dpi todo sale de otro tamaño.`, 'bad'); };
 $('eFill').onchange = () => { S.cfg.fill = $('eFill').checked; save(); refreshTotals(); };
 $('pIp').oninput = () => { S.cfg.ip = $('pIp').value.trim(); save(); chip(); }; $('pPort').oninput = () => { S.cfg.port = +$('pPort').value || 9100; save(); };
+$('eCalib').onclick = async () => { if (!S.app.db) return msg('Inicia sesión del evento primero (Conexión).', 'bad'); const c = S.cfg;
+  const d = { dpi: +c.dpi || 203, dx: +c.dx || 0, dy: +c.dy || 0, head: +c.head || 104, md: c.md === '' || c.md == null ? null : +c.md, pr: c.pr === '' || c.pr == null ? null : +c.pr };
+  if (!(await ask(`¿Pasar la calibración de esta PC a todos los teléfonos?\n\nResolución ${d.dpi} dpi · izquierda/derecha ${d.dx} mm · subir/bajar ${d.dy} mm · cabezal ${d.head} mm${d.md != null ? ' · oscuridad ' + d.md : ''}${d.pr != null ? ' · velocidad ' + d.pr : ''}\n\nÚsalo si los teléfonos imprimen en una impresora igual a la de esta PC.`))) return;
+  try { const t = Date.now(); await S.app.db.doc(invPath('/_pc/cfg/calib')).set({ ...d, t, por: S.cfg.who || S.pcName || 'PC', dev: evDev() }); S.cfg.calibT = t; save(true); msg('✓ Calibración enviada: los teléfonos y las otras PC la toman al abrir el programa o la app.', 'ok'); } catch (e) { msg('No se pudo enviar: ' + (e.message || e), 'bad'); } };
+// Otra PC pasó su calibración: esta PC también la toma (todos con la misma configuración)
+async function calibPull() { try { const sn = await S.app.db.doc(invPath('/_pc/cfg/calib')).get(); if (!sn.exists) return; const d = sn.data(); if (!(d.t > (+S.cfg.calibT || 0)) || d.dev === evDev()) return;
+  S.cfg.calibT = d.t; for (const k of ['dpi', 'dx', 'dy', 'head', 'md', 'pr']) if (k in d) S.cfg[k] = d[k] == null ? '' : d[k]; save(true); try { cfgToUI(); } catch (e) { } msg(`${d.por || 'Otra PC'} pasó su calibración de impresora: ${d.dpi} dpi, izquierda/derecha ${d.dx} mm, subir/bajar ${d.dy} mm.`, 'ok'); } catch (e) { } }
 $('eTest').onclick = () => { const c = S.cfg, M = 1.5, test = { id: '__t', els: [{ t: 'box', x: M, y: M, w: c.w - 2 * M, h: c.h - 2 * M, lw: 0.3 }, { t: 'line', x: c.w / 2, y: M, h: c.h - 2 * M, lw: 0.2, vert: 1 }, { t: 'line', x: M, y: c.h / 2, w: c.w - 2 * M, lw: 0.2 }, { t: 'text', txt: 'PRUEBA {n}', x: M + 0.5, y: M + 0.8, w: c.w - 2 * M - 1, pt: 9, b: 1, al: 'c' }, { t: 'text', txt: `${c.w}×${c.h} mm · dx ${c.dx} · dy ${c.dy}`, x: M + 0.5, y: c.h - M - 3.3, w: c.w - 2 * M - 1, pt: 6, al: 'c' }] };
   const its = Array.from({ length: c.across }, (_, i) => ({ c: 'PRUEBA', d: '', idx: i + 1, _test: 1 }));
   window.__test = test; printList(its.map(i => ({ ...i, qd: '__test' })));
