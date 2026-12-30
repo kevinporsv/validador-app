@@ -1178,8 +1178,10 @@ async function histUp(j) { try { if (S.app.db) await S.app.db.doc(histPath(`/${j
 function histMerge(remote) { const have = new Map((S.hist || []).map(j => [j.id, j]));
   for (const r of remote) { if (have.has(r.id)) { const l = have.get(r.id); if (r.by && l.by !== r.by) l.by = r.by; continue; } let items = [], els = null, ask = null; try { items = JSON.parse(r.items || '[]'); els = r.els ? JSON.parse(r.els) : null; ask = r.ask ? JSON.parse(r.ask) : null; } catch (e) { } have.set(r.id, { ...r, items, els, ask, _remoto: true }); }
   S.hist = [...have.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 300); if (!$('t-historial').classList.contains('hide')) renderHist(); }
-async function histSync() { if (!S.app.db) return; try { const sn = await S.app.db.collection(histPath()).get(); histMerge(sn.docs.map(d => d.data()));
-    const mine = new Set(sn.docs.map(d => d.id)); for (const j of (S.hist || []).filter(j => !j._remoto && !mine.has(j.id)).slice(0, 50)) histUp(j); } catch (e) { } }
+// En vivo: lo que imprimen los teléfonos y las otras PC aparece solo en el historial
+let histUnsub = null; async function histSync() { if (!S.app.db) return; if (histUnsub) { try { histUnsub(); } catch (e) { } }
+  let first = true; histUnsub = S.app.db.collection(histPath()).onSnapshot(sn => { histMerge(sn.docs.map(d => d.data())); if (X) X.guardar('historial', S.hist);
+    if (first) { first = false; const mine = new Set(sn.docs.map(d => d.id)); for (const j of (S.hist || []).filter(j => !j._remoto && !mine.has(j.id)).slice(0, 50)) histUp(j); } }, () => { }); }
 // ---------------- bodega de cada código (para filtrar los registros por bodega) ----------------
 async function appBods(id) { const meta = (S.app.invs || []).find(i => i.id === id), bods = bodegasOf(meta), sel = $('aBod'), cur = sel.value;
   sel.innerHTML = '<option value="">Todas</option>' + bods.map(b => `<option value="${esc(b.b)}">${esc(b.b)}</option>`).join(''); sel.value = bods.some(b => b.b === cur) ? cur : ''; sel.closest('label').classList.add('hide');
