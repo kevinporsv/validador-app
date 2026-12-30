@@ -39,7 +39,6 @@
       <label id="bBodL">Bodega <select id="bBod"></select></label>
       <button type="button" id="bFileBtn" title="Usar un Excel de esta PC como base">Excel como base…</button><input type="file" id="bFile" accept=".xlsx,.xls,.csv" class="hide">
       <span class="muted small" id="bInfo"></span>
-      <p class="muted small" style="margin:0">Es el mismo inventario de Validar: se elige una vez para todo.</p>
     </div></details>
   <div id="prnChip" class="chip" title="Impresora elegida"></div>
   <details class="ses" id="sesBox"><summary class="chip" id="sesChip">Sin sesión</summary><div class="ses-menu"><div id="sesInfo" class="small"></div><button type="button" class="pri" id="sesSwitch">Cambiar de inventario</button><button type="button" id="sesWhoPc">Cambiar de persona</button><button type="button" id="sesEditPc">Corregir datos del evento</button><button type="button" id="sesOut" style="color:var(--bad)">Cerrar sesión</button></div></details>
@@ -87,7 +86,6 @@
         <label class="chk"><input type="checkbox" id="aNoImp" checked> Solo las que no se han impreso</label>
         <button type="button" id="aLoad">Actualizar</button>
       </div>
-      <p class="muted small" style="margin:4px 0 0">Lo que registran los teléfonos aparece solo en la lista, sin quitar lo que ya marcaste. Actualizar vuelve a armar la lista desde cero.</p>
     </div>
 
     <div class="card src hide" id="s-suelta">
@@ -196,7 +194,7 @@
 <main id="t-historial" class="tab hide">
   <section class="col">
     <div class="card"><div class="row between"><h2 style="margin:0">Historial de impresiones</h2><div class="row"><input type="search" id="hq" placeholder="Buscar código o archivo" style="width:240px"><button type="button" id="hClear">Borrar historial</button></div></div>
-      <p class="muted small">Cada impresión queda aquí con sus etiquetas. Puedes reimprimirla igual (con el diseño que tenía) o cargarla en Imprimir para elegir cuáles.</p><p class="small" id="hBase" style="margin:0"></p></div>
+      <p class="small" id="hBase" style="margin:0"></p></div>
     <div class="card grow"><div class="tblwrap"><table id="hTbl"><thead><tr><th>Fecha</th><th>Origen</th><th>Diseño</th><th>Etiquetas</th><th>Estado</th><th style="width:260px"></th></tr></thead><tbody></tbody></table></div></div>
   </section>
 </main>
@@ -206,7 +204,6 @@
   <section class="col narrow">
     <div class="card">
       <h2>Impresoras guardadas</h2>
-      <p class="muted small" style="margin:0">Guarda cada impresora con su conexión, tamaño de etiqueta y ajustes (por ejemplo, una por bodega) y cambia entre ellas con un clic, aquí o en Imprimir.</p>
       <div class="row"><label style="flex:1">Impresora guardada <select id="prSel"></select></label><button type="button" id="prSave">Guardar con nombre…</button><button type="button" id="prRen">Renombrar</button><button type="button" id="prDel">Borrar</button></div>
     </div>
     <div class="card">
@@ -227,7 +224,7 @@
         <label class="radio"><input type="radio" name="modo" value="exacto" checked> <span><b>Exacto</b> — sale igual a la vista previa (imagen)</span></label>
         <label class="radio"><input type="radio" name="modo" value="rapido"> <span><b>Rápido</b> — letras y códigos de la impresora (trabajos grandes)</span></label>
       </div>
-      <p class="muted small">Rápido manda textos, barras, QR, DataMatrix, líneas y recuadros como comandos de la impresora: el trabajo pesa hasta 20 veces menos. La letra cambia un poco respecto a la vista previa; imágenes y lo que no se puede así sale como imagen.</p>
+      <p class="muted small">Rápido imprime más rápido; la letra puede variar un poco respecto a la vista previa.</p>
     </div>
     <div class="card">
       <h2>Etiqueta</h2>
@@ -248,9 +245,8 @@
       </div>
       <p class="small hide" id="eFuera" style="color:var(--warn,#e0a030);margin:4px 0"></p>
       <div class="row"><button type="button" class="pri" id="eTest">Imprimir prueba de alineación</button></div>
-      <p class="muted small">El recuadro de la prueba queda a 1.5 mm de cada borde de la etiqueta. Si el blanco no es igual a los dos lados o arriba y abajo, ajusta “Izquierda (−) o derecha (+)” y “Subir (−) o bajar (+)”, e imprime la prueba otra vez.</p>
+      <p class="muted small">Si el recuadro no queda parejo, ajusta “Izquierda/derecha” y “Subir/bajar” y vuelve a probar.</p>
       <details class="help"><summary style="font-weight:600">Ajustes avanzados de la impresora</summary>
-        <p class="muted small">“Por defecto” deja la impresora como ya está configurada. Solo cambia lo que elijas.</p>
         <div class="grid4">
           <label>Tipo de papel <select id="xMN"><option value="">Por defecto</option><option value="Y">Etiquetas con espacio</option><option value="M">Con marca negra</option><option value="N">Continuo (sin espacios)</option></select></label>
           <label>Método <select id="xMT"><option value="">Por defecto</option><option value="T">Con cinta (transferencia)</option><option value="D">Térmico directo (sin cinta)</option></select></label>
@@ -269,9 +265,7 @@
   <section class="col narrow">
     <div class="card">
       <h2>Apariencia</h2>
-      <p class="muted">Automático sigue el modo claro u oscuro de Windows. Se aplica también a Validar, Registro, Buscar, Reportes y demás.</p>
       <div class="seg" id="themeSeg" role="group" aria-label="Tema"><button type="button" data-t="auto">Automático</button><button type="button" data-t="light">Claro</button><button type="button" data-t="dark">Oscuro</button></div>
-      <p class="muted small" style="margin-bottom:0">Las etiquetas y su vista previa siempre se ven en blanco, como salen impresas.</p>
     </div>
     <div class="card" id="kbCard">
       <h2>Atajos de teclado</h2>
@@ -291,7 +285,7 @@
   <section class="col narrow">
     <div class="card">
       <h2>Respaldo de configuración</h2>
-      <p class="muted">Guarda en un archivo los diseños de etiqueta, los tamaños e impresoras guardados, el modo de impresión y los ajustes de esta PC. Sirve para pasarlos a otra PC o recuperarlos. No guarda la sesión ni la clave.</p>
+      <p class="muted">Guarda en un archivo los diseños, impresoras y ajustes de esta PC (sin la sesión).</p>
       <div class="row"><button type="button" class="pri" id="bkExp">Exportar configuración</button><button type="button" id="bkImpB">Importar…</button><input type="file" id="bkImp" accept=".json,application/json" class="hide"></div>
       <p class="muted small" id="bkInfo" style="margin:0"></p>
       <p class="muted small" style="margin:0">Las reglas, equivalencias y áreas del inventario se respaldan desde la app: Más opciones › Respaldo de configuración (en el teléfono).</p>
@@ -302,7 +296,6 @@
   <section class="col narrow">
     <div class="card">
       <h2>Sesión y registros de los teléfonos</h2>
-      <p class="muted">Con la misma sesión que los teléfonos (Designator, Tienda, Auth y CCode) aquí se ven sus inventarios y registros para imprimirlos.</p>
       <div class="row" style="align-items:center"><span id="sesLine" style="flex:1;min-width:200px"></span><button type="button" class="pri" id="sesSwitch2">Cambiar de inventario</button></div>
       <div class="row" id="fbManual"><label>Auth <input id="fbTeam" placeholder="Ej. T00012345" style="width:180px"></label><label>CCode <input id="fbKey" type="password" inputmode="numeric" maxlength="6" placeholder="6 dígitos" style="width:110px;letter-spacing:3px"></label><button type="button" class="pri" id="fbGo">Conectar</button><button type="button" id="fbOut" style="color:var(--bad)">Cerrar sesión</button><span id="fbSt" class="muted"></span></div>
       <label class="chk"><input type="checkbox" id="fbMark" checked> Al imprimir, marcar como impresas en la app</label>
@@ -312,7 +305,7 @@
     <div class="card">
       <h2>Vínculo con los teléfonos</h2>
       <label class="chk" style="font-size:15px"><input type="checkbox" id="evSync" checked> <b>Usar el mismo diseño y ajustes que los teléfonos</b></label>
-      <p class="muted small" style="margin:0">Con la misma sesión (Auth y CCode), esta PC y los teléfonos comparten el diseño de etiqueta que se usa para imprimir, el tamaño (ancho y alto) y las opciones de la app. No se comparten la impresora de cada equipo (USB o red, resolución, calibración, etiquetas por fila) ni la base de cada bodega. Estado: <b id="evSt">Apagado</b>.</p>
+      <p class="muted small" style="margin:0">Se comparten el diseño, el tamaño y las opciones de la app; la impresora de cada equipo no. Estado: <b id="evSt">Apagado</b>.</p>
       <div class="row"><button type="button" id="evSend">Pasar los ajustes de esta PC a todos</button></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:4px 0">
       <label class="chk" style="font-size:15px"><input type="checkbox" id="pcRecv"> <b>Recibir impresiones de los teléfonos</b></label>
@@ -323,7 +316,6 @@
     </div>
     <div class="card">
       <h2>Diseños guardados</h2>
-      <p class="muted small">Los diseños guardados con nombre se ven en esta PC y en los teléfonos (en la app: Diseño de etiqueta › Diseños guardados).</p>
       <div class="row"><button type="button" class="pri" id="shSend">Guardar con nombre el diseño que estoy editando</button><button type="button" id="shRefresh">Actualizar lista</button></div>
       <div id="shList"><p class="muted">Conecta primero.</p></div>
     </div>
