@@ -397,7 +397,7 @@ async function send(data) {
 }
 
 // ---- historial ----
-async function histAdd(job) { job.pc = job.pc || S.pcName || 'PC'; job.by = job.by || S.cfg.who || ''; S.hist = S.hist || []; S.hist.unshift(job); histUp(job); if (S.hist.length > 300) S.hist.length = 300; if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist)); if (!$('t-historial').classList.contains('hide')) renderHist(); }
+async function histAdd(job) { job.pc = job.pc || S.pcName || 'PC'; job.by = job.by || S.cfg.who || ''; S.hist = S.hist || []; S.hist.unshift(job); histUp(job); if (S.hist.length > 2000) S.hist.length = 2000; if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist)); if (!$('t-historial').classList.contains('hide')) renderHist(); }
 function packItems(list) { const m = new Map(); for (const it of list) { const k = [it.c, it.d, it.loc, it.q, it.qd || '', it.serie || ''].join('\u0001'); const v = m.get(k); if (v) v.n++; else m.set(k, { c: it.c, d: it.d || '', loc: it.loc || '', q: it.q ?? '', sku: it.sku || '', by: it.by || '', qd: it.qd || '', img: it.img || '', serie: it.serie || '', n: 1 }); } return [...m.values()]; }
 
 // La base de cada impresión: el inventario de los registros (si vienen de la app) o la base elegida en esta PC
@@ -485,18 +485,27 @@ function refreshTotals() { moreBadge(); try { fueraCabezal(); } catch (e) { }
 }
 
 // ---------------- tabla de etiquetas ----------------
+// Paginación de listados (Imprimir, Historial): página que toca y botones debajo del listado
+var PGR = {}, PGH = {}; S.pgs = {};
+['input', 'change'].forEach(t => document.addEventListener(t, e => { const sec = e.target.closest && e.target.closest('main.tab'); if (!sec) return; for (const k in PGH) { const h = PGH[k]; if (h && sec.contains(h) && !h.contains(e.target)) S.pgs[k] = 1; } }, true));
+function paginar(key, list, el, size, rerender) { S.pgs = S.pgs || {}; size = size || 100; const n = list.length, pages = Math.max(1, Math.ceil(n / size)); const p = Math.min(Math.max(1, S.pgs[key] || 1), pages); S.pgs[key] = p; const a = (p - 1) * size; PGR[key] = rerender;
+  const host = el.closest('.tblwrap') || el.closest('table') || el; PGH[key] = host; let bar = document.querySelector(`.pager[data-pgk="${key}"]`);
+  if (!bar) { bar = document.createElement('div'); bar.className = 'pager row'; bar.style.cssText = 'justify-content:center;align-items:center;gap:6px;margin-top:8px'; bar.dataset.pgk = key; host.after(bar);
+    bar.onclick = e => { const b = e.target.closest('[data-p]'); if (!b || b.disabled) return; S.pgs[key] = +b.dataset.p; try { PGR[key] && PGR[key](); } catch (er) { } const w = el.closest('.tblwrap'); if (w) w.scrollTop = 0; }; }
+  bar.innerHTML = n > size ? `<button type="button" data-p="1" ${p === 1 ? 'disabled' : ''} title="Primera">«</button><button type="button" data-p="${p - 1}" ${p === 1 ? 'disabled' : ''}>‹ Anterior</button><span class="small" style="padding:0 10px"><b>${(a + 1).toLocaleString('es')}–${Math.min(a + size, n).toLocaleString('es')}</b> de ${n.toLocaleString('es')}</span><button type="button" data-p="${p + 1}" ${p === pages ? 'disabled' : ''}>Siguiente ›</button><button type="button" data-p="${pages}" ${p === pages ? 'disabled' : ''} title="Última">»</button>` : '';
+  return list.slice(a, a + size); }
 function renderTable() {
   // El filtro de áreas solo cuenta si la lista tiene áreas (si no, quedaría vacía por un filtro de antes)
   const q = $('fq').value.trim().toUpperCase(), aset = S.items.some(it => String(it.loc || '').trim()) ? areaSet() : null;
   let vis = 0;
   const suelta = S.src === 'suelta';   // etiqueta suelta: lo escrito se imprime tal cual (sin filtros de áreas ni búsqueda)
   for (const it of S.items) { it.hidden = !suelta && ((aset && !aset(it.loc)) || (q && !(`${it.c} ${it.d} ${it.loc} ${it.sku || ''}`.toUpperCase().includes(q)))); if (suelta) it.sel = true; if (!it.hidden) vis++; }
-  const rows = ordenar(S.items.filter(it => !it.hidden)).slice(0, 3000);
+  const rows = paginar('tbl', ordenar(S.items.filter(it => !it.hidden)), $('tbl'), 100, renderTable);
   $('tbl').tBodies[0].innerHTML = rows.map(it => `<tr data-i="${it._i}" class="${it.sel ? '' : 'off'}"><td><input type="checkbox" ${it.sel ? 'checked' : ''} aria-label="Imprimir ${esc(it.c)}"></td>
     <td><code>${esc(it.c)}</code>${it.alt ? `<span class="alt">${esc(it.alt)}</span>` : ''}</td><td>${esc(it.d || '')}</td><td>${esc(it.loc || '')}</td><td>${esc(it.q ?? '')}</td>
     <td><input type="number" min="0" max="999" value="${it.n}" aria-label="Etiquetas de ${esc(it.c)}"></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${S.items.length ? 'Nada con ese filtro.' : 'Aún no hay etiquetas: carga un Excel, escribe códigos o trae los registros de la app.'}</td></tr>`;
   const sel = S.items.filter(i => i.sel && !i.hidden).length;
-  $('tblInfo').textContent = S.items.length ? `${vis.toLocaleString('es')} de ${S.items.length.toLocaleString('es')} filas · ${sel.toLocaleString('es')} seleccionadas${rows.length < vis ? ' · se muestran las primeras 3,000 (usa el filtro)' : ''}` : '';
+  $('tblInfo').textContent = S.items.length ? `${vis.toLocaleString('es')} de ${S.items.length.toLocaleString('es')} filas · ${sel.toLocaleString('es')} seleccionadas` : '';
   $('fSel').checked = vis > 0 && S.items.every(i => i.hidden || i.sel);
   const tries = S.items.slice(0, 30); $('dTry').innerHTML = (tries.length ? tries : [SAMPLE]).map((it, i) => `<option value="${i}">${esc(it.c)}${it.d ? ' — ' + esc(it.d) : ''}</option>`).join('');
   refreshTotals();
@@ -803,7 +812,7 @@ $('shSend').onclick = shareDesign; $('dShare').onclick = shareDesign; $('shRefre
 S.jobs = []; S.jobBusy = false; S.jobSeen = new Set();
 function pcRecvUI() { const on = !!S.cfg.pcRecv; $('pcRecv').checked = on; $('pcSt').textContent = on ? (S.unsubJobs ? '● Esperando impresiones…' : 'Conectando…') : 'Apagado'; $('pcSt').style.color = on && S.unsubJobs ? 'var(--ok)' : '';
   const pend = jobPend(); const ST = { pendiente: 'En cola', imprimiendo: 'Imprimiendo…', impreso: 'Impreso', error: 'Error', cancelado: 'Cancelado' };
-  $('pcJobs').innerHTML = S.jobs.slice(0, 30).map(j => { const pi = pend.findIndex(x => x._id === j._id); const col = j.estado === 'impreso' ? 'var(--ok)' : j.estado === 'error' ? 'var(--bad)' : j.estado === 'cancelado' ? 'var(--mute)' : 'var(--ink)';
+  $('pcJobs').innerHTML = paginar('jobs', S.jobs, $('pcJobs'), 20, pcRecvUI).map(j => { const pi = pend.findIndex(x => x._id === j._id); const col = j.estado === 'impreso' ? 'var(--ok)' : j.estado === 'error' ? 'var(--bad)' : j.estado === 'cancelado' ? 'var(--mute)' : 'var(--ink)';
     const acts = j.estado === 'pendiente' ? `${pi > 0 ? `<button type="button" data-jup="${esc(j._id)}" title="Subir">↑</button><button type="button" data-jnow="${esc(j._id)}">Primero</button>` : ''}<button type="button" data-jcan="${esc(j._id)}">Cancelar</button>`
       : (j.estado === 'error' || j.estado === 'cancelado') ? `<button type="button" data-jre="${esc(j._id)}">${j.estado === 'error' ? 'Reintentar' : 'Volver a la cola'}</button>` : j.estado === 'impreso' ? `<button type="button" data-jre="${esc(j._id)}">Reimprimir</button>` : '';
     return `<tr><td>${new Date(j.t || 0).toLocaleTimeString('es-SV', { timeStyle: 'short' })}</td><td>${esc(j.by || 'Teléfono')}</td><td>${(j.items || []).reduce((a, b) => a + (+b.n || 1), 0)}</td><td style="color:${col}">${ST[j.estado] || esc(j.estado || '')}${pi >= 0 ? ` · ${pi + 1}º` : ''}${j.recT && j.t ? `<span class="muted small" title="Llegó desde el teléfono · se imprimió"> · llegó en ${Math.max(0, (j.recT - j.t) / 1000).toFixed(1)} s${j.impT ? `, impreso en ${Math.max(0, (j.impT - j.recT) / 1000).toFixed(1)} s` : ''}</span>` : ''}${j.err ? `<div class="small">${esc(j.err)}</div>` : ''}</td><td>${acts}</td></tr>`; }).join('');
@@ -1147,7 +1156,8 @@ async function renderUsr() { const tb = $('uTbl').tBodies[0];
   // Agrupado por bodega (base): primero las que tienen más equipos activos; dentro, los más recientes primero
   const gk = u => u.invN || 'Sin inventario', gs = [...new Set(rows.map(gk))].sort((a, b) => (porInv[b] || 0) - (porInv[a] || 0) || a.localeCompare(b, 'es'));
   rows.sort((a, b) => gs.indexOf(gk(a)) - gs.indexOf(gk(b)) || (b.t || 0) - (a.t || 0)); let gPrev = null;
-  tb.innerHTML = rows.map(u => { const g = gk(u), hd = gs.length > 1 && g !== gPrev ? `<tr><td colspan="5" style="background:var(--soft,#f1f5f9);font-weight:700;padding-top:10px">${esc(g)} <span class="small muted" style="font-weight:500">· ${porInv[g] || 0} ${porInv[g] === 1 ? 'activo' : 'activos'} de ${rows.filter(x => gk(x) === g).length}</span></td></tr>` : ''; gPrev = g; return hd + (() => { const on = now - (u.t || 0) < ACT, yo = u.dev === evDev();
+  const pageRows = paginar('usr', rows, tb, 50, renderUsr); gPrev = null;
+  tb.innerHTML = pageRows.map(u => { const g = gk(u), hd = gs.length > 1 && g !== gPrev ? `<tr><td colspan="5" style="background:var(--soft,#f1f5f9);font-weight:700;padding-top:10px">${esc(g)} <span class="small muted" style="font-weight:500">· ${porInv[g] || 0} ${porInv[g] === 1 ? 'activo' : 'activos'} de ${rows.filter(x => gk(x) === g).length}</span></td></tr>` : ''; gPrev = g; return hd + (() => { const on = now - (u.t || 0) < ACT, yo = u.dev === evDev();
     return `<tr${on ? '' : ' style="opacity:.55"'}><td><b>${esc(u.who || 'Sin nombre')}</b>${yo ? ' <span class="small muted">(esta PC)</span>' : ''}${u.viejo ? '<div class="small" style="color:var(--warn,#b45309)">Visto por sus registros: actualiza la app de ese teléfono</div>' : ''}</td><td>${esc(u.tipo === 'PC' ? 'PC' + (u.equipo ? ' · ' + u.equipo : '') : 'Teléfono')}${u.ver ? `<div class="small muted">versión ${esc(u.ver)}</div>` : ''}</td><td>${u.tipo !== 'PC' && !u.viejo && (S.app.invs || []).length > 1 ? `<select data-cinv="${esc(u.dev)}" data-who="${esc(u.who || '')}" style="max-width:100%">${u.inv ? '' : '<option value="">Sin inventario</option>'}${S.app.invs.map(i => `<option value="${esc(i.id)}"${i.id === u.inv ? ' selected' : ''}>${esc(i.nombre || i.id)}</option>`).join('')}</select>${u.pend && u.pend !== u.inv ? '<div class="small muted">Cambio enviado, esperando al teléfono…</div>' : ''}` : u.invN ? esc(u.invN) : '<span class="muted">Sin inventario</span>'}</td><td style="color:${on ? 'var(--ok)' : 'var(--mute)'}">${on ? '● ' + esc(hace(u.t || 0)) : `Inactivo<div class="small">${esc(hace(u.t || 0))}</div>`}</td><td>${u.tipo === 'PC' ? '<span class="muted small">—</span>' : normNom(u.who) ? `<label class="chk"><input type="checkbox" data-sup="${esc(u.who)}"${sup.has(normNom(u.who)) ? ' checked' : ''}> Sí</label>` : '<span class="muted small">Sin nombre</span>'}</td></tr>`; })(); }).join('') || `<tr><td colspan="5" class="muted">${all.length ? 'No hay equipos en los últimos 7 días.' : 'Aún no hay equipos. Aparecen cuando abren la app con la sesión del evento.'}</td></tr>`; }
 const normNom = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const rolesPath = () => invPath('/_pc/cfg/roles');
@@ -1177,7 +1187,7 @@ function histDoc(j) { const items = JSON.stringify(j.items || []), els = j.els ?
 async function histUp(j) { try { if (S.app.db) await S.app.db.doc(histPath(`/${j.id}`)).set(histDoc(j)); } catch (e) { } }
 function histMerge(remote) { const have = new Map((S.hist || []).map(j => [j.id, j]));
   for (const r of remote) { if (have.has(r.id)) { const l = have.get(r.id); if (r.by && l.by !== r.by) l.by = r.by; continue; } let items = [], els = null, ask = null; try { items = JSON.parse(r.items || '[]'); els = r.els ? JSON.parse(r.els) : null; ask = r.ask ? JSON.parse(r.ask) : null; } catch (e) { } have.set(r.id, { ...r, items, els, ask, _remoto: true }); }
-  S.hist = [...have.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 300); if (!$('t-historial').classList.contains('hide')) renderHist(); }
+  S.hist = [...have.values()].sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 2000); if (!$('t-historial').classList.contains('hide')) renderHist(); }
 // En vivo: lo que imprimen los teléfonos y las otras PC aparece solo en el historial
 let histUnsub = null; async function histSync() { if (!S.app.db) return; if (histUnsub) { try { histUnsub(); } catch (e) { } }
   let first = true; histUnsub = S.app.db.collection(histPath()).onSnapshot(sn => { histMerge(sn.docs.map(d => d.data())); if (X) X.guardar('historial', S.hist);
@@ -1582,7 +1592,7 @@ function renderHist() {
   const ver = !varias ? '*' : ($('hVer').value || cur || '*'); S.histAll = ver === '*';
   const rows = ver === '*' ? all : all.filter(j => j.base === ver), otras = 0, bn = ver === '*' ? 'todas las bases' : ((invs.find(i => 'inv:' + i.id === ver) || {}).nombre || 'esta base'); S.histRows = rows;
   { const k = `${rows.length} ${rows.length === 1 ? 'impresión' : 'impresiones'}`; $('hBase').textContent = varias ? (ver === '*' ? `${k} de todas las bases.` : `${k} de “${bn}”.`) : `${k}.`; }
-  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(j.by)}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}<div class="muted small">${histEquipo(j)}${S.histAll && varias ? ` · ${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div></td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
+  $('hTbl').tBodies[0].innerHTML = paginar('hist', rows, $('hTbl'), 50, renderHist).map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(j.by)}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}<div class="muted small">${histEquipo(j)}${S.histAll && varias ? ` · ${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div></td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
     <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${cur && !S.histAll && (S.hist || []).length ? 'No hay impresiones con esta base.' : 'Aún no hay impresiones.'}</td></tr>`;
 }

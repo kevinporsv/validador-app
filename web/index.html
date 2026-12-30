@@ -1011,6 +1011,15 @@ async function saveInvRules(id,r,nueva){
   cliSet('/cfg/reglas',{id:'reglas',rules:r,t:Date.now(),de:who()});
   await evShare('reglas',{rules:r},!nueva);
 }
+// Paginación para cualquier listado: devuelve la página que toca y pone los botones debajo del listado
+var PGR={}, PGH={}; S.pgs={};
+// Al cambiar un filtro o búsqueda de ese apartado, el listado vuelve a la primera página
+['input','change'].forEach(t=>document.addEventListener(t,e=>{ const sec=e.target.closest&&e.target.closest('section,.card,[id^="sub-"]'); if(!sec) return; for(const k in PGH){ const h=PGH[k]; if(h&&sec.contains(h)&&!h.contains(e.target)) S.pgs[k]=1; } },true));
+function paginar(key,list,el,size,rerender){ S.pgs=S.pgs||{}; size=size||50; const n=list.length, pages=Math.max(1,Math.ceil(n/size)); const p=Math.min(Math.max(1,S.pgs[key]||1),pages); S.pgs[key]=p; const a=(p-1)*size; PGR[key]=rerender;
+  const host=el.closest('table')||el; PGH[key]=host; let bar=document.querySelector(`.rpager[data-pgk="${key}"]`);
+  if(!bar){ bar=document.createElement('div'); bar.className='rpager'; bar.dataset.pgk=key; host.after(bar); bar.onclick=e=>{ const b=e.target.closest('[data-p]'); if(!b||b.disabled) return; S.pgs[key]=+b.dataset.p; try{ PGR[key]&&PGR[key](); }catch{} host.scrollIntoView({block:'start',behavior:'smooth'}); }; }
+  bar.innerHTML=n>size?`<button type="button" data-p="1" ${p===1?'disabled':''} aria-label="Primera">«</button><button type="button" data-p="${p-1}" ${p===1?'disabled':''}>‹ Ant.</button><span><b>${(a+1).toLocaleString('es')}–${Math.min(a+size,n).toLocaleString('es')}</b> de ${n.toLocaleString('es')}</span><button type="button" data-p="${p+1}" ${p===pages?'disabled':''}>Sig. ›</button><button type="button" data-p="${pages}" ${p===pages?'disabled':''} aria-label="Última">»</button>`:'';
+  return list.slice(a,a+size); }
 function renderRules(){ try{ rUndoUI(); }catch{}
   $('rTitle').textContent = S.meta?`Reglas de “${S.meta.nombre}”`:'Reglas de conversión';
   $('rPref').value = (S.rules.prefixes||[]).map(([a,b])=>`${a} → ${b}`).join('\n');
@@ -1020,7 +1029,7 @@ function renderRules(){ try{ rUndoUI(); }catch{}
   const ex=[...[...S.learn.values()].slice(0,4).map(l=>['Aprendida',l.lab]),['Suzuki','17700M67P00-000'],['Suzuki color','82960M60G00-T01'],['Haojue','42211-36504-000'],['Haojue','12151H23400H0E0'],['Keeway','P16E152209-SLJF-0002'],['Keeway','P160517082LS30M-01-001'],['NGK','BKR6EIX-11']];
   $('rEx').innerHTML = ex.map(([m,c])=>{ const r=S.ix?E.validate(S.ix,c,S.rules,S.learn):null; const out=r&&r.matches.length?r.matches.map(x=>x.row.c).join(', '):(S.ix?'no está en esta base':'carga una base para probar'); return `<tr><td>${esc(m)}</td><td><code>${esc(c)}</code></td><td><code>${esc(out)}</code></td><td>${esc(cType(r&&r.matches.length?r.matches[0].row.c:c))}</td></tr>`; }).join('');
   const L=[...S.learn.values()].sort((a,b)=>b.t-a.t);
-  $('learnBody').innerHTML = L.slice(0,200).map(l=>`<tr><td><code>${esc(l.lab)}</code></td><td><code>${esc(l.c)}</code> <span class="small">${esc(l.d||'')}</span></td><td class="small">${esc(fmtTime(l.t))}</td><td><button type="button" data-forget="${esc(l.id)}">Olvidar</button></td></tr>`).join('') || '<tr><td colspan="4" class="small">Todavía no hay equivalencias. Se crean cuando alguien elige un parecido o un resultado de búsqueda.</td></tr>';
+  $('learnBody').innerHTML = paginar('learn',L,$('learnBody'),50,renderRules).map(l=>`<tr><td><code>${esc(l.lab)}</code></td><td><code>${esc(l.c)}</code> <span class="small">${esc(l.d||'')}</span></td><td class="small">${esc(fmtTime(l.t))}</td><td><button type="button" data-forget="${esc(l.id)}">Olvidar</button></td></tr>`).join('') || '<tr><td colspan="4" class="small">Todavía no hay equivalencias. Se crean cuando alguien elige un parecido o un resultado de búsqueda.</td></tr>';
   // sugerencias
   const cnt=new Map();
   for(const l of L){ const sg=E.suggestRule(l.lab,l.c); if(!sg) continue; const k=sg.type+'|'+sg.from+'|'+sg.to; const o=cnt.get(k)||{...sg,n:0,ej:l}; o.n++; cnt.set(k,o); }
@@ -1064,7 +1073,7 @@ addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ s
 function renderInvs(){
   const sel=$('invSel'); const cur=S.cur;
   sel.innerHTML = S.invs.length? S.invs.map(i=>`<option value="${esc(i.id)}" ${i.id===cur?'selected':''}>${esc(i.nombre)}</option>`).join('') : '<option value="">Sin inventario: ve a Bases</option>';
-  $('invList').innerHTML = S.invs.map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos${i.por?' · subida por '+esc(i.por):''} · ${bodegasOf(i).length>1?bodegasOf(i).length+' bodegas':(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')+' con existencia'} · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?bodegasOf(i).map(b=>`<div class="small">Existencias ${esc(b.b)}: ${esc(b.archivo||'archivo de stock')} (${(b.filas||0).toLocaleString('es')} filas, ${(b.con||0).toLocaleString('es')} con existencia) · ${esc(fmtTime(b.creado))}${b.por?' · '+esc(b.por):''}</div>`).join(''):'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
+  $('invList').innerHTML = paginar('invs',S.invs,$('invList'),20,renderInvs).map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos${i.por?' · subida por '+esc(i.por):''} · ${bodegasOf(i).length>1?bodegasOf(i).length+' bodegas':(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')+' con existencia'} · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?bodegasOf(i).map(b=>`<div class="small">Existencias ${esc(b.b)}: ${esc(b.archivo||'archivo de stock')} (${(b.filas||0).toLocaleString('es')} filas, ${(b.con||0).toLocaleString('es')} con existencia) · ${esc(fmtTime(b.creado))}${b.por?' · '+esc(b.por):''}</div>`).join(''):'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
 }
 $('invList').onclick=async e=>{ const u=e.target.closest('[data-use]'), d=e.target.closest('[data-del]');
   if(u){ selectInv(u.dataset.use); location.hash='#validar'; }
@@ -1350,7 +1359,7 @@ function prodData(){
   for(const d of days.values()){ let h=0; for(const pp of d.people.values()){ pp.h=Math.max(0.25,(pp.last-pp.first)/3.6e6); pp.rate=pp.codes/pp.h; h+=pp.h; } d.ph=h; d.rate=h?d.codes/h:0; pc+=d.codes; ph+=h; }
   return { days:[...days.values()].sort((a,b)=>b.k.localeCompare(a.k)), rate:ph?pc/ph:0 };
 }
-function renderProd(s){
+function renderProd(s){ S._prodS=s;
   const P=prodData(); const today=P.days.find(d=>d.k===dayKey(Date.now()));
   if(!$('cPeople').value) $('cPeople').value=today?today.people.size:4;
   const rate=+$('cRate').value||P.rate; $('cRate').placeholder=P.rate?P.rate.toFixed(1)+' (medido)':'ej. 19';
@@ -1364,7 +1373,7 @@ function renderProd(s){
     ['Días necesarios', daysNeed!=null?daysNeed.toFixed(1):'—', `con ${people} ${people===1?'persona':'personas'} de ${hours} h · ${perDay?Math.round(perDay).toLocaleString('es'):'—'} por día`],
     [`Para ${dd} ${dd===1?'día':'días'}`, peopleNeed!=null?peopleNeed.toLocaleString('es'):'—', peopleNeed!=null?`personas de ${hours} h (con margen: ${Math.ceil(peopleNeed*1.15)})`:'registra o pon un ritmo']
   ].map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(b)}</span><span class="small">${esc(c)}</span></div>`).join('');
-  $('dayBody').innerHTML=P.days.map(d=>`<tr><td>${esc(dayLbl(d.k))}</td><td>${d.codes.toLocaleString('es')}</td><td>${d.labels.toLocaleString('es')}</td><td>${d.people.size}</td><td class="small">${hm(d.first)}–${hm(d.last)}</td><td>${d.rate.toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Sin registros todavía.</td></tr>';
+  $('dayBody').innerHTML=paginar('days',P.days,$('dayBody'),31,()=>renderProd(S._prodS)).map(d=>`<tr><td>${esc(dayLbl(d.k))}</td><td>${d.codes.toLocaleString('es')}</td><td>${d.labels.toLocaleString('es')}</td><td>${d.people.size}</td><td class="small">${hm(d.first)}–${hm(d.last)}</td><td>${d.rate.toFixed(1)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Sin registros todavía.</td></tr>';
   const opts=P.days.map(d=>`<option value="${d.k}">${esc(dayLbl(d.k))}</option>`).join('')||'<option value="">Sin días</option>';
   for(const id of ['pDay','cDay']){ const v=$(id).value; $(id).innerHTML=opts; if(v&&P.days.some(d=>d.k===v)) $(id).value=v; }
   const sel=P.days.find(d=>d.k===$('pDay').value)||P.days[0];
@@ -1410,7 +1419,7 @@ $('btnCierreShare').onclick=async()=>{ const text=$('cierreTxt').value; if(NATIV
 function renderQueue(){
   const L=[...S.reg.values()].filter(needsReview).sort((a,b)=>b.t-a.t);
   S.qmap=new Map();
-  $('queueList').innerHTML=L.slice(0,150).map(e=>{
+  $('queueList').innerHTML=paginar('queue',L,$('queueList'),30,renderQueue).map(e=>{
     let sims=[];
     if(e.st==='nc'&&S.ix&&e.lab&&!String(e.lab).startsWith('(')){ const r=E.validate(S.ix,e.lab,S.rules,S.learn); sims=(r.matches.length?r.matches:r.similar||[]).slice(0,3); }
     S.qmap.set(e.id,sims);
@@ -1441,7 +1450,7 @@ $('queueList').onclick=async ev=>{
 };
 
 /* ---------- pendientes y ubicaciones ---------- */
-function renderPend(s){
+function renderPend(s){ S._pendS=s;
   const seen=new Set(); const rows=(S.ix?.rows||[]).filter(r=>{ const k=E.key(r.c); if(!s.tset.has(k)||s.doneSet.has(k)||seen.has(k)) return false; if(s.hasQ&&!(+r.q>0)) return false; seen.add(k); return true; });
   const hasU=rows.some(r=>r.u);
   $('pendLocBox').classList.toggle('hide',!hasU);
@@ -1450,7 +1459,7 @@ function renderPend(s){
   const q=E.foldTxt($('pendq').value).trim(); const z=$('pendLoc').value;
   const list=rows.filter(r=>(!z||(r.u||'(sin ubicación)').slice(0,3)===z)&&(!q||E.foldTxt(`${r.c} ${r.d} ${r.u}`).includes(q))).sort((a,b)=>String(a.u).localeCompare(String(b.u))||(+b.q||0)-(+a.q||0));
   $('pendInfo').textContent=`${list.length.toLocaleString('es')} códigos sin registrar${z?' en '+z:''}.${hasU?'':' La base no trae columna de ubicación: para mandar gente por zona, sube la base con su ubicación o usa la búsqueda.'} Ordenados por ubicación y existencia.`;
-  $('pendBody').innerHTML=list.slice(0,300).map(r=>`<tr><td><code>${esc(r.c)}</code></td><td>${esc(r.d)}</td><td>${esc(r.q??'')}</td><td>${esc(r.u||'')}</td><td class="small">${esc(cType(r.c))}</td></tr>`).join('')||'<tr><td colspan="5" class="small">Nada pendiente con ese filtro.</td></tr>';
+  $('pendBody').innerHTML=paginar('pend',list,$('pendBody'),50,()=>renderPend(S._pendS)).map(r=>`<tr><td><code>${esc(r.c)}</code></td><td>${esc(r.d)}</td><td>${esc(r.q??'')}</td><td>${esc(r.u||'')}</td><td class="small">${esc(cType(r.c))}</td></tr>`).join('')||'<tr><td colspan="5" class="small">Nada pendiente con ese filtro.</td></tr>';
 }
 ['pendq','pendLoc'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
 function renderLocs(){
@@ -2417,7 +2426,7 @@ function renderVar(){
   const {all,list}=varView(); const v=varSum(all);
   $('cntKpis').innerHTML=[['Códigos contados',v.codes.toLocaleString('es'),`${v.pz.toLocaleString('es')} piezas`],['Faltantes',v.falt.toLocaleString('es'),`${v.faltU.toLocaleString('es')} unidades`],['Sobrantes',v.sobr.toLocaleString('es'),`${v.sobrU.toLocaleString('es')} unidades`],['Exist. 0 encontrados',v.cero.toLocaleString('es'),`${v.ceroU.toLocaleString('es')} unidades`],['Exactitud',v.acc.toFixed(1)+' %',`${v.ok.toLocaleString('es')} códigos cuadrados`]]
     .map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(b)}</span><span class="small">${esc(c)}</span></div>`).join('');
-  $('varBody').innerHTML=list.slice(0,300).map(o=>`<tr><td><code>${esc(o.c)}</code>${o.nc?' <span class="tag nc">No catalogado</span>':''}</td><td>${esc(o.d)}</td><td>${o.q.toLocaleString('es')}</td><td>${o.cnt.toLocaleString('es')}</td><td style="font-weight:700;color:${o.dif<0?'var(--bad)':o.dif>0?'var(--warn)':'var(--ok)'}">${o.dif>0?'+':''}${o.dif.toLocaleString('es')}</td><td class="small">${esc(o.unc?'no contado':o.locTxt)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Nada que mostrar. Cambia a “Contar piezas” en Validar para empezar el conteo.</td></tr>';
+  $('varBody').innerHTML=paginar('var',list,$('varBody'),50,renderVar).map(o=>`<tr><td><code>${esc(o.c)}</code>${o.nc?' <span class="tag nc">No catalogado</span>':''}</td><td>${esc(o.d)}</td><td>${o.q.toLocaleString('es')}</td><td>${o.cnt.toLocaleString('es')}</td><td style="font-weight:700;color:${o.dif<0?'var(--bad)':o.dif>0?'var(--warn)':'var(--ok)'}">${o.dif>0?'+':''}${o.dif.toLocaleString('es')}</td><td class="small">${esc(o.unc?'no contado':o.locTxt)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Nada que mostrar. Cambia a “Contar piezas” en Validar para empezar el conteo.</td></tr>';
   $('varMore').textContent=list.length>300?`Se muestran 300 de ${list.length.toLocaleString('es')}. El PDF y el Excel llevan todos.`:'';
 }
 ['vFilter','vq','vUncounted'].forEach(id=>$(id).addEventListener('input',()=>renderReg()));
@@ -2894,6 +2903,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.24','Todos los listados con páginas (antes se cortaban): registro, por confirmar, pendientes, variaciones, recuento, equipo, búsqueda, bases, usuarios, historial y más'],
   ['9.8.23','Usuarios agrupados por bodega'],
   ['9.8.22','Más › Usuarios (solo supervisores): quién usa cada equipo, qué base tiene y cambiarle la base'],
   ['9.8.21','Las actualizaciones se instalan solas en todos los equipos; Usuarios muestra la versión de cada teléfono'],
@@ -3127,7 +3137,7 @@ const REC_ST={pend:'Sin recontar',done:'Recontado',used:'Quedó el recuento',kee
 function renderRec(){ const {all,list}=recList(); const done=all.filter(e=>e.st!=='pend');
   $('recKpis').innerHTML=[['En la lista',all.length,'códigos'],['Sin recontar',all.length-done.length,'pendientes'],['Recontados',done.length,'listos'],['Cambió',done.filter(e=>+e.qty2!==+e.c1).length,'distinto al conteo 1']]
     .map(([a,b,c])=>`<div class="kpi"><span class="small">${esc(a)}</span><span class="num">${esc(String(b))}</span><span class="small">${esc(c)}</span></div>`).join('');
-  $('recBody').innerHTML=list.slice(0,300).map(e=>{ const ch=e.st!=='pend'&&+e.qty2!==+e.c1;
+  $('recBody').innerHTML=paginar('rec',list,$('recBody'),50,renderRec).map(e=>{ const ch=e.st!=='pend'&&+e.qty2!==+e.c1;
     return `<tr><td><code>${esc(e.c)}</code></td><td>${esc(e.d)}</td><td>${e.q??'—'}</td><td>${e.c1}</td><td style="font-weight:700;color:${e.st==='pend'?'var(--mute)':ch?'var(--warn)':'var(--ok)'}">${e.st==='pend'?'—':e.qty2}</td><td>${esc(REC_ST[e.st]||e.st)}${e.people2&&Object.keys(e.people2).length?`<div class="small">${esc(Object.entries(e.people2).map(([p,n])=>p+' ('+n+')').join(', '))}</div>`:''}</td>
       <td><div class="row" style="gap:6px;flex-wrap:nowrap">${e.st==='done'?`<button type="button" data-ruse="${esc(e.id)}">Usar recuento</button><button type="button" data-rkeep="${esc(e.id)}">Dejar conteo 1</button>`:''}<button type="button" data-rdel="${esc(e.id)}" aria-label="Quitar de la lista">Quitar</button></div></td></tr>`; }).join('')||'<tr><td colspan="7" class="small">Nada que mostrar con este filtro.</td></tr>'; }
 async function recUse(e){ const ents=[...S.cnt.values()].filter(x=>E.key(x.c)===E.key(e.c)); const main=ents[0];
@@ -3171,7 +3181,7 @@ function renderTeam(){ const rows=S.ix?.rows||[]; const hasU=rows.some(r=>r.u); 
     let tot=0; if(hasU){ const ks=new Set(); for(const r of rows) if(r.u&&inArea(r.u,a.toks)&&!(rows.some(x=>x.q!=null&&x.q!=='')&&!(+r.q>0))) ks.add(E.key(r.c)); tot=ks.size; }
     return {...a,n,hoy,last,tot}; });
   let sinN=0; for(const e of S.reg.values()) if(e.st!=='nc'&&e.loc&&!areaOwner(e.loc)) sinN++;
-  $('teamBody').innerHTML=res.map(a=>`<tr><td><b>${esc(a.who)}</b></td><td><code>${esc(a.txt)}</code></td><td>${a.n.toLocaleString('es')}${a.tot?' de '+a.tot.toLocaleString('es'):''}</td><td>${a.hoy.toLocaleString('es')}</td><td>${a.tot?Math.min(100,a.n/a.tot*100).toFixed(0)+' %':'—'}</td><td>${fmtT(a.last)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Todavía no hay áreas asignadas.</td></tr>';
+  $('teamBody').innerHTML=paginar('team',res,$('teamBody'),50,renderTeam).map(a=>`<tr><td><b>${esc(a.who)}</b></td><td><code>${esc(a.txt)}</code></td><td>${a.n.toLocaleString('es')}${a.tot?' de '+a.tot.toLocaleString('es'):''}</td><td>${a.hoy.toLocaleString('es')}</td><td>${a.tot?Math.min(100,a.n/a.tot*100).toFixed(0)+' %':'—'}</td><td>${fmtT(a.last)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Todavía no hay áreas asignadas.</td></tr>';
   $('teamInfo').textContent=(res.length?(hasU?'El avance compara con los códigos que la base pone en cada área. ':'La base no trae ubicaciones: se cuenta lo etiquetado en cada área. '):'')+(sinN?`${sinN.toLocaleString('es')} etiquetados están en ubicaciones sin asignar.`:''); }
 
 /* ---------- Respaldo de configuración ---------- */
@@ -3308,8 +3318,8 @@ function bqRun(){ const raw=$('bq').value.trim(), out=$('bqList'), info=$('bqInf
   let fuzzy=false;
   if(!hits.length&&words.length){ for(const r of E.searchDesc(S.ix,raw,60)) hits.push({r,sc:150,at:-1,len:0}); }
   if(!hits.length&&q.length>=5&&/\d/.test(q)){ for(const s of E.similar(S.ix,raw,S.rules,30)||[]) hits.push({r:s.row,sc:100,at:-1,len:0}); fuzzy=true; }
-  hits.sort((a,b)=>b.sc-a.sc); const show=hits.slice(0,80);
-  info.textContent=hits.length?`${hits.length>80?'Más de 80':hits.length} ${hits.length===1?'resultado':'resultados'}${fuzzy?' parecidos (no hay uno que lo contenga)':''}. Toca uno para usarlo.`:'Sin resultados. Prueba con menos caracteres o con la descripción.';
+  hits.sort((a,b)=>b.sc-a.sc); const show=paginar('bq',hits,out,30,bqRun);
+  info.textContent=hits.length?`${hits.length.toLocaleString('es')} ${hits.length===1?'resultado':'resultados'}${fuzzy?' parecidos (no hay uno que lo contenga)':''}. Toca uno para usarlo.`:'Sin resultados. Prueba con menos caracteres o con la descripción.';
   const hl=(c,at,len)=>{ if(at<0||!len) return esc(c); // resalta lo buscado dentro del código con guiones
     let n=0,s='',on=false; for(const ch of String(c)){ const isA=/[0-9A-Z]/i.test(ch); const inR=isA&&n>=at&&n<at+len; if(inR&&!on){ s+='<mark>'; on=true; } if(!inR&&on&&isA){ s+='</mark>'; on=false; } s+=esc(ch); if(isA) n++; } return s+(on?'</mark>':''); };
   out.innerHTML=show.map((h,i)=>{ const r=h.r, done=regK.has(E.key(r.c));
@@ -3376,7 +3386,7 @@ async function pcWatch(id,total){ const t0=Date.now(); let last='', fin=false, u
 async function dsShList(){ const box=$('dsShList'); if(!S.db){ box.innerHTML='<p class="small">Sin conexión a la nube.</p>'; return; }
   box.innerHTML='<p class="small">Cargando…</p>';
   try{ S.dsSh=(CLI?await cliList('/disenos'):(await S.db.collection(`${PC_PATH}/disenos`).get()).docs.map(d=>d.data())).sort((a,b)=>(b.t||0)-(a.t||0));
-    box.innerHTML=S.dsSh.length?S.dsSh.map((x,i)=>`<div class="row" style="align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><div style="flex:1"><b>${esc(nameFix(x.nombre)||'Diseño')}</b><div class="small">${esc(x.de||'')} · ${esc(x.w||'?')}×${esc(x.h||'?')} mm</div></div><button type="button" data-dsh="${i}">Usar</button><button type="button" data-dshr="${i}">Renombrar</button><button type="button" data-dshd="${i}">Borrar</button></div>`).join(''):'<p class="small">Todavía no hay diseños guardados.</p>';
+    box.innerHTML=S.dsSh.length?paginar('dsh',S.dsSh.map((x,i)=>({x,i})),box,20,dsShList).map(({x,i})=>`<div class="row" style="align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><div style="flex:1"><b>${esc(nameFix(x.nombre)||'Diseño')}</b><div class="small">${esc(x.de||'')} · ${esc(x.w||'?')}×${esc(x.h||'?')} mm</div></div><button type="button" data-dsh="${i}">Usar</button><button type="button" data-dshr="${i}">Renombrar</button><button type="button" data-dshd="${i}">Borrar</button></div>`).join(''):'<p class="small">Todavía no hay diseños guardados.</p>';
   }catch(e){ box.innerHTML=`<p class="small">No se pudo leer: ${esc(e.message||e)}</p>`; } }
 // Renombrar o borrar un diseño guardado (vale para todos los equipos del cliente o de la sesión)
 const dsShDoc=id=>CLI?null:S.db.doc(`${PC_PATH}/disenos/${id}`);
@@ -3499,7 +3509,7 @@ function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.c
   const all=S.phHist.map((j,i)=>{ let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{} return {j,i,it}; }).filter(x=>!q||x.it.some(o=>E.key(o.c||'').includes(q)));
   const rows=cur&&!S.phAll?all.filter(x=>x.j.base===cur):all, otras=all.length-all.filter(x=>x.j.base===cur).length;
   const nota=!cur?'':S.phAll?`<p class="small" style="margin:0">Se ven todas las bases. <a href="#" data-phall="0">Ver solo las de “${esc((S.meta&&S.meta.nombre)||'esta base')}”</a></p>`:otras?`<p class="small" style="margin:0">Solo lo impreso con “${esc((S.meta&&S.meta.nombre)||'esta base')}”. Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-phall="1">Verlas también</a></p>`:'';
-  box.innerHTML=nota+(rows.length?rows.map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
+  box.innerHTML=nota+(rows.length?paginar('ph',rows,box,20,phRender).map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(j.err||'incompleto')}</span></div>
     <span class="small">${j.by?`<b>${esc(j.by)}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
@@ -3519,7 +3529,7 @@ async function usrLoad(){ if(!S.db){ $('usrSum').textContent='Sin conexión a la
   const por={}; for(const u of act){ const k=u.invN||'Sin inventario'; por[k]=(por[k]||0)+1; }
   $('usrSum').textContent=act.length?`${act.length} ${act.length===1?'equipo activo':'equipos activos'} · `+Object.entries(por).map(([k,n])=>`${k}: ${n}`).join(' · '):'Ningún equipo activo en los últimos 10 minutos.';
   const gk=u=>u.invN||'Sin inventario', gs=[...new Set(us.map(gk))].sort((a,b)=>(por[b]||0)-(por[a]||0)||a.localeCompare(b,'es')); us.sort((a,b)=>gs.indexOf(gk(a))-gs.indexOf(gk(b))||(b.t||0)-(a.t||0)); let gp=null;
-  $('usrList').innerHTML=us.map(u=>{ const on=now-(u.t||0)<ACT, yo=u.dev===EV.dev, esS=sup.includes(normNom(u.who)), g=gk(u), hd=gs.length>1&&g!==gp?`<h4 class="sub-h" style="margin-top:12px">${esc(g)} <span class="small" style="font-weight:500;text-transform:none">· ${por[g]||0} ${por[g]===1?'activo':'activos'} de ${us.filter(x=>gk(x)===g).length}</span></h4>`:''; gp=g;
+  $('usrList').innerHTML=paginar('usr',us,$('usrList'),30,usrLoad).map(u=>{ const on=now-(u.t||0)<ACT, yo=u.dev===EV.dev, esS=sup.includes(normNom(u.who)), g=gk(u), hd=gs.length>1&&g!==gp?`<h4 class="sub-h" style="margin-top:12px">${esc(g)} <span class="small" style="font-weight:500;text-transform:none">· ${por[g]||0} ${por[g]===1?'activo':'activos'} de ${us.filter(x=>gk(x)===g).length}</span></h4>`:''; gp=g;
     return hd+`<div class="card" style="padding:10px 12px;margin:8px 0;${on?'':'opacity:.6'}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(u.who||'Sin nombre')}</b>${yo?' <span class="small">(este teléfono)</span>':''}${esS?' <span class="small">· supervisor</span>':''}<div class="small">${u.tipo==='PC'?'PC'+(u.equipo?' · '+esc(u.equipo):''):'Teléfono'}${u.ver?' · versión '+esc(u.ver):''}</div></div><span class="small" style="color:${on?'var(--ok)':'var(--mute)'}">${on?'● '+haceT(u.t||0):'Inactivo · '+haceT(u.t||0)}</span></div>
       ${u.tipo!=='PC'&&!yo&&varias?`<label class="small" style="display:block;margin-top:6px">Inventario<select data-uinv="${esc(u.dev)}" data-who="${esc(u.who||'')}">${u.inv?'':'<option value="">Sin inventario</option>'}${S.invs.map(i=>`<option value="${esc(i.id)}"${i.id===u.inv?' selected':''}>${esc(i.nombre||i.id)}</option>`).join('')}</select></label>`:`<div class="small" style="margin-top:4px">Inventario: <b>${esc(u.invN||'Sin inventario')}</b></div>`}</div>`; }).join('')||'<p class="small">Aún no hay equipos.</p>'; }
 $('usrRef').onclick=usrLoad;
@@ -3611,7 +3621,7 @@ function xpItems(){ const f=xpAreaFn(), mx=+$('xpMax').value||0, byQ=$('xpQty').
 function xpRender(){ const cnt=new Map(); for(const r of S.xp.rows) if(r.loc) cnt.set(r.loc,(cnt.get(r.loc)||0)+1); const f=xpAreaFn();
   $('xpAreas').innerHTML=[...cnt].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'es',{numeric:true})).map(([a,n])=>`<button type="button" data-a="${esc(a)}" class="${f&&f(a)?'on':''}">${esc(a)}<small>${n}</small></button>`).join('');
   const it=xpItems(), tot=it.reduce((s,r)=>s+r.n,0);
-  $('xpList').innerHTML=it.slice(0,200).map(r=>`<div><b>${esc(r.c)}</b><span>${esc(r.d||'')}${r.loc?' · '+esc(r.loc):''}${r.n>1?' · ×'+r.n:''}</span></div>`).join('')+(it.length>200?`<div><span>… y ${(it.length-200).toLocaleString('es')} códigos más</span></div>`:'')||'<div><span>Ningún código con esas áreas.</span></div>';
+  $('xpList').innerHTML=paginar('xp',it,$('xpList'),50,xpRender).map(r=>`<div><b>${esc(r.c)}</b><span>${esc(r.d||'')}${r.loc?' · '+esc(r.loc):''}${r.n>1?' · ×'+r.n:''}</span></div>`).join('')+(it.length>200?`<div><span>… y ${(it.length-200).toLocaleString('es')} códigos más</span></div>`:'')||'<div><span>Ningún código con esas áreas.</span></div>';
   $('xpGo').textContent=tot?`Imprimir ${tot.toLocaleString('es')} etiqueta${tot===1?'':'s'}`:'Imprimir'; $('xpGo').disabled=!tot; }
 $('xpAreas').onclick=e=>{ const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a, f=xpAreaFn(); const cur=new Set([...new Set(S.xp.rows.map(r=>r.loc).filter(Boolean))].filter(x=>f&&f(x)));
   cur.has(a)?cur.delete(a):cur.add(a); $('xpArea').value=xpAreasText([...cur]); xpRender(); };
