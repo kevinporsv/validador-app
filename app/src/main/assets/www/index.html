@@ -1306,7 +1306,7 @@ function render(){
   const s=stats(); const pct=s.total?s.done/s.total*100:0;
   try{ myAreasLine(); }catch{}
   $('pBar').style.width=pct.toFixed(1)+'%'; $('pTxt').innerHTML=`${s.done.toLocaleString('es')}<small> / ${s.total.toLocaleString('es')}</small>`; $('pPct').textContent=s.total?pct.toLocaleString('es',{maximumFractionDigits:1})+' %':'';
-  { const tk=dayKey(Date.now()); const ppl=new Set([...S.reg.values()].filter(e=>dayKey(e.t)===tk).map(e=>e.by||'Sin nombre')); $('pSub').textContent=`Códigos con existencia etiquetados${ppl.size?` · ${ppl.size} ${ppl.size===1?'persona':'personas'} hoy`:''}`; }
+  { const tk=dayKey(Date.now()); const ppl=new Set([...S.reg.values()].filter(e=>dayKey(e.t)===tk).map(e=>nomFmt(e.by)||'Sin nombre')); $('pSub').textContent=`Códigos con existencia etiquetados${ppl.size?` · ${ppl.size} ${ppl.size===1?'persona':'personas'} hoy`:''}`; }
   const regs=[...S.reg.values()].sort((a,b)=>b.t-a.t).slice(0,12);
   $('lastList').innerHTML = regs.length? regs.map(e=>`<li ${e.st!=='nc'?`data-lbar="${esc(e.id)}" style="cursor:pointer" title="Ver barra"`:''}><span><code>${esc(e.c)}</code><br><span class="small">${esc(e.d)}${e.loc?' · '+esc(e.loc):''}${e.by&&e.by!=='Sin nombre'?' · '+esc(e.by):''}</span></span><span style="display:flex;gap:6px;align-items:center;flex:none"><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span>${e.st!=='nc'&&prReady()?`<button type="button" class="lprint" data-lprint="${esc(e.id)}" aria-label="Imprimir ${esc(e.c)}" title="Imprimir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg></button>`:''}</span></li>`).join('') : '<li class="small">Aún no hay registros en este inventario.</li>';
   if(!$('v-registro').classList.contains('hide')) renderReg();
@@ -1358,7 +1358,7 @@ function renderReg(){
 function prodData(){
   const regs=[...S.reg.values()];
   const days=new Map();
-  for(const e of regs){ const k=dayKey(e.t); const p=e.by||'Sin nombre';
+  for(const e of regs){ const k=dayKey(e.t); const p=nomFmt(e.by)||'Sin nombre';
     const d=days.get(k)||{k,codes:0,labels:0,nc:0,people:new Map(),first:e.t,last:e.t}; days.set(k,d);
     const pp=d.people.get(p)||{p,codes:0,labels:0,nc:0,first:e.t,last:e.t}; d.people.set(p,pp);
     for(const o of [d,pp]){ if(e.st==='nc') o.nc++; else { o.codes++; o.labels+=(e.n||1); } o.first=Math.min(o.first,e.t); o.last=Math.max(o.last,e.t); }
@@ -1436,7 +1436,7 @@ function renderQueue(){
       <div style="display:grid;gap:6px">
         <div><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span> <span class="tag ty">${esc(e.ty||cType(e.c))}</span></div>
         <div>${e.st==='nc'?`<code>${esc(e.c)}</code>`:(real?difBoth(e.lab,e.c):`<code>${esc(e.c)}</code>`)} <span>${esc(e.d)}</span></div>
-        <div class="small">Leído: ${esc(e.lab)}${e.loc?' · '+esc(e.loc):''} · ${esc(e.by||'Sin nombre')} · ${esc(fmtTime(e.t))}</div>
+        <div class="small">Leído: ${esc(e.lab)}${e.loc?' · '+esc(e.loc):''} · ${esc(nomFmt(e.by)||'Sin nombre')} · ${esc(fmtTime(e.t))}</div>
         ${sims.length?`<div class="small">¿Es alguno de estos?</div><div class="alt">${sims.map((m,i)=>`<button type="button" data-qpick="${i}"><span>${real?difBoth(e.lab,m.row.c):`<code>${esc(m.row.c)}</code>`} ${esc(m.row.d)}</span><span>${m.row.q!=null?'Exist. '+esc(m.row.q):''}</span></button>`).join('')}</div>`:''}
         <div class="row"><button type="button" class="pri" data-qok>${e.st==='nc'?'Confirmar: no está en el sistema':'Confirmar código'}</button><button type="button" data-qdel>Descartar</button></div>
       </div></div>`; }).join('')||'<p class="small">Nada pendiente de confirmar.</p>';
@@ -1498,12 +1498,12 @@ function regView(){
   const q=E.foldTxt($('regq').value).trim(); const f=$('regf').value, dd=$('regd').value, ww=$('regw').value;
   const yo=staffOn()?normNom(who()):null; // el personal solo ve lo que registró; los supervisores ven todo
   return [...S.reg.values()].sort((a,b)=>b.t-a.t).filter(e=>{
-    if(dd && dayKey(e.t)!==dd) return false; if(yo!==null){ if(normNom(e.by)!==yo&&e.dev!==EV.dev) return false; } else if(ww && (e.by||'Sin nombre')!==ww) return false;
+    if(dd && dayKey(e.t)!==dd) return false; if(yo!==null){ if(normNom(e.by)!==yo&&e.dev!==EV.dev) return false; } else if(ww && (nomFmt(e.by)||'Sin nombre')!==ww) return false;
     if(f==='pend'){ if(e.imp||e.st==='nc') return false; } else if(f==='nover'){ if(!e.imp||e.ver) return false; } else if(f==='ver'){ if(!e.ver) return false; } else if(f==='manual'){ if(!(e.st==='manual'||e.st==='multi')) return false; } else if(f && e.st!==f) return false;
     return !q || E.foldTxt(`${e.c} ${e.d} ${e.loc} ${e.lab} ${e.by||''} ${e.ty||''}`).includes(q);
   });
 }
-function regFill(){ const days=new Map(), ws=new Map(); for(const e of S.reg.values()){ const k=dayKey(e.t); days.set(k,(days.get(k)||0)+1); const w=e.by||'Sin nombre'; ws.set(w,(ws.get(w)||0)+1); }
+function regFill(){ const days=new Map(), ws=new Map(); for(const e of S.reg.values()){ const k=dayKey(e.t); days.set(k,(days.get(k)||0)+1); const w=nomFmt(e.by)||'Sin nombre'; ws.set(w,(ws.get(w)||0)+1); }
   const today=dayKey(Date.now()), yest=dayKey(Date.now()-864e5);
   const fill=(id,first,opts)=>{ const el=$(id), v=el.value, h=`<option value="">${first}</option>`+opts.map(([k,l])=>`<option value="${esc(k)}">${esc(l)}</option>`).join(''); if(el.dataset.h!==h){ el.innerHTML=h; el.dataset.h=h; el.value=opts.some(o=>o[0]===v)?v:''; } };
   fill('regd','Todos',[...days].sort((a,b)=>a[0]<b[0]?1:-1).map(([k,c])=>[k,(k===today?'Hoy':k===yest?'Ayer':dayLbl(k))+` (${c.toLocaleString('es')})`]));
@@ -1674,7 +1674,7 @@ window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',
   else { const e=S.reg.get(L.id); if(!e) return; const n=Math.max(1,(e.n||1)+d); if(n===(e.n||1)) return;
     putReg({...e,n,imp:d>0?false:e.imp,edBy:who(),edT:Date.now()}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
 $('verify').onchange=()=>{ setVerifyUI(); $('result').innerHTML=''; focusQ(); };
-$('who').value=lsGet('who',''); $('who').onchange=()=>{ $('who').value=nomFmt($('who').value); lsSet('who',$('who').value); presUp(true); soloApply(); soloGuard(); };
+{ const w0=String(lsGet('who','')||''); if(w0&&w0!==nomFmt(w0)) lsSet('who',nomFmt(w0)); } $('who').value=lsGet('who',''); $('who').onchange=()=>{ $('who').value=nomFmt($('who').value); lsSet('who',$('who').value); presUp(true); soloApply(); soloGuard(); };
 // El nombre ya se pone al iniciar sesión: aquí solo se pide si falta
 $('whoRow').classList.toggle('hide',!!lsGet('who','')); $('who').addEventListener('change',()=>{ if($('who').value.trim()) setTimeout(()=>$('whoRow').classList.add('hide'),1500); });
 // Enter en el código (o en ubicación/etiquetas) valida de una vez: la ubicación y la cantidad se usan solo si se escribieron
@@ -2312,7 +2312,7 @@ async function exportXlsx(fname,quiet){
   try{
     await loadScript(XLSX_URL);
     const regs=[...S.reg.values()].sort((a,b)=>a.t-b.t);
-    const rowOut=e=>({Código:e.c,Descripción:e.d,Existencia:e.q,Ubicación:e.loc,Estado:TAG[e.st]||e.st,Tipo:e.ty||cType(e.c),'Etiqueta leída':e.lab,'Tipo de barra':e.sym||'',Etiquetas:e.n,Impresa:e.imp?'Sí':'No','Impresa por':e.impBy||'',Verificada:e.ver?'Sí':'No',Quién:e.by||'','Cambió':e.edBy||'',Confirmado:e.rev?'Sí':'',Fecha:new Date(e.t).toLocaleString('es')});
+    const rowOut=e=>({Código:e.c,Descripción:e.d,Existencia:e.q,Ubicación:e.loc,Estado:TAG[e.st]||e.st,Tipo:e.ty||cType(e.c),'Etiqueta leída':e.lab,'Tipo de barra':e.sym||'',Etiquetas:e.n,Impresa:e.imp?'Sí':'No','Impresa por':e.impBy||'',Verificada:e.ver?'Sí':'No',Quién:nomFmt(e.by),'Cambió':e.edBy||'',Confirmado:e.rev?'Sí':'',Fecha:new Date(e.t).toLocaleString('es')});
     const done=new Set(regs.filter(e=>e.st!=='nc').map(e=>E.key(e.c)));
     const hq=stats().hasQ; const pend=S.ix.rows.filter(r=>(hq?+r.q>0:true)&&!done.has(E.key(r.c))).map(r=>({Código:r.c,Descripción:r.d,Existencia:r.q,Ubicación:r.u}));
     const s=stats();
@@ -2912,6 +2912,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.29','Los nombres guardados en mayúsculas se corrigen solos (“KEVIN PORTILLO” → “Kevin Portillo”) en filtros, conteos, reportes y exportaciones'],
   ['9.8.28','Tablas más ordenadas: las columnas ya no parten las palabras letra por letra'],
   ['9.8.27','Los nombres se ven como “Kevin Portillo” y con el teléfono donde se hizo; el historial de impresiones se filtra por usuario y muestra las áreas'],
   ['9.8.26','Registro del personal: también ve lo que registró en ese mismo teléfono aunque cambie de nombre'],
@@ -3108,7 +3109,7 @@ $('repList').onclick=async e=>{ const b=e.target.closest('[data-rep]'); if(!b||!
     else if(k==='prod'){ const P=prodData(); const ds=P.days.filter(d=>{ const t=new Date(d.k+'T12:00').getTime(); return t>=a-864e5/2&&t<z; });
       await xlsxOut([['Por persona',ds.flatMap(d=>[...d.people.values()].map(p=>({Día:d.k,Persona:p.p,Códigos:p.codes,Etiquetas:p.labels,'No catalogados':p.nc,Inicio:hm(p.first),Fin:hm(p.last),'Ritmo/hora':+p.rate.toFixed(1)}))) ],['Por día',ds.map(d=>({Día:d.k,Códigos:d.codes,Etiquetas:d.labels,Personas:d.people.size,Inicio:hm(d.first),Fin:hm(d.last),'Ritmo persona/hora':+d.rate.toFixed(1)}))]],fname('Productividad')+'.xlsx'); }
     else if(k==='ubic'){ const m=new Map(); for(const e of regs){ const l=e.loc||'(sin ubicación)'; const o=m.get(l)||{Ubicación:l,Códigos:0,Etiquetas:0,Impresas:0,'Sin imprimir':0,Verificadas:0,'Por confirmar':0,'No catalogados':0,P:new Set()}; m.set(l,o);
-        if(e.st==='nc') o['No catalogados']++; else { o.Códigos++; o.Etiquetas+=(e.n||1); if(e.imp) o.Impresas++; else o['Sin imprimir']++; } if(e.ver) o.Verificadas++; if(needsReview(e)) o['Por confirmar']++; o.P.add(e.by||'Sin nombre'); }
+        if(e.st==='nc') o['No catalogados']++; else { o.Códigos++; o.Etiquetas+=(e.n||1); if(e.imp) o.Impresas++; else o['Sin imprimir']++; } if(e.ver) o.Verificadas++; if(needsReview(e)) o['Por confirmar']++; o.P.add(nomFmt(e.by)||'Sin nombre'); }
       await xlsxOut([['Por ubicación',[...m.values()].sort((x,y)=>x.Ubicación.localeCompare(y.Ubicación)).map(({P,...o})=>({...o,Personas:[...P].join(', ')}))]],fname('Avance por ubicacion')+'.xlsx'); }
     else if(k==='pend'){ const s=stats(); const bn=bodegasOf(S.meta).map(b=>b.b); const multi=bn.length>1;
       const rows=S.ix.rows.filter(r=>s.tset.has(E.key(r.c))&&!s.doneSet.has(E.key(r.c))&&+r.q>0).map(r=>{ const o={Código:r.c,Descripción:r.d,Existencia:+r.q,Ubicación:r.u||''}; if(multi) for(const b of bn) o[b]=r.qb?.[b]||0; return o; });

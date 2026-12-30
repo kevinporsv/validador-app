@@ -740,13 +740,13 @@ async function appLoad() {
   } catch (e) { msg('No se pudieron traer los registros: ' + e.message, 'bad'); }
 }
 const regDay = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-function appOpts() { const days = [...new Set(S.app.reg.map(r => regDay(r.t || 0)))].sort().reverse(), whos = [...new Set(S.app.reg.map(r => r.by || 'Sin nombre'))].sort();
+function appOpts() { const days = [...new Set(S.app.reg.map(r => regDay(r.t || 0)))].sort().reverse(), whos = [...new Set(S.app.reg.map(r => nomFmt(r.by) || 'Sin nombre'))].sort((a, b) => a.localeCompare(b, 'es'));
   const dv = $('aDay').value, wv = $('aWho').value;
   $('aDay').innerHTML = '<option value="">Todos</option>' + days.map(d => `<option ${d === dv ? 'selected' : ''}>${d}</option>`).join('');
   $('aWho').innerHTML = '<option value="">Todos</option>' + whos.map(w => `<option ${w === wv ? 'selected' : ''}>${esc(w)}</option>`).join(''); }
 // Los registros que pasan los filtros (día, quién, sin imprimir y bodega de la base elegida), los más nuevos primero
 function appList() { const dv = $('aDay').value, wv = $('aWho').value, ni = $('aNoImp').checked, bv = $('aBod').value, inB = r => { if (!bv) return true; const s = S.app.bodOf && S.app.bodOf.get(K(r.c)); return !!(s && s.has(bv)); };
-  return S.app.reg.filter(r => (!dv || regDay(r.t || 0) === dv) && (!wv || (r.by || 'Sin nombre') === wv) && (!ni || !r.imp) && inB(r)).sort((a, b) => (b.t || 0) - (a.t || 0))
+  return S.app.reg.filter(r => (!dv || regDay(r.t || 0) === dv) && (!wv || (nomFmt(r.by) || 'Sin nombre') === wv) && (!ni || !r.imp) && inB(r)).sort((a, b) => (b.t || 0) - (a.t || 0))
     .map(r => ({ c: r.c, d: r.d, loc: r.loc, q: r.q ?? '', by: r.by, n: Math.max(1, +r.n || 1), _nReg: Math.max(1, +r.n || 1), _reg: r._id })); }
 // Solo toca la lista si la fuente elegida son los registros: si cargaste un Excel, los registros no lo reemplazan
 function appFilter() { if (S.src !== 'app') return; const list = appList(), ni = $('aNoImp').checked;
@@ -1165,7 +1165,7 @@ const normNom = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 const rolesPath = () => invPath('/_pc/cfg/roles');
 async function supLoad() { try { const sn = await S.app.db.doc(rolesPath()).get(); const d = sn.exists ? sn.data() : {}; S.sup = Array.isArray(d.sup) ? d.sup : []; S.supN = d.nom || {}; } catch (e) { S.sup = S.sup || []; S.supN = S.supN || {}; } supChips(); }
 function supOpts() { const sup = new Set(S.sup || []), seen = new Set(), ops = [];
-  for (const u of (S.usr || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0))) { const k = normNom(u.who); if (!k || u.tipo === 'PC' || sup.has(k) || seen.has(k)) continue; seen.add(k); ops.push(u.who.trim()); }
+  for (const u of (S.usr || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0))) { const k = normNom(u.who); if (!k || u.tipo === 'PC' || sup.has(k) || seen.has(k)) continue; seen.add(k); ops.push(nomFmt(u.who)); }
   ops.sort((a, b) => a.localeCompare(b, 'es')); $('supNew').innerHTML = ops.length ? '<option value="">Elegir usuario…</option>' + ops.map(n => `<option>${esc(n)}</option>`).join('') : '<option value="">No hay más usuarios</option>'; $('supAdd').disabled = !ops.length; }
 function supChips() { const n = S.supN || {}; $('supChips').innerHTML = (S.sup || []).map(k => `<span class="chip">${esc(nomFmt(n[k] || k))} <button type="button" data-supx="${esc(k)}" title="Quitar" style="padding:0 6px;min-height:0;border:0;background:none">×</button></span>`).join('') || '<span class="muted small">Aún no hay supervisores: en los teléfonos todos ven solo lo de trabajo.</span>'; supOpts(); }
 async function supSave(add, quitar) { if (!S.app.db) return msg('Inicia sesión del evento primero.', 'bad'); await supLoad(); const set = new Set(S.sup), nom = { ...(S.supN || {}) };
@@ -1629,7 +1629,8 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 
 // ---------------- arranque ----------------
 (async () => {
-  await loadAll(); S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
+  await loadAll(); if (S.cfg.who && S.cfg.who !== nomFmt(S.cfg.who)) { S.cfg.who = nomFmt(S.cfg.who); save(true); }
+  S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
   cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team) { lgShow(); if (S.cfg.movidoMsg) { $('lgOld').textContent = S.cfg.movidoMsg; $('lgOld').classList.remove('hide'); } else if (S.cfg.sinAcceso) { $('lgOld').textContent = 'Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que se guardó antes no se borra.'; $('lgOld').classList.remove('hide'); } } else if (!String(S.cfg.who || '').trim()) setTimeout(() => setWhoPc(true), 800); if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
   window.__S = S; // para pruebas
