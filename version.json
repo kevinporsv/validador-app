@@ -1,6 +1,6 @@
 {
-  "versionCode": 146,
-  "versionName": "9.8.31",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.31/validador.apk",
-  "notas": "App 9.8.31 y PC 2.5.51: renombrar bases; lista de bases en vivo en la PC"
+  "versionCode": 147,
+  "versionName": "9.8.32",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.32/validador.apk",
+  "notas": "App 9.8.32 y PC 2.5.53: el nombre nuevo de la base se aplica en todos lados"
 }
