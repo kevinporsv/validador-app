@@ -2760,7 +2760,7 @@ $('prAcross').onchange=prAcrossUI;
 $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.error){ $('prMsg').textContent=j.error; return; }
   $('prBt').innerHTML=j.devices.length?j.devices.map(d=>`<option value="${esc(d.address)}">${esc(d.name||d.address)}</option>`).join(''):'<option value="">No hay impresoras emparejadas: emparéjala en Ajustes › Bluetooth</option>';
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
-$('prSave').onclick=()=>{ const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0,tW:$('prTW').value,tPt:+$('prTPt').value||12,bH:+$('prBH').value||10.9,bMod:+$('prBMod').value||0,dy:+$('prDY').value||0,dx:+$('prDX').value||0,...prExtraForm()});
+$('prSave').onclick=()=>{ setTimeout(calibPushPh,0); const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0,tW:$('prTW').value,tPt:+$('prTPt').value||12,bH:+$('prBH').value||10.9,bMod:+$('prBMod').value||0,dy:+$('prDY').value||0,dx:+$('prDX').value||0,...prExtraForm()});
   prVis(); try{ evListsUI(); }catch{} $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
 async function prRaw(z,ok){ const c=prCfg(); if(c.lang!=='zpl') return status('Estos ajustes son para impresoras ZPL.','bad'); if(c.conn==='pc') return status('La impresora está en la PC: usa estos botones en el programa de la PC.','bad'); if(!prReady()) return status('Configura y guarda la conexión primero.','bad'); const r=await sendPrint(z); status(String(r).startsWith('OK')?ok:'No se pudo: '+String(r).replace(/^ERROR:?/,''),String(r).startsWith('OK')?'ok':'bad'); }
 $('prXCal').onclick=()=>{ $('prSave').click(); const c=prCfg(); prRaw((c.xMN?`^XA^MN${c.xMN}^XZ`:'')+'~JC','Calibrando: la impresora va a sacar algunas etiquetas en blanco.'); };
@@ -2890,6 +2890,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.18','La calibración de la impresora es igual en todos los equipos: si se cambia en uno, cambia en todos. La conexión y la base siguen siendo de cada equipo'],
   ['9.8.17','La calibración de la impresora que pasa la PC se aplica sola en todos los teléfonos'],
   ['9.8.16','Un supervisor puede cambiarle el inventario a un teléfono desde la PC (Usuarios)'],
   ['9.8.15','En el teléfono el personal solo ve lo de trabajo; los supervisores (se eligen en la PC, en Usuarios) ven bases, reglas, reportes y configuración'],
@@ -3204,9 +3205,12 @@ function cambioWatch(){ if(EN_PC||!S.db||cambioOn) return; cambioOn=true; const 
   try{ if(typeof ref.onSnapshot==='function'){ ref.onSnapshot(cambioSet,()=>{}); return; } }catch{}
   const poll=async()=>{ try{ cambioSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },30000); }
 // Calibración de la impresora enviada desde la PC (Impresora › Pasar esta calibración a los teléfonos)
-let calibOn=false; function calibSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:null; if(!d||!(d.t>(+lsGet('calibT',0)||0))) return; lsSet('calibT',d.t);
+let calibOn=false; function calibSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:null; if(!d||!(d.t>(+lsGet('calibT',0)||0))||d.dev===EV.dev) return; lsSet('calibT',d.t);
   const c=lsGet('printer',{})||{}; for(const k of ['dpi','dx','dy','head','md','pr']) if(k in d) c[k]=d[k]; lsSet('printer',c); try{ prLoad(); }catch{}
-  status(`${d.por||'La PC'} actualizó la calibración de la impresora: ${d.dpi} dpi, izquierda/derecha ${d.dx} mm, subir/bajar ${d.dy} mm.`,'ok'); }
+  status(`${d.por||'Otro equipo'} cambió la calibración de la impresora: ${d.dpi} dpi, izquierda/derecha ${d.dx} mm, subir/bajar ${d.dy} mm.`,'ok'); }
+// Al guardar la impresora en un teléfono, su calibración pasa a todos (la conexión no)
+async function calibPushPh(){ if(EN_PC||!S.db) return; const c=prCfg(), t=Date.now(), d={}; for(const k of ['dpi','head','dx','dy','md','pr']) d[k]=c[k]===''||c[k]==null?null:+c[k];
+  try{ await withTimeout(S.db.doc(`${PC_PATH}/cfg/calib`).set({...d,t,por:who(),dev:EV.dev}),15000,'tiempo'); lsSet('calibT',t); }catch{} }
 function calibWatch(){ if(EN_PC||!S.db||calibOn) return; calibOn=true; const ref=S.db.doc(`${PC_PATH}/cfg/calib`);
   try{ if(typeof ref.onSnapshot==='function'){ ref.onSnapshot(calibSet,()=>{}); return; } }catch{}
   const poll=async()=>{ try{ calibSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },60000); }

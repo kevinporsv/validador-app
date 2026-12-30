@@ -1266,7 +1266,7 @@ function dpiDe(t) { t = String(t || ''); const m = t.match(/(203|300|600)\s*-?\s
   if (/\b(pc42|pc23d|pd43|ZD2[23]0|ZD4[12]1|GK420|GC420|GX420|TLP\s?2844|LP\s?2844)/i.test(t) && !/300/.test(t)) return 203;
   return 0; }
 function dpiAuto(p) { if (!p || S.cfg.con === 'red' || S.cfg.con === 'pdf') return; const d = dpiDe(p.nombre + ' ' + (p.driver || ''));
-  if (d && d !== +S.cfg.dpi) { S.cfg.dpi = d; save(); try { $('eDpi').value = d; } catch (e) { } S.bcCache.clear(); refreshTotals(); msg(`Resolución puesta en ${d} dpi: es la de "${p.nombre}".`, 'ok'); } }
+  if (d && d !== +S.cfg.dpi) { S.cfg.dpi = d; save(); calibPush(); try { $('eDpi').value = d; } catch (e) { } S.bcCache.clear(); refreshTotals(); msg(`Resolución puesta en ${d} dpi: es la de "${p.nombre}".`, 'ok'); } }
 async function loadPrinters() {
   if (!X) { $('pName').innerHTML = '<option>(solo en Windows)</option>'; return; }
   $('pName').innerHTML = '<option>Buscando…</option>';
@@ -1286,13 +1286,16 @@ $('eDpi').onchange = () => { S.cfg.dpi = +$('eDpi').value; save(); refreshTotals
   if (d && d !== S.cfg.dpi) msg(`Ojo: "${p.nombre}" es de ${d} dpi. Con ${S.cfg.dpi} dpi todo sale de otro tamaño.`, 'bad'); };
 $('eFill').onchange = () => { S.cfg.fill = $('eFill').checked; save(); refreshTotals(); };
 $('pIp').oninput = () => { S.cfg.ip = $('pIp').value.trim(); save(); chip(); }; $('pPort').oninput = () => { S.cfg.port = +$('pPort').value || 9100; save(); };
-$('eCalib').onclick = async () => { if (!S.app.db) return msg('Inicia sesión del evento primero (Conexión).', 'bad'); const c = S.cfg;
-  const d = { dpi: +c.dpi || 203, dx: +c.dx || 0, dy: +c.dy || 0, head: +c.head || 104, md: c.md === '' || c.md == null ? null : +c.md, pr: c.pr === '' || c.pr == null ? null : +c.pr };
-  if (!(await ask(`¿Pasar la calibración de esta PC a todos los teléfonos?\n\nResolución ${d.dpi} dpi · izquierda/derecha ${d.dx} mm · subir/bajar ${d.dy} mm · cabezal ${d.head} mm${d.md != null ? ' · oscuridad ' + d.md : ''}${d.pr != null ? ' · velocidad ' + d.pr : ''}\n\nÚsalo si los teléfonos imprimen en una impresora igual a la de esta PC.`))) return;
-  try { const t = Date.now(); await S.app.db.doc(invPath('/_pc/cfg/calib')).set({ ...d, t, por: S.cfg.who || S.pcName || 'PC', dev: evDev() }); S.cfg.calibT = t; save(true); msg('✓ Calibración enviada: los teléfonos y las otras PC la toman al abrir el programa o la app.', 'ok'); } catch (e) { msg('No se pudo enviar: ' + (e.message || e), 'bad'); } };
+// Calibración de impresora (resolución, cabezal, corrimiento, oscuridad, velocidad): igual en todos los equipos del evento.
+// La conexión (USB, red, Bluetooth) y la base sí son de cada bodega y no se comparten.
+const CALIB = ['dpi', 'head', 'dx', 'dy', 'md', 'pr']; let calibTm = null;
+function calibPush() { clearTimeout(calibTm); calibTm = setTimeout(async () => { if (!S.app.db) return; const c = S.cfg, t = Date.now(), d = {}; for (const k of CALIB) d[k] = c[k] === '' || c[k] == null ? null : +c[k];
+  try { await S.app.db.doc(invPath('/_pc/cfg/calib')).set({ ...d, t, por: S.cfg.who || S.pcName || 'PC', dev: evDev() }); S.cfg.calibT = t; save(true); } catch (e) { } }, 1500); }
+['eDpi', 'eHead', 'eDx', 'eDy', 'eMD', 'ePR'].forEach(id => $(id).addEventListener('change', calibPush));
 // Otra PC pasó su calibración: esta PC también la toma (todos con la misma configuración)
-async function calibPull() { try { const sn = await S.app.db.doc(invPath('/_pc/cfg/calib')).get(); if (!sn.exists) return; const d = sn.data(); if (!(d.t > (+S.cfg.calibT || 0)) || d.dev === evDev()) return;
-  S.cfg.calibT = d.t; for (const k of ['dpi', 'dx', 'dy', 'head', 'md', 'pr']) if (k in d) S.cfg[k] = d[k] == null ? '' : d[k]; save(true); try { cfgToUI(); } catch (e) { } msg(`${d.por || 'Otra PC'} pasó su calibración de impresora: ${d.dpi} dpi, izquierda/derecha ${d.dx} mm, subir/bajar ${d.dy} mm.`, 'ok'); } catch (e) { } }
+let calibUnsub = null; function calibPull() { if (!S.app.db) return; if (calibUnsub) calibUnsub(); calibUnsub = S.app.db.doc(invPath('/_pc/cfg/calib')).onSnapshot(sn => calibApply(sn), () => { }); }
+async function calibApply(sn) { try { if (!sn.exists) return calibPush(); const d = sn.data(); if (!(d.t > (+S.cfg.calibT || 0)) || d.dev === evDev()) return;
+  S.cfg.calibT = d.t; for (const k of ['dpi', 'dx', 'dy', 'head', 'md', 'pr']) if (k in d) S.cfg[k] = d[k] == null ? '' : d[k]; save(true); try { cfgToUI(); } catch (e) { } msg(`${d.por || 'Otro equipo'} cambió la calibración de la impresora: ${d.dpi} dpi, izquierda/derecha ${d.dx} mm, subir/bajar ${d.dy} mm.`, 'ok'); } catch (e) { } }
 $('eTest').onclick = () => { const c = S.cfg, M = 1.5, test = { id: '__t', els: [{ t: 'box', x: M, y: M, w: c.w - 2 * M, h: c.h - 2 * M, lw: 0.3 }, { t: 'line', x: c.w / 2, y: M, h: c.h - 2 * M, lw: 0.2, vert: 1 }, { t: 'line', x: M, y: c.h / 2, w: c.w - 2 * M, lw: 0.2 }, { t: 'text', txt: 'PRUEBA {n}', x: M + 0.5, y: M + 0.8, w: c.w - 2 * M - 1, pt: 9, b: 1, al: 'c' }, { t: 'text', txt: `${c.w}×${c.h} mm · dx ${c.dx} · dy ${c.dy}`, x: M + 0.5, y: c.h - M - 3.3, w: c.w - 2 * M - 1, pt: 6, al: 'c' }] };
   const its = Array.from({ length: c.across }, (_, i) => ({ c: 'PRUEBA', d: '', idx: i + 1, _test: 1 }));
   window.__test = test; printList(its.map(i => ({ ...i, qd: '__test' })));
