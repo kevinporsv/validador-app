@@ -433,7 +433,7 @@ async function printList(list, { onDone, label, base, by, equipo } = {}) {
   finally {
     done = Math.min(list.length, sent * Math.max(1, +c.across || 1));
     if (ser && done) { S.cfg.serie = { ...(S.cfg.serie || {}), next: (+(S.cfg.serie || {}).next || 1) + done * (+(S.cfg.serie || {}).step || 1) }; save(); serieUI(); }
-    if (sent || err) histAdd({ id: uid(), t: Date.now(), src: label || srcLabel(), dis: d0 ? d0.name : '', disId: d0 ? d0.id : '', els: list.some(i => i.qd) ? null : (d0 ? JSON.parse(JSON.stringify(d0.els.map(({ _bb, _hid, ...e }) => e))) : null), total: list.length, sent: done, ok, err, items: packItems(list), size: `${c.w}×${c.h}`, ask: S.askVals || null, base: bt.base, baseN: bt.baseN, by: nomFmt(by || S.cfg.who || ''), equipo: equipo || '' });
+    if (sent || err) histAdd({ id: uid(), t: Date.now(), srcT: /^(Reimpresión|Lo que faltó): /.test(label || '') ? '' : /^Teléfono/.test(label || '') ? 'app' : S.src, src: label || srcLabel(), dis: d0 ? d0.name : '', disId: d0 ? d0.id : '', els: list.some(i => i.qd) ? null : (d0 ? JSON.parse(JSON.stringify(d0.els.map(({ _bb, _hid, ...e }) => e))) : null), total: list.length, sent: done, ok, err, items: packItems(list), size: `${c.w}×${c.h}`, ask: S.askVals || null, base: bt.base, baseN: bt.baseN, by: nomFmt(by || S.cfg.who || ''), equipo: equipo || '' });
     setTimeout(() => prog.classList.add('hide'), 1200); bar.style.width = '0'; btn.textContent = 'Imprimir'; btn.onclick = doPrint; refreshTotals();
   }
   if (c.con === 'pdf' && S.pdfBuf && S.pdfBuf.length) await pdfPrueba(S.pdfBuf.join(''), c);
@@ -753,7 +753,7 @@ function appList() { const dv = $('aDay').value, wv = $('aWho').value, ni = $('a
   return S.app.reg.filter(r => (!dv || regDay(r.t || 0) === dv) && (!wv || (nomFmt(r.by) || 'Sin nombre') === wv) && (!ni || !r.imp) && inB(r)).sort((a, b) => (b.t || 0) - (a.t || 0))
     .map(r => ({ c: r.c, d: r.d, loc: r.loc, q: r.q ?? '', by: r.by, n: Math.max(1, +r.n || 1), _nReg: Math.max(1, +r.n || 1), _reg: r._id })); }
 // Solo toca la lista si la fuente elegida son los registros: si cargaste un Excel, los registros no lo reemplazan
-function appFilter() { if (S.src !== 'app') return; const list = appList(), ni = $('aNoImp').checked;
+function appFilter() { if (S.src !== 'app' || S.histLoad) return; const list = appList(), ni = $('aNoImp').checked;
   setItems(list); msg(`${list.length} registros${ni ? ' sin imprimir' : ''}.`, 'ok');
 }
 // Registros de la app en vivo: lo que registran los teléfonos aparece solo en la lista, sin quitar lo que ya marcaste o cambiaste
@@ -766,7 +766,7 @@ function appWatch(id) { if (S.app.unsubReg && S.app.watchFor === id && S.app.wat
       if (first) { first = false; res(true); return; }
       if (S.app.regFor === id) { try { appOpts(); if (S.src === 'app') appMerge(); } catch (e) { } }
     }, e => { appUnwatch(); if (first) { first = false; res(e instanceof Error ? e : new Error(String(e))); } }); }); }
-function appMerge() { if (S.src !== 'app') return; const list = appList(), have = new Map(S.items.filter(i => i._reg).map(i => [i._reg, i])), keep = new Set(list.map(x => x._reg)); let nuevos = 0, cambio = false;
+function appMerge() { if (S.src !== 'app' || S.histLoad) return; const list = appList(), have = new Map(S.items.filter(i => i._reg).map(i => [i._reg, i])), keep = new Set(list.map(x => x._reg)); let nuevos = 0, cambio = false;
   const out = list.map(it => { const ex = have.get(it._reg);
     if (!ex) { nuevos++; return { sel: true, ...it, _fixN: true }; }
     for (const k of ['c', 'd', 'loc', 'q', 'by']) if (ex[k] !== it[k]) { ex[k] = it[k]; cambio = true; }
@@ -980,7 +980,7 @@ async function baseSelect(v, bod) {
       const bn = (bodegasOf(meta).find(x => (x.pre || '_') === S.cfg.baseBod) || {}).b || ''; S.cfg.aBod = bn; }
     S.base = new Map([...m, ...keep]); msg(v ? `✓ Base lista: ${m.size.toLocaleString('es')} códigos.` : 'Sin base: las descripciones no se completan.', v ? 'ok' : '');
   } catch (e) { msg('No se pudo cargar la base: ' + (e.message || e), 'bad'); }
-  baseUI(); if (S.src === 'manual') buildManual(); else if (S.src === 'base') buildBase(); else if (S.src === 'app' && v.startsWith('inv:') && S.app.regFor !== v.slice(4)) appLoad(); else if (S.src === 'app' && S.app.reg.length) { $('aBod').value = S.cfg.aBod || ''; appFilter(); } else refreshTotals();
+  baseUI(); if (S.histLoad) refreshTotals(); else if (S.src === 'manual') buildManual(); else if (S.src === 'base') buildBase(); else if (S.src === 'app' && v.startsWith('inv:') && S.app.regFor !== v.slice(4)) appLoad(); else if (S.src === 'app' && S.app.reg.length) { $('aBod').value = S.cfg.aBod || ''; appFilter(); } else refreshTotals();
 }
 $('bSel').onchange = () => baseSelect($('bSel').value, ''); $('bBod').onchange = () => baseSelect(S.cfg.baseSel || '', $('bBod').value);
 $('bFileBtn').onclick = () => $('bFile').click();
@@ -1189,7 +1189,7 @@ setInterval(() => { if (!$('t-usuarios').classList.contains('hide')) renderUsr()
 // ---------------- historial compartido (la PC lo guarda en la sesión; el teléfono y otras PC lo ven) ----------------
 const histPath = (p = '') => invPath('/_pc/historial' + p);
 function histDoc(j) { const items = JSON.stringify(j.items || []), els = j.els ? JSON.stringify(j.els) : null; const big = items.length + (els ? els.length : 0) > 800000;
-  return { id: j.id, t: j.t, src: j.src || '', dis: j.dis || '', base: j.base || '', baseN: j.baseN || '', total: j.total || 0, sent: j.sent || 0, ok: !!j.ok, err: j.err || '', size: j.size || '', pc: j.pc || 'PC', equipo: j.equipo || '', by: j.by || '', items: big ? '[]' : items, els: big ? null : els, ask: j.ask ? JSON.stringify(j.ask) : null, corto: big }; }
+  return { id: j.id, t: j.t, src: j.src || '', dis: j.dis || '', base: j.base || '', baseN: j.baseN || '', total: j.total || 0, sent: j.sent || 0, ok: !!j.ok, err: j.err || '', size: j.size || '', pc: j.pc || 'PC', equipo: j.equipo || '', srcT: j.srcT || '', by: j.by || '', items: big ? '[]' : items, els: big ? null : els, ask: j.ask ? JSON.stringify(j.ask) : null, corto: big }; }
 async function histUp(j) { try { if (S.app.db) await S.app.db.doc(histPath(`/${j.id}`)).set(histDoc(j)); } catch (e) { } }
 function histMerge(remote) { const have = new Map((S.hist || []).map(j => [j.id, j]));
   for (const r of remote) { if (have.has(r.id)) { const l = have.get(r.id); if (r.by && l.by !== r.by) l.by = r.by; continue; } let items = [], els = null, ask = null; try { items = JSON.parse(r.items || '[]'); els = r.els ? JSON.parse(r.els) : null; ask = r.ask ? JSON.parse(r.ask) : null; } catch (e) { } have.set(r.id, { ...r, items, els, ask, _remoto: true }); }
@@ -1266,7 +1266,7 @@ function showTab(t, vista) { if (!/…$/.test($('msg').textContent)) $('msg').cl
   if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') { if (!S.dTabOn) { S.dBase = {}; try { lastSnap = snapOf(); } catch (e) { } } dDraw(); } S.dTabOn = t === 'diseno'; if (t === 'historial') renderHist(); if (t === 'usuarios') renderUsr(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
-function setSrc(s) { if (S.src !== s) $('fArea').value = ''; S.src = s; try { sortUI(); } catch (e) { } document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
+function setSrc(s) { S.histLoad = false; if (S.src !== s) $('fArea').value = ''; S.src = s; try { sortUI(); } catch (e) { } document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
   if (s === 'excel') S.xls ? buildXls() : setItems([]); if (s === 'manual') buildManual(); if (s === 'suelta') buildSuelta(); if (s === 'base') buildBase(); if (s === 'app') S.app.reg.length ? appFilter() : (S.app.db ? appLoad() : (setItems([]), msg('Conecta con la app en la pestaña “Conexión con la app”.'))); }
 document.querySelectorAll('.srcs button').forEach(b => b.onclick = () => { setSrc(b.dataset.src); try { listUI(); } catch (e) { } });
 function fillDesignSel() { const o = S.designs.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(''); $('pDis').innerHTML = o; $('pDis').value = S.cfg.dis; $('dSel').innerHTML = o; $('dSel').value = S.edit; }
@@ -1599,6 +1599,9 @@ function errCorto(e) { e = String(e || ''); if (!e) return 'Incompleto'; let m;
   if ((m = e.match(/connect to \/?([\d.]+)/i)) || /ECONNREFUSED|EHOSTUNREACH|ETIMEDOUT|timed? ?out/i.test(e)) return `No se conectó a la impresora${m ? ' (' + m[1] + ')' : ''}`;
   if (/detenido/i.test(e)) return 'Detenido'; if (/bluetooth|socket/i.test(e)) return 'No se conectó a la impresora (Bluetooth)';
   return e.length > 60 ? e.slice(0, 57) + '…' : e; }
+// De qué fuente de Imprimir salió un trabajo del historial (para “Elegir…”)
+function histFuente(j) { if (j.srcT && j.srcT !== 'hist') return j.srcT; const t = String(j.src || '').replace(/^(Reimpresión|Lo que faltó): /, '');
+  if (/^Registros de la app|^Teléfono/.test(t)) return 'app'; if (/^Códigos escritos/.test(t)) return 'manual'; if (/^Etiqueta suelta/.test(t)) return 'suelta'; if (/^Base \(/.test(t)) return 'base'; return 'excel'; }
 function renderHist() {
   const q = $('hq').value.trim().toUpperCase(), cur = curBase(), all = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + (j.baseN || '') + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
   // Una base por bodega: cada una tiene su historial. Con una sola base (lo normal) es un solo historial.
@@ -1619,7 +1622,8 @@ function jobList(j, from = 0) { const out = []; for (const it of j.items) for (l
 $('hTbl').onclick = async ev => { const b = ev.target.closest('[data-ha]'); if (!b) return; const j = (S.hist || []).find(x => x.id === b.closest('tr').dataset.h); if (!j) return;
   if (b.dataset.ha === 're') { if (await ask(`¿Reimprimir las ${j.total} etiquetas del ${new Date(j.t).toLocaleString('es-SV')}?`)) printList(jobList(j), { label: 'Reimpresión: ' + j.src, base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }); }
   if (b.dataset.ha === 'rest' && await ask(`¿Imprimir las ${j.total - j.sent} etiquetas que faltaron del ${new Date(j.t).toLocaleString('es-SV')}?`)) printList(jobList(j, j.sent), { label: 'Lo que faltó: ' + j.src, base: j.base ? { base: j.base, baseN: j.baseN || '' } : null });
-  if (b.dataset.ha === 'load') { S.src = 'hist'; document.querySelectorAll('.srcs button').forEach(x => x.classList.remove('on')); document.querySelectorAll('.card.src').forEach(c => c.classList.add('hide')); setItems(j.items.map(it => ({ ...it }))); showTab('imprimir'); msg(`Cargadas las etiquetas de la impresión del ${new Date(j.t).toLocaleString('es-SV')}: elige cuáles y toca Imprimir.`, 'ok'); }
+  if (b.dataset.ha === 'load') { const ft = histFuente(j); $('fArea').value = ''; S.src = ft; S.histLoad = true; try { sortUI(); } catch (e) { }
+    document.querySelectorAll('.srcs button').forEach(x => x.classList.toggle('on', x.dataset.src === ft)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + ft)); setItems(j.items.map(it => ({ ...it }))); showTab('imprimir'); try { listUI(); } catch (e) { } msg(`Cargadas en “${document.querySelector('.srcs button.on b') ? document.querySelector('.srcs button.on b').textContent : 'Imprimir'}” las ${j.total} etiquetas del ${new Date(j.t).toLocaleString('es-SV')} (${j.src}): elige cuáles y toca Imprimir.`, 'ok'); }
 };
 $('hq').oninput = renderHist; $('hVer').onchange = () => { S.hView = $('hVer').value; renderHist(); }; $('hUsr').onchange = () => { S.hUsr = $('hUsr').value; renderHist(); }; $('hBase').onclick = e => { const a = e.target.closest('[data-hall]'); if (!a) return; e.preventDefault(); S.histAll = a.dataset.hall === '1'; renderHist(); };
 $('hClear').onclick = async () => { renderHist(); const rows = S.histRows || [], todas = S.histAll, n = rows.length; if (!n) return msg('No hay impresiones que borrar.', 'bad');
