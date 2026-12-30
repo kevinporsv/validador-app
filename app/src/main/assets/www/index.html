@@ -1081,9 +1081,15 @@ addEventListener('hashchange',route); addEventListener('hashchange',()=>{ try{ s
 function renderInvs(){
   const sel=$('invSel'); const cur=S.cur;
   sel.innerHTML = S.invs.length? S.invs.map(i=>`<option value="${esc(i.id)}" ${i.id===cur?'selected':''}>${esc(i.nombre)}</option>`).join('') : '<option value="">Sin inventario: ve a Bases</option>';
-  $('invList').innerHTML = paginar('invs',S.invs,$('invList'),20,renderInvs).map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos${i.por?' · subida por '+esc(i.por):''} · ${bodegasOf(i).length>1?bodegasOf(i).length+' bodegas':(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')+' con existencia'} · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?bodegasOf(i).map(b=>`<div class="small">Existencias ${esc(b.b)}: ${esc(b.archivo||'archivo de stock')} (${(b.filas||0).toLocaleString('es')} filas, ${(b.con||0).toLocaleString('es')} con existencia) · ${esc(fmtTime(b.creado))}${b.por?' · '+esc(b.por):''}</div>`).join(''):'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
+  $('invList').innerHTML = paginar('invs',S.invs,$('invList'),20,renderInvs).map(i=>`<div class="inv"><div><b>${esc(i.nombre)}</b><div class="small">${(i.filas||0).toLocaleString('es')} códigos${i.por?' · subida por '+esc(i.por):''} · ${bodegasOf(i).length>1?bodegasOf(i).length+' bodegas':(i.stockChunks?i.stockConExist:i.conExist||0).toLocaleString('es')+' con existencia'} · ${esc(fmtTime(i.creado))}</div>${i.stockChunks?bodegasOf(i).map(b=>`<div class="small">Existencias ${esc(b.b)}: ${esc(b.archivo||'archivo de stock')} (${(b.filas||0).toLocaleString('es')} filas, ${(b.con||0).toLocaleString('es')} con existencia) · ${esc(fmtTime(b.creado))}${b.por?' · '+esc(b.por):''}</div>`).join(''):'<div class="small">Sin archivo de existencias aparte</div>'}</div><div class="row"><button type="button" data-use="${esc(i.id)}">${i.id===cur?'En uso':'Usar'}</button><button type="button" data-ren="${esc(i.id)}">Renombrar</button><button type="button" data-del="${esc(i.id)}">Borrar</button></div></div>`).join('') || '<p class="small">Todavía no hay bases. Sube la primera arriba.</p>';
 }
-$('invList').onclick=async e=>{ const u=e.target.closest('[data-use]'), d=e.target.closest('[data-del]');
+$('invList').onclick=async e=>{ const u=e.target.closest('[data-use]'), d=e.target.closest('[data-del]'), rn=e.target.closest('[data-ren]');
+  if(rn){ const inv=S.invs.find(i=>i.id===rn.dataset.ren); if(!inv) return; const nv=await askText('Renombrar base','Nuevo nombre para esta base. Se cambia en todos los teléfonos y en la PC; los registros no se tocan.',inv.nombre||'',true);
+    const nom=String(nv||'').trim().replace(/\s+/g,' ').slice(0,120); if(!nom||nom===inv.nombre) return;
+    if(S.invs.some(i=>i.id!==inv.id&&String(i.nombre||'').toLowerCase()===nom.toLowerCase())) return status(`Ya hay otra base llamada “${nom}”.`,'bad');
+    try{ if(S.db) { const {id:_x,...doc}=inv; await withTimeout(S.db.doc(`inventarios/${inv.id}`).set({...doc,nombre:nom,renombrada:Date.now(),renPor:who()}),15000,'tiempo'); }
+      else { S.invs=S.invs.map(i=>i.id===inv.id?{...i,nombre:nom}:i); await IDB.set('invs',S.invs); renderInvs(); }
+      if(S.cur===inv.id&&S.meta) S.meta.nombre=nom; status(`✓ Base renombrada: “${nom}”.`,'ok'); try{ presUp(true); }catch{} }catch(err){ status('No se pudo renombrar: '+(err.message||err),'bad'); } return; }
   if(u){ selectInv(u.dataset.use); location.hash='#validar'; }
   if(d){ const inv=S.invs.find(i=>i.id===d.dataset.del); if(await needPin()&&await ask(`¿Borrar la base "${inv?.nombre}" y todo su registro? No se puede deshacer.`)) deleteInv(d.dataset.del); } };
 $('invSel').onchange=e=>e.target.value&&selectInv(e.target.value);
@@ -2912,6 +2918,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.31','Bases: botón Renombrar para cambiarle el nombre a una base (se ve en todos los equipos)'],
   ['9.8.30','Historial: errores en palabras simples (“No se conectó a la impresora”)'],
   ['9.8.29','Los nombres guardados en mayúsculas se corrigen solos (“KEVIN PORTILLO” → “Kevin Portillo”) en filtros, conteos, reportes y exportaciones'],
   ['9.8.28','Tablas más ordenadas: las columnas ya no parten las palabras letra por letra'],
