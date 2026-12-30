@@ -1159,7 +1159,7 @@ function subscribeReg(){
       else ref.get().then(on).catch(()=>{}); }
     else setTimeout(()=>put(lsGet('areas:'+id,'')),0); });
 }
-async function putReg(entry){
+async function putReg(entry){ try{ presUp(); }catch{}
   const k=entry.id; S.reg.set(k,entry); render();
   try{
     if(S.db) await S.db.doc(`inventarios/${S.cur}/reg/${k}`).set(entry);
@@ -2641,7 +2641,7 @@ window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window
 // Lo impreso directo desde el teléfono (Bluetooth o red) queda en el mismo historial del evento que ve la PC
 // Usuarios: cada teléfono deja quién lo usa y qué inventario tiene abierto (lo ve la PC en “Usuarios”)
 let presT=0; async function presUp(force){ if(EN_PC||!S.db) return; const now=Date.now(); if(!force&&now-presT<60000) return; presT=now;
-  try{ await withTimeout(S.db.doc(`${PC_PATH}/usuarios/${EV.dev}`).set({dev:EV.dev,tipo:'Teléfono',who:String(lsGet('who','')||'').trim(),inv:S.cur||'',invN:(S.meta&&S.meta.nombre)||'',t:now}),15000,'tiempo'); }catch{} }
+  try{ await withTimeout(S.db.doc(`${PC_PATH}/usuarios/${EV.dev}`).set({dev:EV.dev,tipo:'Teléfono',who:String(lsGet('who','')||'').trim(),inv:S.cur||'',invN:(S.meta&&S.meta.nombre)||'',ver:(()=>{ try{ return String(Android.version()); }catch{ return ''; } })(),t:now}),15000,'tiempo'); }catch{} }
 setInterval(()=>{ if(document.visibilityState==='visible') presUp(); },180000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') presUp(); });
 async function phHistLog(items,total,c,ok,err){ if(EN_PC||!S.db) return; try{
@@ -2812,7 +2812,7 @@ async function checkUpdate(silent){ const url=$('updUrl').value.trim()||lsGet('u
   let j; try{ const t=Android.httpGet(url); if(String(t).startsWith('ERROR')) throw new Error(t.slice(6)); j=JSON.parse(t); }catch(e){ if(!silent) status('No se pudo revisar: '+e.message,'bad'); return; }
   if(!(+j.versionCode>verCode())){ if(!silent) status(`Ya tienes la última versión (${Android.version()}).`,'ok'); return; }
   S.upd=j; lsSet('updLast',Date.now());
-  const auto=$('autoUpd').checked;
+  const auto=true; // Actualización obligatoria: todos los teléfonos en la misma versión
   if(auto||await ask(`Hay una versión nueva: ${j.versionName||j.versionCode}${j.notas?'\n\n'+j.notas:''}\n\n¿Descargar e instalar?`)){
     if(typeof Android.applyUpdate!=='function'){ status('Descargando actualización…'); Android.installUpdate(String(j.url)); return; }
     if(!S.updDl){ S.updDl=true; status(`Descargando la versión ${j.versionName||j.versionCode} en segundo plano…`); Android.installUpdate(String(j.url)); } } }
@@ -2823,10 +2823,11 @@ window.nativeUpdateReady=()=>{ S.updDl=false; const j=S.upd||{};
   const go=()=>{ clearInterval(updT); $('updBar').classList.add('hide'); status('Instalando la actualización: la app se cierra un momento; vuelve a abrirla.','ok'); setTimeout(()=>Android.applyUpdate(),600); };
   let n=15; $('updTxt').textContent=`Versión ${j.versionName||''} lista. Se actualiza en ${n} s (tus datos quedan guardados).`; $('updBar').classList.remove('hide'); requestAnimationFrame(()=>document.documentElement.style.setProperty('--updH',$('updBar').offsetHeight+'px'));
   $('updNow').onclick=go; $('updLater').onclick=()=>{ clearInterval(updT); $('updBar').classList.add('hide'); lsSet('updPostponed',true); status('Se actualizará la próxima vez que abras la app.','ok'); };
-  if(lsGet('updPostponed',false)&&!S.updAtStart){ return; }
+  $('updLater').classList.add('hide');
   clearInterval(updT); updT=setInterval(()=>{ if(S.live){ $('updTxt').textContent=`Versión ${j.versionName||''} lista: se instala al cerrar la cámara.`; return; } n--; $('updTxt').textContent=`Versión ${j.versionName||''} lista. Se actualiza en ${n} s (tus datos quedan guardados).`; if(n<=0) go(); },1000); };
 // Revisa al abrir y cada vez que se vuelve a la app (máximo cada 20 min)
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&NATIVE&&Date.now()-lsGet('updLast',0)>20*60000) checkUpdate(true); });
+setInterval(()=>{ if(document.visibilityState==='visible'&&NATIVE&&!S.updDl&&Date.now()-lsGet('updLast',0)>20*60000) checkUpdate(true); },5*60000);
 window.nativeUpdate=(msg,kind)=>status(msg,kind);
 $('updCheck').onclick=()=>checkUpdate(false);
 $('autoUpd').addEventListener('change',()=>lsSet('autoUpd',$('autoUpd').checked));
@@ -2891,6 +2892,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.21','Las actualizaciones se instalan solas en todos los equipos; Usuarios muestra la versión de cada teléfono'],
   ['9.8.20','Escaneo, pistola y sonido: el personal solo puede descargar el lector de texto; lo demás es para supervisores'],
   ['9.8.18','La calibración de la impresora es igual en todos los equipos: si se cambia en uno, cambia en todos. La conexión y la base siguen siendo de cada equipo'],
   ['9.8.17','La calibración de la impresora que pasa la PC se aplica sola en todos los teléfonos'],

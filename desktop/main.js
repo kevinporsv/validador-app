@@ -27,7 +27,7 @@ function migrar() { try { const nuevo = app.getPath('userData'), viejo = path.jo
 // Un solo programa abierto a la vez (si lo abren otra vez, se muestra el que ya está)
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (VENT) { if (VENT.isMinimized()) VENT.restore(); VENT.focus(); } });
-app.whenReady().then(() => { migrar(); ventana(); setTimeout(() => buscarActualizacion(false), 8000); setInterval(() => buscarActualizacion(false), 6 * 3600e3); });
+app.whenReady().then(() => { migrar(); ventana(); setTimeout(() => buscarActualizacion(false), 8000); setInterval(() => buscarActualizacion(false), 20 * 60000); });
 
 // ---------- Actualizaciones automáticas ----------
 // Instalado: busca la versión nueva en GitHub, la descarga sola y la instala al cerrar (o al tocar “Reiniciar”).
