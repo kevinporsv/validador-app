@@ -251,7 +251,7 @@ button{overflow-wrap:break-word}
 #t-imprimir .tblwrap{container-type:inline-size;border-radius:10px}
 #tbl{table-layout:fixed}
 #tbl th:nth-child(1){width:38px!important}#tbl th:nth-child(2){width:32%}#tbl th:nth-child(4){width:86px}#tbl th:nth-child(5){width:64px!important}#tbl th:nth-child(6){width:92px!important}
-#tbl td{overflow-wrap:anywhere}
+#tbl td{overflow-wrap:break-word}#tbl td:nth-child(2){min-width:120px}
 @container (max-width:560px){
   #tbl,#tbl tbody{display:block}
   #t-imprimir #tbl thead{display:block;position:sticky;top:0;z-index:2}
@@ -274,7 +274,11 @@ button{overflow-wrap:break-word}
 /* Diseño: el código de prueba no ensancha la pantalla */
 #dTry{width:260px}
 /* Historial: columnas medidas; los botones pasan al renglón de abajo si no caben */
-#hTbl{table-layout:fixed}#hTbl td{overflow-wrap:anywhere}#hTbl td button{white-space:nowrap}
+/* Historial y Usuarios: cada columna con el ancho que pide su contenido; si la ventana es angosta, la tabla se desplaza de lado en vez de partir las palabras letra por letra */
+#hTbl{table-layout:auto;min-width:900px}#hTbl td{overflow-wrap:normal;word-break:normal}#hTbl td button{white-space:nowrap}
+#hTbl td:nth-child(1){white-space:nowrap}#hTbl td:nth-child(2){min-width:230px}#hTbl td:nth-child(3){min-width:120px;max-width:240px}
+#hTbl td:nth-child(4){min-width:110px}#hTbl td:nth-child(5),#hTbl td:nth-child(6){white-space:nowrap;width:1%}#hTbl td:last-child{white-space:nowrap;width:1%}#hTbl td:last-child .row{flex-direction:row;flex-wrap:nowrap;gap:6px}#hTbl td:last-child button{padding-inline:10px}
+#uTbl{min-width:900px}#uTbl td{overflow-wrap:normal}#uTbl td:nth-child(1){min-width:190px}#uTbl td:nth-child(2){min-width:150px}#uTbl td:nth-child(3){min-width:220px}#uTbl td:nth-child(4),#uTbl td:nth-child(5){white-space:nowrap}
 #hTbl th:nth-child(1){width:104px}#hTbl th:nth-child(3){width:16%}#hTbl th:nth-child(4){width:84px}#hTbl th:nth-child(5){width:18%}#hTbl th:nth-child(6){width:326px!important}
 #hTbl td .row{gap:6px}#hTbl td button{padding:6px 11px;font-size:13px;min-height:34px}
 @media (max-width:1500px){#hTbl td .row{flex-wrap:wrap!important}#hTbl th:nth-child(6){width:206px!important}}
@@ -284,7 +288,7 @@ button{overflow-wrap:break-word}
 /* Pantallas de ajustes: la tarjeta no queda pegada a la barra de desplazamiento */
 .col.narrow{padding-right:6px}
 .grid4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.grid4>*{justify-content:flex-end}
-.mini td{overflow-wrap:anywhere}
+.mini td{overflow-wrap:normal}.mini td:first-child,.mini td:nth-child(3){white-space:nowrap}
 /* Inicio de sesión: si no cabe a lo alto se puede bajar hasta “Entrar” */
 #login{overflow:auto;place-items:safe center}
 @media (max-height:760px){#login{padding:12px 20px}#login form{padding:16px 22px;gap:7px}#login .lg-logo{width:46px;height:46px}#login input{min-height:40px;font-size:16px}#login form>p.muted{font-size:13px}}

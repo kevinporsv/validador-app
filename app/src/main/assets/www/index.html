@@ -19,7 +19,7 @@ button.pri{background:var(--blue);border-color:var(--blue);color:#fff}button:dis
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
 input,select,textarea{font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
 label{font-size:14px;color:var(--mute);display:block;margin-bottom:4px}
-.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+.scroll{overflow-x:auto}code{overflow-wrap:break-word}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;border:0;border-radius:0;min-height:44px;background:var(--bg)}.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
@@ -790,7 +790,7 @@ html.en-pc button{font-size:14px}html.en-pc .okbtn{min-height:38px;font-size:14p
 html.en-pc .scanbig{min-height:48px;font-size:16px}
 html.en-pc .code{font-size:24px}
 html.en-pc #status{position:fixed;top:12px;right:16px;left:auto;z-index:50;max-width:min(520px,80vw);display:none;background:var(--bg);border:1px solid var(--line);border-left:4px solid #94a3b8;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.16);padding:10px 14px;font-size:14px;text-align:left}
-html.en-pc #status{bottom:auto!important}html.en-pc .last li,html.en-pc .last span,html.en-pc td{overflow-wrap:anywhere}
+html.en-pc #status{bottom:auto!important}html.en-pc .last li,html.en-pc .last span,html.en-pc td{overflow-wrap:break-word}
 html.en-pc #status.on{display:block}html.en-pc #status[data-k=ok]{border-left-color:var(--ok)}html.en-pc #status[data-k=bad]{border-left-color:var(--bad)}
 html.en-pc table{font-size:14px}
 html.en-pc .stack thead{display:table-header-group}html.en-pc .stack tr{display:table-row}html.en-pc .stack td{display:table-cell;padding-inline-start:10px}html.en-pc .stack td::before{display:none}
@@ -2912,6 +2912,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.28','Tablas más ordenadas: las columnas ya no parten las palabras letra por letra'],
   ['9.8.27','Los nombres se ven como “Kevin Portillo” y con el teléfono donde se hizo; el historial de impresiones se filtra por usuario y muestra las áreas'],
   ['9.8.26','Registro del personal: también ve lo que registró en ese mismo teléfono aunque cambie de nombre'],
   ['9.8.25','En Registro, el personal solo ve lo que registró; los supervisores ven a todos'],
