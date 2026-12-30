@@ -2587,7 +2587,7 @@ function textGF(text,pt,weight,dpi,maxW){
   g.fillText(text,1,Math.round(px*0.86),cv.width-2);
   const d=g.getImageData(0,0,cv.width,h).data, bpr=Math.ceil(cv.width/8); let hex='';
   for(let y=0;y<h;y++) for(let b=0;b<bpr;b++){ let v=0; for(let i=0;i<8;i++){ const x=b*8+i; if(x<cv.width){ const k=(y*cv.width+x)*4; if(d[k]<128) v|=128>>i; } } hex+=v.toString(16).padStart(2,'0').toUpperCase(); }
-  return {gf:`^GFA,${bpr*h},${bpr*h},${bpr},${hex}`,w:cv.width,h};
+  return {gf:`^GFA,${bpr*h},${bpr*h},${bpr},${gfZip(hex,bpr)}`,w:cv.width,h};
 }
 // Arma filas: cada copia es una etiqueta; con 2 o más por fila se llenan de izquierda a derecha
 function buildPrint(items,c){
@@ -2603,8 +2603,13 @@ function buildPrint(items,c){
   const cl=(v,a,b)=>Math.max(a,Math.min(b,v)), LT=cl(Math.round((+c.dy||0)*dpm),-120,120);   // subir o bajar: una sola vez, para todos los diseños
   const hdr=`^XA^CI28^PW${PW}^LL${H}`+(LT?`^LT${LT}`:'')+(c.md!=null&&c.md!==''?`^MD${cl(Math.round(+c.md),-30,30)}`:'')+(c.pr!=null&&c.pr!==''?`^PR${cl(Math.round(+c.pr),2,14)}`:'')
     +(c.xMN?`^MN${c.xMN}`:'')+(c.xMT?`^MT${c.xMT}`:'')+(c.xMM?`^MM${c.xMM}`:'')+(c.xTA!==''&&c.xTA!=null?`^TA${cl(Math.round(+c.xTA*dpm),-120,120)}`:'')+(c.xPO?'^POI':'');
-  return rows.map(r=>hdr+r.map((it,i)=>zplLabel(it,c,ox(i))).join('')+'^XZ').join('\n');
+  return juntarPQ(rows.map(r=>hdr+r.map((it,i)=>zplLabel(it,c,ox(i))).join('')+'^XZ')).join('\n');
 }
+// Filas iguales seguidas se mandan una sola vez con ^PQ (cantidad): 20 copias = 1 fila en vez de 10, mucho más rápido
+function juntarPQ(filas){ const out=[]; let i=0;
+  while(i<filas.length){ let k=1; while(i+k<filas.length&&filas[i+k]===filas[i]&&k<9999) k++;
+    out.push(k>1?filas[i].replace(/\^XZ$/,`^PQ${k},0,1,Y^XZ`):filas[i]); i+=k; }
+  return out; }
 function sendPrint(data){ const c=prCfg(); return new Promise(res=>{ const id='p'+Date.now()+Math.random().toString(36).slice(2,6); (window.__pr||(window.__pr={}))[id]=res; Android.printRaw(id,JSON.stringify({conn:c.conn,ip:c.ip,port:+c.port||9100,bt:c.bt}),data); setTimeout(()=>{ if(window.__pr[id]){ delete window.__pr[id]; res('ERROR:la impresora no respondió'); } },60000); }); }
 /* ---------- ¿Se imprimió? Estado de la impresora por red (~HS) ---------- */
 window.nativePrintStatus=(id,r)=>{ const f=window.__ps?.[id]; if(f){ delete window.__ps[id]; f(r); } };
@@ -2713,7 +2718,7 @@ function cusImgRender(){ const im=S.cusImg; if(!im) return; const c=prCfg(), dpm
     const o=i*4; d[o]=d[o+1]=d[o+2]=blk?0:255; d[o+3]=255; }
   g.putImageData(id,0,0);
   let hex=''; for(const b of bits) hex+=(b<16?'0':'')+b.toString(16).toUpperCase();
-  S.cusGF={gf:`^GFA,${bits.length},${bits.length},${bpr},${hex}`,w,h};
+  S.cusGF={gf:`^GFA,${bits.length},${bits.length},${bpr},${gfZip(hex,bpr)}`,w,h};
   $('cusInfo').textContent=`Imagen lista: ${(w/dpm).toFixed(1)} × ${(h/dpm).toFixed(1)} mm, centrada en la etiqueta.`; }
 $('cusImgBtn').onclick=()=>$('cusImgIn').click();
 $('cusImgIn').onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(!f) return; const im=new Image();
@@ -2871,6 +2876,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.9','Imprimir es mucho más rápido: las copias iguales se mandan una sola vez (la impresora las repite) y cada etiqueta va comprimida, unas 40 veces más liviana. Se nota sobre todo por Bluetooth'],
   ['9.8.8','En Buscar, al tocar un resultado se ve la barra del código, y los botones quedan ordenados (Validar y Copiar a todo el ancho)'],
   ['9.8.7','Corregido: al volver a abrir la cámara se podía registrar la etiqueta anterior (el lector de texto usaba una imagen de antes). Además, la cámara solo lee las barras que están dentro del marco'],
   ['9.8.6','En Validar y en Buscar puedes elegir cuántas etiquetas imprimir de ese código (− 1 +), para Imprimir o Añadir a la lista'],
@@ -3621,9 +3627,17 @@ function dsRender(it,c,off={x:0,y:0},els=S.ds){
   // Blanco y negro puro, igual que la impresora
   const id=g.getImageData(0,0,W,H), d=id.data; for(let i=0;i<d.length;i+=4){ const k=(d[i]+d[i+1]+d[i+2])/3<150?0:255; d[i]=d[i+1]=d[i+2]=k; d[i+3]=255; } g.putImageData(id,0,0);
   return cv; }
+// ZPL ^GF comprimido (ASCII): tramos repetidos con letras (G-Y = 1-19, g-z = 20-400), ',' = resto en blanco, ':' = igual a la fila anterior. Mismo dibujo, mucho menos que enviar
+function gfZip(hex,bpr){ const n=bpr*2, letra=k=>{ let s=''; while(k>=20){ const m=Math.min(20,Math.floor(k/20)); s+=String.fromCharCode(102+m); k-=m*20; } if(k>0) s+=String.fromCharCode(70+k); return s; };
+  let out='', prev=null;
+  for(let o=0;o<hex.length;o+=n){ const row=hex.slice(o,o+n); if(row===prev){ out+=':'; continue; } prev=row;
+    const t=row.replace(/0+$/,''); if(!t){ out+=','; continue; }
+    for(let i=0;i<t.length;){ let j=i+1; while(j<t.length&&t[j]===t[i]) j++; const k=j-i; out+=(k>1?letra(k):'')+t[i]; i=j; }
+    if(t.length<n) out+=','; }
+  return out; }
 function dsGF(it,c,els){ const cv=dsRender(it,c,{x:0,y:0},els||S.ds), W=cv.width, H=cv.height, d=cv.getContext('2d').getImageData(0,0,W,H).data, bpr=Math.ceil(W/8); let hex='';
   for(let y=0;y<H;y++) for(let b=0;b<bpr;b++){ let v=0; for(let i=0;i<8;i++){ const x=b*8+i; if(x<W&&d[(y*W+x)*4]===0) v|=128>>i; } hex+=(v<16?'0':'')+v.toString(16).toUpperCase(); }
-  return `^GFA,${bpr*H},${bpr*H},${bpr},${hex}`; }
+  return `^GFA,${bpr*H},${bpr*H},${bpr},${gfZip(hex,bpr)}`; }
 // --- Editor ---
 function dsSample(){ const t=$('dsTry').value.trim(); if(t) return {c:t}; const last=[...(S.reg?.values()||[])].sort((a,b)=>b.t-a.t)[0]; return last?{c:last.c,d:last.d,loc:last.loc,id:last.id}:{c:'64711H37200',d:'EJE RUEDA TRAS',loc:'A02D0809'}; }
 function dsDraw(){ const c=prCfg(), cv=dsRender(dsSample(),c), out=$('dsCv'), k=Math.max(1,Math.floor(Math.min(900,(out.parentElement.clientWidth||340)*2)/cv.width));

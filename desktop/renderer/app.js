@@ -239,11 +239,19 @@ function render(d, it, c, opt = {}) {
   g.putImageData(id, 0, 0);
   cv._warns = warns; return cv;
 }
+// ZPL ^GF comprimido (ASCII): tramos repetidos con letras (G-Y = 1-19, g-z = 20-400), ',' = resto en blanco, ':' = igual a la fila anterior. Mismo dibujo, mucho menos que enviar
+function gfZip(hex, bpr) { const n=bpr*2, letra=k=>{ let s=''; while(k>=20){ const m=Math.min(20,Math.floor(k/20)); s+=String.fromCharCode(102+m); k-=m*20; } if(k>0) s+=String.fromCharCode(70+k); return s; };
+  let out='', prev=null;
+  for(let o=0;o<hex.length;o+=n){ const row=hex.slice(o,o+n); if(row===prev){ out+=':'; continue; } prev=row;
+    const t=row.replace(/0+$/,''); if(!t){ out+=','; continue; }
+    for(let i=0;i<t.length;){ let j=i+1; while(j<t.length&&t[j]===t[i]) j++; const k=j-i; out+=(k>1?letra(k):'')+t[i]; i=j; }
+    if(t.length<n) out+=','; }
+  return out; }
 function toGF(cv) {
   const W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, bpr = Math.ceil(W / 8);
   const parts = new Array(H);
   for (let y = 0; y < H; y++) { let s = ''; for (let b = 0; b < bpr; b++) { let v = 0; for (let i = 0; i < 8; i++) { const x = b * 8 + i; if (x < W && d[(y * W + x) * 4] === 0) v |= 128 >> i; } s += (v < 16 ? '0' : '') + v.toString(16).toUpperCase(); } parts[y] = s; }
-  return `^GFA,${bpr * H},${bpr * H},${bpr},${parts.join('')}`;
+  return `^GFA,${bpr * H},${bpr * H},${bpr},${gfZip(parts.join(''), bpr)}`;
 }
 
 // ---------------- diseños fijos de “etiqueta suelta” ----------------
@@ -350,6 +358,11 @@ function zplNative(d, it, c, ox) {
   }
   return z;
 }
+// Filas iguales seguidas se mandan una sola vez con ^PQ (cantidad): mucho menos que enviar
+function juntarPQ(filas) { const out = []; let i = 0;
+  while (i < filas.length) { let k = 1; while (i + k < filas.length && filas[i + k] === filas[i] && k < 9999) k++;
+    out.push(k > 1 ? filas[i].replace(/(\^PQ\d+)?\^XZ\s*$/, `^PQ${k},0,1,Y^XZ\n`) : filas[i]); i += k; }
+  return out; }
 function zplRow(row, c) {
   const dpm = c.dpi / 25.4, PW = Math.round((c.head || 104) * dpm), LL = Math.round(c.h * dpm);
   // El corrimiento vertical va con ^LT (mueve toda la etiqueta sin recortar el dibujo)
@@ -403,7 +416,7 @@ async function printList(list, { onDone, label, base, by } = {}) {
         msg(`Detenido: se enviaron ${sent} de ${rows.length} filas` + (vacio ? '; se pidió a la impresora borrar lo que tenía en espera.' : '.'), 'bad'); break; }
       const part = rows.slice(i, i + batch);
       if (c.con === 'driver') { const pages = part.map(r => rowImage(r, c).toDataURL('image/png')); const wmm = (+c.ml || 0) + c.across * c.w + (c.across - 1) * (c.gap || 0); await X.imprimirDriver(c.name, pages, wmm, c.h); }
-      else await send(part.map(r => zplRow(r, c)).join(''));
+      else await send(juntarPQ(part.map(r => zplRow(r, c))).join(''));
       sent += part.length; bar.style.width = Math.round(sent / rows.length * 100) + '%';
       msg(`Imprimiendo… ${sent} de ${rows.length} filas`);
       await new Promise(r => setTimeout(r, 30));
