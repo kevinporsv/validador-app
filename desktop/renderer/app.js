@@ -526,6 +526,13 @@ function applyQty() { S.items.forEach(it => { if (!it._fixN) it.n = qtyOf(it); }
 // Solo lo que sirve para cada fuente: sin lista en Etiqueta suelta, áreas solo si hay áreas, cantidad solo si viene de una columna
 function listUI() { const suelta = S.src === 'suelta', hayArea = S.items.some(it => String(it.loc || '').trim()), hayCol = (S.src === 'excel' || S.src === 'app') && S.items.some(it => it.q !== '' && it.q != null);
   $('listCard').classList.toggle('hide', suelta);
+  // Registros de la app: lo que guardan es la ubicación (no el área del detallado)
+  const ub = S.src === 'app', L = ub ? ['Ubicación', 'ubicación', 'ubicaciones'] : ['Área', 'área', 'áreas'];
+  $('thLoc').textContent = L[0]; $('apSum').textContent = 'Elegir ' + L[2]; $('fArea').placeholder = ub ? 'Ubicaciones: A01, B02…' : 'Áreas: 1-5, 8, 12-20';
+  $('fq').placeholder = `Filtrar: código, descripción o ${L[1]}`; const so = $('fSort').querySelector('option[value="loc"]'); if (so) so.textContent = 'Por ' + L[1];
+  // La base solo sirve para los registros (de qué inventario salen) y para los códigos escritos (completar descripciones)
+  $('baseBar').classList.toggle('hide', !(S.src === 'app' || S.src === 'manual'));
+  $('bSelT').textContent = S.src === 'app' ? 'Inventario de los registros' : 'Base para completar descripciones';
   // En Etiqueta suelta con texto, QR o imagen no se usa el diseño ni el contador (solo con "Mi diseño elegido")
   const propio = suelta && $('sDis').value !== '__dis'; $('pDisL').classList.toggle('hide', propio); $('seBox').classList.toggle('hide', propio);
   document.querySelectorAll('#listCard .aOnly').forEach(el => el.classList.toggle('hide', !hayArea));
@@ -634,13 +641,13 @@ function buildXls() {
 }
 ['mC', 'mC2', 'mD', 'mQ', 'mL'].forEach(id => $(id).onchange = () => { buildXls(); sortUI(); });
 // Ordenar: las opciones de siempre y, si cargaste un Excel, cualquier otra de sus columnas (por ejemplo TimeStamp)
-const SORT_FIJAS = [['', 'Como viene'], ['loc', 'Por área'], ['c', 'Por código'], ['d', 'Por descripción']];
+const SORT_FIJAS = [['', 'Como viene'], ['loc', 'Por área'], ['c', 'Por código'], ['d', 'Por descripción']];   // "Por área" dice "Por ubicación" con los registros de la app (listUI)
 function sortUI() { const sel = $('fSort'); if (!sel) return; const cols = [];
   if (S.src === 'excel' && S.xls) { const ix = id => +$(id).value, usadas = new Set(['mC', 'mC2', 'mD', 'mQ', 'mL'].map(ix).filter(v => v >= 0));
     S.xls.head.forEach((h, i) => { if (!usadas.has(i)) cols.push(h); }); }
   let v = S.cfg.sort || ''; if (v === 't') v = S.xls && S.xls.ti >= 0 ? 'col:' + S.xls.head[S.xls.ti] : '';
   sel.innerHTML = SORT_FIJAS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('') + cols.map(h => `<option value="${esc('col:' + h)}">Por ${esc(h)}</option>`).join('');
-  sel.value = [...sel.options].some(o => o.value === v) ? v : ''; }
+  sel.value = [...sel.options].some(o => o.value === v) ? v : ''; if (S.src === 'app') { const o = sel.querySelector('option[value="loc"]'); if (o) o.textContent = 'Por ubicación'; } }
 $('xlsBtn').onclick = () => $('xlsIn').click();
 $('xlsIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(new Uint8Array(await f.arrayBuffer()), f.name); };
 document.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
@@ -1170,7 +1177,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
 function setSrc(s) { S.src = s; try { sortUI(); } catch (e) { } document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
   if (s === 'excel') S.xls ? buildXls() : setItems([]); if (s === 'manual') buildManual(); if (s === 'suelta') buildSuelta(); if (s === 'app') S.app.reg.length ? appFilter() : (S.app.db ? appLoad() : (setItems([]), msg('Conecta con la app en la pestaña “Conexión con la app”.'))); }
-document.querySelectorAll('.srcs button').forEach(b => b.onclick = () => setSrc(b.dataset.src));
+document.querySelectorAll('.srcs button').forEach(b => b.onclick = () => { setSrc(b.dataset.src); try { listUI(); } catch (e) { } });
 function fillDesignSel() { const o = S.designs.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(''); $('pDis').innerHTML = o; $('pDis').value = S.cfg.dis; $('dSel').innerHTML = o; $('dSel').value = S.edit; }
 $('pDis').onchange = () => { S.cfg.dis = $('pDis').value; S.edit = S.cfg.dis; save(); refreshTotals(); };
 $('goPrint').onclick = doPrint;

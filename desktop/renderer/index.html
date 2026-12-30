@@ -45,7 +45,7 @@
 <main id="t-imprimir" class="tab">
   <section class="col">
     <div class="card basebar" id="baseBar">
-      <label>Base (inventario) <select id="bSel"></select></label>
+      <label><span id="bSelT">Base (inventario)</span> <select id="bSel"></select></label>
       <label id="bBodL">Bodega <select id="bBod"></select></label>
       <button type="button" id="bFileBtn" title="Usar un Excel de esta PC como base">Excel como base…</button><input type="file" id="bFile" accept=".xlsx,.xls,.csv" class="hide">
       <span class="muted small" id="bInfo"></span>
@@ -104,7 +104,7 @@
         <div class="row">
           <input type="search" id="fq" placeholder="Filtrar: código, descripción o área" style="width:280px">
           <input id="fArea" class="aOnly" placeholder="Áreas: 1-5, 8, 12-20" title="Rangos con guion y varias separadas por coma. Vacío = todas" style="width:200px">
-          <details class="apick aOnly"><summary>Elegir áreas</summary><div class="apbox"><div class="row"><button type="button" id="apAll">Todas</button><button type="button" id="apNone">Ninguna</button></div><div id="apList"></div></div></details>
+          <details class="apick aOnly"><summary id="apSum">Elegir áreas</summary><div class="apbox"><div class="row"><button type="button" id="apAll">Todas</button><button type="button" id="apNone">Ninguna</button></div><div id="apList"></div></div></details>
           <label class="chk"><input type="checkbox" id="fSel" checked> Todas</label>
         </div>
         <div class="row" style="align-items:flex-end">
@@ -118,7 +118,7 @@
           </div></details>
         </div>
       </div>
-      <div class="tblwrap"><table id="tbl"><thead><tr><th style="width:36px"></th><th>Código a imprimir</th><th>Descripción</th><th>Área</th><th style="width:80px">Cant.</th><th style="width:90px">Etiquetas</th></tr></thead><tbody></tbody></table></div>
+      <div class="tblwrap"><table id="tbl"><thead><tr><th style="width:36px"></th><th>Código a imprimir</th><th>Descripción</th><th id="thLoc">Área</th><th style="width:80px">Cant.</th><th style="width:90px">Etiquetas</th></tr></thead><tbody></tbody></table></div>
       <p class="muted small" id="tblInfo"></p>
     </div>
   </section>
