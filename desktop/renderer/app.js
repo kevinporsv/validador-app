@@ -173,7 +173,11 @@ function drawEl(g, e, x, y, it, c, opt, warns) {
     if (e.fit) while (px > 6 && (L.length > maxL || L.some(l => g.measureText(l).width > w))) { px--; L = wrap(px); }
     L = L.slice(0, maxL); g.font = fnt(px); g.textBaseline = 'top'; g.textAlign = e.al === 'r' ? 'right' : e.al === 'c' ? 'center' : 'left';
     const lh = Math.round(px * (e.lh || 1.1)), tH = Math.max(px, L.length * lh), boxH = +e.bh > 0 ? Math.round(+e.bh * dpm) : tH + 2 * pad;
-    const ty = y + pad + (+e.bh > 0 ? (e.va === 'm' ? Math.round((boxH - 2 * pad - tH) / 2) : e.va === 'b' ? boxH - 2 * pad - tH : 0) : 0);
+    let ty = y + pad + (+e.bh > 0 ? (e.va === 'm' ? Math.round((boxH - 2 * pad - tH) / 2) : e.va === 'b' ? boxH - 2 * pad - tH : 0) : 0);
+    // Centrado en alto según la tinta real (las mayúsculas no tienen patitas abajo): queda al medio de verdad
+    if (+e.bh > 0 && e.va === 'm' && L.length) { try { const m0 = g.measureText(L[0]), m1 = g.measureText(L[L.length - 1]);
+      const top = -m0.actualBoundingBoxAscent, bot = (L.length - 1) * lh + m1.actualBoundingBoxDescent;
+      if (isFinite(top) && isFinite(bot) && bot > top) ty = Math.round(y + pad + (boxH - 2 * pad - (bot - top)) / 2 - top); } catch (x) { } }
     if (e.inv) { g.fillRect(x - 2, y - 2, W0 + 4, boxH + 4); g.fillStyle = '#fff'; }
     if (fw && +e.frame > 0) { g.save(); g.lineWidth = fw; g.strokeStyle = e.inv ? '#fff' : '#000'; g.strokeRect(x + fw / 2, y + fw / 2, W0 - fw, boxH - fw); g.restore(); }
     g.save(); g.translate(x + pad, 0); g.scale(sx, 1); const tx = e.al === 'r' ? w : e.al === 'c' ? w / 2 : 0;
@@ -190,7 +194,7 @@ function drawEl(g, e, x, y, it, c, opt, warns) {
     if (is2) { f = +e.mod > 0 ? +e.mod : Math.max(1, Math.floor(Math.min(w / bc.width, h / bc.height))); dw = bc.width * f; dh = bc.height * f; }
     else { f = +e.mod > 0 ? +e.mod : Math.max(1, Math.floor(w / bc.width)); dw = bc.width * f; dh = Math.max(4, h - hrH); }
     if (dw > w + 1) warns.push(`${bcName(e.bcid)} no cabe en ${(+e.w).toFixed(1)} mm: hazlo más ancho`);
-    const bx = e.al === 'r' ? x + w - dw : e.al === 'l' ? x : x + Math.round((w - dw) / 2), by = e.hr === 'above' ? y + hrH : y;
+    const bx = e.al === 'r' ? x + w - dw : e.al === 'l' ? x : x + Math.round((w - dw) / 2), by = is2 && e.al === 'c' && dh < h ? y + Math.round((h - dh) / 2) : e.hr === 'above' ? y + hrH : y;   // QR centrado también en alto
     g.drawImage(bc, 0, 0, bc.width, bc.height, bx, by, dw, dh);
     if (hrH) { g.font = `${Math.round((e.hrPt || 8) / 72 * c.dpi)}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(v, bx + dw / 2, e.hr === 'above' ? y : y + dh + 1, w); }
     return [w, h];
@@ -257,7 +261,10 @@ function toGF(cv) {
 // ---------------- diseños fijos de “etiqueta suelta” ----------------
 function quickDesign(kind, c, img) {
   const W = c.w, H = c.h, m = 1;
-  if (kind === '__txt') return { els: [{ t: 'text', txt: '{c}', x: m, y: m, w: W - 2 * m, pt: 40, b: 1, al: 'c', lines: 3, fit: 1 }] };
+  if (kind === '__txt') return { els: [{ t: 'text', txt: '{c}', x: m, y: m, w: W - 2 * m, bh: H - 2 * m, va: 'm', pt: 40, b: 1, al: 'c', lines: 3, fit: 1 }] };   // centrado a lo ancho y a lo alto
+  if (kind.startsWith('__bc:')) { const id = kind.slice(5), dos = /qr|datamatrix|aztec|maxicode/i.test(id);   // otro tipo de código pedido desde el teléfono
+    return { els: dos ? [{ t: 'bar', bcid: id, txt: '{c}', x: m, y: m, w: W - 2 * m, h: H - 2 * m, al: 'c' }]
+      : [{ t: 'text', txt: '{c}', x: m, y: 1.5, w: W - 2 * m, pt: 12, al: 'c', lines: 1, fit: 1 }, { t: 'bar', bcid: id, txt: '{c}', x: m, y: 7, w: W - 2 * m, h: H - 9, al: 'c' }] }; }
   if (kind === '__qr') return { els: [{ t: 'bar', bcid: 'qrcode', txt: '{c}', x: m, y: m, w: W - 2 * m, h: H - 2 * m, al: 'c' }] };
   if (kind === '__qrt') return { els: [{ t: 'bar', bcid: 'qrcode', txt: '{c}', x: m, y: m, w: H - 2 * m, h: H - 2 * m, al: 'l' }, { t: 'text', txt: '{c}', x: H, y: m, w: W - H - m, pt: 14, b: 1, al: 'l', lines: 4, fit: 1 }] };
   if (kind === '__bar') return { els: [{ t: 'text', txt: '{c}', x: m, y: 1.5, w: W - 2 * m, pt: 12, al: 'c', lines: 1, fit: 1 }, { t: 'bar', bcid: 'code128', txt: '{c}', x: m, y: 7, w: W - 2 * m, h: H - 9, al: 'c' }] };
@@ -793,7 +800,7 @@ async function pcRecvRun() {
   try {
     await ref.set({ ...j, _id: undefined, estado: 'imprimiendo', pc: S.pcName || 'PC' }, { merge: true }).catch(() => { });
     let els = null; try { if (j.pcEls) els = typeof j.pcEls === 'string' ? JSON.parse(j.pcEls) : j.pcEls; else if (j.els) els = fromPhone(typeof j.els === 'string' ? JSON.parse(j.els) : j.els); } catch (e) { }
-    const items = (j.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: j.by || '', n: 1, ...(els ? { _els: els } : {}) })));
+    const items = (j.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: j.by || '', n: 1, ...(it.noBar ? { qd: '__txt' } : it.bc ? { qd: '__bc:' + it.bc } : els ? { _els: els } : {}) })));
     const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
     if (!list.length) throw new Error('sin etiquetas');
     msg(`Imprimiendo lo que mandó ${j.by || 'un teléfono'} (${list.length})…`);
@@ -1122,7 +1129,7 @@ window.addEventListener('message', async e => { const m = e.data || {}; if (m.ap
 // La app de la pestaña Validador imprime directo en la impresora de esta PC
 window.pcLocalPrint = async job => {
   let els = null; try { if (job.els) els = fromPhone(JSON.parse(job.els)); } catch (e) { }
-  const items = (job.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: job.by || '', n: 1, ...(els ? { _els: els } : {}) })));
+  const items = (job.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: job.by || '', n: 1, ...(it.noBar ? { qd: '__txt' } : it.bc ? { qd: '__bc:' + it.bc } : els ? { _els: els } : {}) })));
   if (!items.length) return { ok: false, err: 'sin etiquetas' };
   const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
   const r = await printList(list, { label: 'Validador (esta PC)', by: job.by || S.cfg.who || '', base: job.base ? { base: job.base, baseN: job.baseN || '' } : null }); return r || { ok: false, err: 'no se imprimió' }; };

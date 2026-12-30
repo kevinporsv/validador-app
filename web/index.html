@@ -2872,6 +2872,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.10','Impresión personalizada por la PC: el texto solo sale centrado (a lo ancho y a lo alto) y los QR u otros códigos salen como los elegiste'],
   ['9.8.9','Imprimir es mucho más rápido: las copias iguales se mandan una sola vez (la impresora las repite) y cada etiqueta va comprimida, unas 40 veces más liviana. Se nota sobre todo por Bluetooth'],
   ['9.8.8','En Buscar, al tocar un resultado se ve la barra del código, y los botones quedan ordenados (Validar y Copiar a todo el ancho)'],
   ['9.8.7','Corregido: al volver a abrir la cámara se podía registrar la etiqueta anterior (el lector de texto usaba una imagen de antes). Además, la cámara solo lee las barras que están dentro del marco'],
@@ -3289,10 +3290,10 @@ $('bq').addEventListener('focus',()=>window.scrollTo(0,0));
 const PC_PATH='inventarios/_pc';
 async function pcSend(items,total){
   if(EN_PC){ // Dentro del programa de la PC: se imprime directo en la impresora de esta PC
-    const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1)})); if(!lst.length){ status('Las imágenes se imprimen desde Imprimir › Etiqueta suelta.','bad'); return false; }
+    const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),...(i.noBar?{noBar:1}:i.bc?{bc:i.bc}:{})})); if(!lst.length){ status('Las imágenes se imprimen desde Imprimir › Etiqueta suelta.','bad'); return false; }
     const c=prCfg(); try{ const r=await pcAsk('imprimir',{items:lst,by:$('who').value||'',els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()}); if(r&&r.ok){ status(`✓ ${total} etiquetas impresas en esta PC.`,'ok'); prSound('done'); return true; } status('No se imprimió: '+((r&&r.err)||'revisa la impresora en la pestaña Impresora'),'bad'); return false; }catch(e){ status('No se imprimió: '+(e.message||e),'bad'); return false; } }
   if(!S.db){ status('Sin conexión a la nube: no se puede mandar a la PC.','bad'); return false; }
-  const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),q:(()=>{ const ks=S.ix?S.ix.byKey.get(E.key(i.c)):null; const r=ks&&ks.length?S.ix.rows[ks[0]]:null; return r?.q??''; })()}));
+  const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),...(i.noBar?{noBar:1}:i.bc?{bc:i.bc}:{}),q:(()=>{ const ks=S.ix?S.ix.byKey.get(E.key(i.c)):null; const r=ks&&ks.length?S.ix.rows[ks[0]]:null; return r?.q??''; })()}));
   if(!lst.length){ status('Las imágenes se imprimen solo con impresora directa, no por la PC.','bad'); return false; }
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6), c=prCfg();
   const job={id,t:Date.now(),by:$('who').value||'',estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
