@@ -1,6 +1,6 @@
 {
-  "versionCode": 143,
-  "versionName": "9.8.28",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.28/validador.apk",
-  "notas": "App 9.8.28 y PC 2.5.48: columnas de tablas según su contenido"
+  "versionCode": 144,
+  "versionName": "9.8.29",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.29/validador.apk",
+  "notas": "App 9.8.29 y PC 2.5.49: nombres en mayúsculas corregidos en todos lados"
 }
