@@ -1568,9 +1568,13 @@ document.querySelectorAll('input[name=modo]').forEach(r => r.onchange = () => { 
 // ---------------- historial ----------------
 function renderHist() {
   const q = $('hq').value.trim().toUpperCase(), cur = curBase(), all = (S.hist || []).filter(j => !q || (j.src + ' ' + j.dis + ' ' + (j.baseN || '') + ' ' + j.items.map(i => i.c).join(' ')).toUpperCase().includes(q));
-  const rows = cur && !S.histAll ? all.filter(j => j.base === cur) : all, otras = all.filter(j => j.base !== cur).length, bn = (baseTag().base === cur ? baseTag().baseN : '') || 'esta base';
-  $('hBase').innerHTML = !cur ? 'Sin base elegida: se ven todas las impresiones.' : S.histAll ? `Se ven todas las bases. <a href="#" data-hall="0">Ver solo las de “${esc(bn)}”</a>` : `Solo lo impreso con “${esc(bn)}”.${otras ? ` Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-hall="1">Verlas también</a>` : ''}`;
-  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(j.by)}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}${j.pc || (!cur || S.histAll) ? `<div class="muted small">${j.pc ? 'equipo ' + esc(j.pc) : ''}${!cur || S.histAll ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
+  // Una base por bodega: cada una tiene su historial. Con una sola base (lo normal) es un solo historial.
+  const invs = S.app.invs || [], varias = invs.length > 1; $('hVer').classList.toggle('hide', !varias);
+  if (varias) { const v = S.hView || ''; $('hVer').innerHTML = `<option value="">Esta base${cur ? ' (' + esc((invs.find(i => 'inv:' + i.id === cur) || {}).nombre || 'actual') + ')' : ''}</option>` + invs.filter(i => 'inv:' + i.id !== cur).map(i => `<option value="inv:${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') + '<option value="*">Todas las bases</option>'; $('hVer').value = [...$('hVer').options].some(o => o.value === v) ? v : ''; }
+  const ver = !varias ? '*' : ($('hVer').value || cur || '*'); S.histAll = ver === '*';
+  const rows = ver === '*' ? all : all.filter(j => j.base === ver), otras = 0, bn = ver === '*' ? 'todas las bases' : ((invs.find(i => 'inv:' + i.id === ver) || {}).nombre || 'esta base'); S.histRows = rows;
+  { const k = `${rows.length} ${rows.length === 1 ? 'impresión' : 'impresiones'}`; $('hBase').textContent = varias ? (ver === '*' ? `${k} de todas las bases.` : `${k} de “${bn}”.`) : `${k}.`; }
+  $('hTbl').tBodies[0].innerHTML = rows.map(j => `<tr data-h="${esc(j.id)}"><td>${esc(new Date(j.t).toLocaleString('es-SV', { dateStyle: 'short', timeStyle: 'short' }))}</td><td>${j.by ? `<b>${esc(j.by)}</b><div class="small">${esc(j.src)}</div>` : esc(j.src)}${j.pc || S.histAll ? `<div class="muted small">${j.pc ? 'equipo ' + esc(j.pc) : ''}${S.histAll && varias ? `${j.pc ? ' · ' : ''}${j.baseN ? 'Base: ' + esc(j.baseN) : 'sin base guardada'}` : ''}</div>` : ''}</td><td>${esc(nameFix(j.dis) || '—')}</td><td>${j.sent === j.total ? j.total : `${j.sent} de ${j.total}`}</td>
     <td style="color:${j.ok ? 'var(--ok)' : 'var(--bad)'}">${j.ok ? '✓ Impreso' : '⚠ ' + esc(j.err || 'incompleto')}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button type="button" data-ha="re">Reimprimir</button>${j.sent < j.total ? '<button type="button" data-ha="rest">Lo que faltó</button>' : ''}<button type="button" data-ha="load">Elegir…</button></div></td></tr>`).join('') || `<tr><td colspan="6" class="muted" style="padding:24px;text-align:center">${cur && !S.histAll && (S.hist || []).length ? 'No hay impresiones con esta base.' : 'Aún no hay impresiones.'}</td></tr>`;
 }
@@ -1580,8 +1584,13 @@ $('hTbl').onclick = async ev => { const b = ev.target.closest('[data-ha]'); if (
   if (b.dataset.ha === 'rest') printList(jobList(j, j.sent), { label: 'Lo que faltó: ' + j.src, base: j.base ? { base: j.base, baseN: j.baseN || '' } : null });
   if (b.dataset.ha === 'load') { S.src = 'hist'; document.querySelectorAll('.srcs button').forEach(x => x.classList.remove('on')); document.querySelectorAll('.card.src').forEach(c => c.classList.add('hide')); setItems(j.items.map(it => ({ ...it }))); showTab('imprimir'); msg(`Cargadas las etiquetas de la impresión del ${new Date(j.t).toLocaleString('es-SV')}: elige cuáles y toca Imprimir.`, 'ok'); }
 };
-$('hq').oninput = renderHist; $('hBase').onclick = e => { const a = e.target.closest('[data-hall]'); if (!a) return; e.preventDefault(); S.histAll = a.dataset.hall === '1'; renderHist(); };
-$('hClear').onclick = async () => { if (!(await ask('¿Borrar todo el historial de impresiones?'))) return; S.hist = []; if (X) X.guardar('historial', []); else localStorage.setItem('historial', '[]'); renderHist(); };
+$('hq').oninput = renderHist; $('hVer').onchange = () => { S.hView = $('hVer').value; renderHist(); }; $('hBase').onclick = e => { const a = e.target.closest('[data-hall]'); if (!a) return; e.preventDefault(); S.histAll = a.dataset.hall === '1'; renderHist(); };
+$('hClear').onclick = async () => { renderHist(); const rows = S.histRows || [], todas = S.histAll, n = rows.length; if (!n) return msg('No hay impresiones que borrar.', 'bad');
+  const nom = $('hVer').classList.contains('hide') ? '' : todas ? ' de todas las bases' : ` de “${$('hVer').selectedOptions[0] ? $('hVer').selectedOptions[0].textContent : 'esta base'}”`;
+  if (!(await ask(`¿Borrar ${n} ${n === 1 ? 'impresión' : 'impresiones'} del historial${nom}?\n\nSe borran en esta PC y en los demás equipos. No se puede deshacer.`))) return;
+  const ids = new Set(rows.map(r => r.id)); S.hist = (S.hist || []).filter(j => !ids.has(j.id)); if (X) await X.guardar('historial', S.hist); else localStorage.setItem('historial', JSON.stringify(S.hist));
+  if (S.app.db) for (const id of ids) S.app.db.doc(histPath('/' + id)).delete().catch(() => { });
+  renderHist(); msg(`✓ ${n} ${n === 1 ? 'impresión borrada' : 'impresiones borradas'}.`, 'ok'); };
 // ---------------- guardar como PDF ----------------
 $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) return; if (!(await askBefore(list))) return; list = labelsList(); const c = S.cfg;
   if (list.length > 2000) return msg('Para PDF usa hasta 2,000 etiquetas (filtra o usa el rango).', 'bad');
