@@ -1,6 +1,6 @@
 {
-  "versionCode": 126,
-  "versionName": "9.8.11",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.11/validador.apk",
-  "notas": "App 9.8.11 y PC 2.5.21: la PC imprime sin esperar a la nube y el teléfono se entera al instante; tiempos en la lista de trabajos"
+  "versionCode": 127,
+  "versionName": "9.8.12",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.12/validador.apk",
+  "notas": "App 9.8.12 y PC 2.5.23: inventario único arriba, sincronizado con Validar; fuera de Imprimir"
 }
