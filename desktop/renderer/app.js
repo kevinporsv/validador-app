@@ -783,7 +783,7 @@ function pcRecvUI() { const on = !!S.cfg.pcRecv; $('pcRecv').checked = on; $('pc
   $('pcJobs').innerHTML = S.jobs.slice(0, 30).map(j => { const pi = pend.findIndex(x => x._id === j._id); const col = j.estado === 'impreso' ? 'var(--ok)' : j.estado === 'error' ? 'var(--bad)' : j.estado === 'cancelado' ? 'var(--mute)' : 'var(--ink)';
     const acts = j.estado === 'pendiente' ? `${pi > 0 ? `<button type="button" data-jup="${esc(j._id)}" title="Subir">↑</button><button type="button" data-jnow="${esc(j._id)}">Primero</button>` : ''}<button type="button" data-jcan="${esc(j._id)}">Cancelar</button>`
       : (j.estado === 'error' || j.estado === 'cancelado') ? `<button type="button" data-jre="${esc(j._id)}">${j.estado === 'error' ? 'Reintentar' : 'Volver a la cola'}</button>` : j.estado === 'impreso' ? `<button type="button" data-jre="${esc(j._id)}">Reimprimir</button>` : '';
-    return `<tr><td>${new Date(j.t || 0).toLocaleTimeString('es-SV', { timeStyle: 'short' })}</td><td>${esc(j.by || 'Teléfono')}</td><td>${(j.items || []).reduce((a, b) => a + (+b.n || 1), 0)}</td><td style="color:${col}">${ST[j.estado] || esc(j.estado || '')}${pi >= 0 ? ` · ${pi + 1}º` : ''}${j.err ? `<div class="small">${esc(j.err)}</div>` : ''}</td><td>${acts}</td></tr>`; }).join('');
+    return `<tr><td>${new Date(j.t || 0).toLocaleTimeString('es-SV', { timeStyle: 'short' })}</td><td>${esc(j.by || 'Teléfono')}</td><td>${(j.items || []).reduce((a, b) => a + (+b.n || 1), 0)}</td><td style="color:${col}">${ST[j.estado] || esc(j.estado || '')}${pi >= 0 ? ` · ${pi + 1}º` : ''}${j.recT && j.t ? `<span class="muted small" title="Llegó desde el teléfono · se imprimió"> · llegó en ${Math.max(0, (j.recT - j.t) / 1000).toFixed(1)} s${j.impT ? `, impreso en ${Math.max(0, (j.impT - j.recT) / 1000).toFixed(1)} s` : ''}</span>` : ''}${j.err ? `<div class="small">${esc(j.err)}</div>` : ''}</td><td>${acts}</td></tr>`; }).join('');
   $('qPause').checked = !!S.cfg.qPause; if (on && S.cfg.qPause && pend.length) $('pcSt').textContent = `En pausa · ${pend.length} en cola`;
   $('pcJobsT').classList.toggle('hide', !on && !S.jobs.length); document.body.classList.toggle('recv', on && !!S.unsubJobs); }
 const jobOrd = j => (j.orden ?? j.t ?? 0);
@@ -808,14 +808,15 @@ async function pcRecvRun() {
   if (S.jobBusy || !S.cfg.pcRecv || S.cfg.qPause) return; const j = jobPend().filter(x => !S.jobSeen.has(x._id))[0]; if (!j) return;
   S.jobBusy = true; S.jobSeen.add(j._id); const ref = S.app.db.doc(shPath(`/trabajos/${j._id}`));
   try {
-    await ref.set({ ...j, _id: undefined, estado: 'imprimiendo', pc: S.pcName || 'PC' }, { merge: true }).catch(() => { });
+    // Se imprime de una vez; el aviso "imprimiendo" va a la nube en paralelo (antes se esperaba la nube primero)
+    const recT = Date.now(); ref.set({ estado: 'imprimiendo', pc: S.pcName || 'PC', recT }, { merge: true }).catch(() => { });
     let els = null; try { if (j.pcEls) els = typeof j.pcEls === 'string' ? JSON.parse(j.pcEls) : j.pcEls; else if (j.els) els = fromPhone(typeof j.els === 'string' ? JSON.parse(j.els) : j.els); } catch (e) { }
     const items = (j.items || []).flatMap(it => Array.from({ length: Math.max(1, Math.min(500, +it.n || 1)) }, () => ({ c: String(it.c || ''), d: it.d || '', loc: it.loc || '', q: it.q ?? '', by: j.by || '', n: 1, ...(it.noBar ? { qd: '__txt' } : it.bc ? { qd: '__bc:' + it.bc } : els ? { _els: els } : {}) })));
     const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
     if (!list.length) throw new Error('sin etiquetas');
     msg(`Imprimiendo lo que mandó ${j.by || 'un teléfono'} (${list.length})…`);
     const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: `Teléfono: ${j.by || 'sin nombre'}`, by: j.by || '', base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }));
-    await ref.set(r && r.ok ? { estado: 'impreso', impT: Date.now() } : { estado: 'error', err: (r && r.err) || 'no se imprimió' }, { merge: true });
+    await ref.set(r && r.ok ? { estado: 'impreso', impT: Date.now(), recT } : { estado: 'error', err: (r && r.err) || 'no se imprimió', recT }, { merge: true });
   } catch (e) { try { await ref.set({ estado: 'error', err: e.message || String(e) }, { merge: true }); } catch (x) { } }
   S.jobBusy = false; setTimeout(pcRecvRun, 300);
 }

@@ -2876,6 +2876,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.11','Imprimir por la PC es más rápido: la PC imprime apenas recibe el trabajo y el teléfono se entera al instante cuando terminó'],
   ['9.8.10','Impresión personalizada por la PC: el texto solo sale centrado (a lo ancho y a lo alto) y los QR u otros códigos salen como los elegiste'],
   ['9.8.9','Imprimir es mucho más rápido: las copias iguales se mandan una sola vez (la impresora las repite) y cada etiqueta va comprimida, unas 40 veces más liviana. Se nota sobre todo por Bluetooth'],
   ['9.8.8','En Buscar, al tocar un resultado se ve la barra del código, y los botones quedan ordenados (Validar y Copiar a todo el ancho)'],
@@ -3303,13 +3304,17 @@ async function pcSend(items,total){
   const job={id,t:Date.now(),by:$('who').value||'',estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set(job); }catch(e){ status('No se pudo mandar a la PC: '+(e.message||e),'bad'); return false; }
   status(`${total} etiquetas mandadas a la PC. Esperando que las imprima…`,'ok'); prSound('sent'); pcWatch(id,total); return true; }
-async function pcWatch(id,total){ const t0=Date.now(); let last='';
-  while(Date.now()-t0<120000){ await new Promise(r=>setTimeout(r,2500));
-    try{ const sn=await S.db.doc(`${PC_PATH}/trabajos/${id}`).get(); if(!sn.exists) return; const j=sn.data();
-      if(j.estado==='impreso'){ status(`✓ La PC imprimió las ${total} etiquetas.`,'ok'); prSound('done'); return; }
-      if(j.estado==='error'){ status('La PC no pudo imprimir: '+(j.err||'error'),'bad'); prSound('err'); return; }
-      if(j.estado==='imprimiendo'&&last!=='imp'){ last='imp'; status(`La PC está imprimiendo ${total} etiquetas…`,'ok'); } }catch{} }
-  status('La PC no ha respondido. Revisa que el programa esté abierto con “Recibir impresiones de los teléfonos” encendido; se imprimirán cuando se abra.','bad'); }
+// Se entera al instante cuando la PC cambia el estado del trabajo (antes revisaba cada 2.5 s)
+async function pcWatch(id,total){ const t0=Date.now(); let last='', fin=false, un=null;
+  const ver=j=>{ if(fin||!j) return;
+    if(j.estado==='impreso'){ fin=true; status(`✓ La PC imprimió las ${total} etiquetas.`,'ok'); prSound('done'); }
+    else if(j.estado==='error'){ fin=true; status('La PC no pudo imprimir: '+(j.err||'error'),'bad'); prSound('err'); }
+    else if(j.estado==='imprimiendo'&&last!=='imp'){ last='imp'; status(`La PC está imprimiendo ${total} etiquetas…`,'ok'); } };
+  try{ un=S.db.doc(`${PC_PATH}/trabajos/${id}`).onSnapshot(sn=>{ if(sn.exists) ver(sn.data()); },()=>{}); }catch{}
+  while(!fin&&Date.now()-t0<120000){ await new Promise(r=>setTimeout(r,un?6000:2500));   // respaldo por si no llega el aviso
+    try{ const sn=await S.db.doc(`${PC_PATH}/trabajos/${id}`).get(); if(!sn.exists){ fin=true; break; } ver(sn.data()); }catch{} }
+  try{ un&&un(); }catch{}
+  if(!fin) status('La PC no ha respondido. Revisa que el programa esté abierto con “Recibir impresiones de los teléfonos” encendido; se imprimirán cuando se abra.','bad'); }
 // Diseños compartidos entre la PC y los teléfonos
 async function dsShList(){ const box=$('dsShList'); if(!S.db){ box.innerHTML='<p class="small">Sin conexión a la nube.</p>'; return; }
   box.innerHTML='<p class="small">Cargando…</p>';
