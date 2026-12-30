@@ -1226,7 +1226,7 @@ function countReg(row,how,label,opts={}){
   const code=row?row.c:label; const id=(row?'':'NC_')+docId(code);
   const prev=S.cnt.get(id); const add=Math.max(1,+$('nlab').value||1);
   const people={...(prev?.people||{})}; people[who()]=(people[who()]||0)+add;
-  const entry={id,c:String(code),d:row?String(row.d??''):'NO CATALOGADO',q:row?row.q??null:null,st:row?how:'nc',lab:label,qty:(+prev?.qty||0)+add,people,by:who(),t:Date.now(),ty:cType(code)};
+  const entry={id,c:String(code),d:row?String(row.d??''):'NO CATALOGADO',q:row?row.q??null:null,st:row?how:'nc',lab:label,qty:(+prev?.qty||0)+add,people,by:who(),dev:EV.dev,t:Date.now(),ty:cType(code)};
   putCnt(entry);
   if(row && how==='manual' && !opts.r?.fino && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   const total=cntTotal(code); S.lastDone={kind:'cnt',id};
@@ -1243,7 +1243,7 @@ function register(row, how, label, opts={}){
   const id=(row?'':'NC_')+docId(code)+'__'+(E.norm(loc)||'SINUBIC');
   const prev=S.reg.get(id);
   const src=opts.r||S.last;
-  const entry={ id, c:String(code), d:row?String(row.d??''):'NO CATALOGADO', q:row?row.q??null:null, loc, st:row?how:'nc', lab:label, n:Math.max(1,+$('nlab').value||1), t:Date.now(), imp:!!prev?.imp, by:who(), ty:cType(code) };
+  const entry={ id, c:String(code), d:row?String(row.d??''):'NO CATALOGADO', q:row?row.q??null:null, loc, st:row?how:'nc', lab:label, n:Math.max(1,+$('nlab').value||1), t:Date.now(), imp:!!prev?.imp, by:who(), dev:EV.dev, ty:cType(code) };
   if(prev?.impT) entry.impT=prev.impT; if(prev?.ver) { entry.ver=prev.ver; entry.verBy=prev.verBy; }
   if(prev?.rev && prev.st===entry.st) entry.rev=prev.rev;
   if(src?.sym) entry.sym=src.sym;
@@ -1490,7 +1490,7 @@ function regView(){
   const q=E.foldTxt($('regq').value).trim(); const f=$('regf').value, dd=$('regd').value, ww=$('regw').value;
   const yo=staffOn()?normNom(who()):null; // el personal solo ve lo que registró; los supervisores ven todo
   return [...S.reg.values()].sort((a,b)=>b.t-a.t).filter(e=>{
-    if(dd && dayKey(e.t)!==dd) return false; if(yo!==null){ if(normNom(e.by)!==yo) return false; } else if(ww && (e.by||'Sin nombre')!==ww) return false;
+    if(dd && dayKey(e.t)!==dd) return false; if(yo!==null){ if(normNom(e.by)!==yo&&e.dev!==EV.dev) return false; } else if(ww && (e.by||'Sin nombre')!==ww) return false;
     if(f==='pend'){ if(e.imp||e.st==='nc') return false; } else if(f==='nover'){ if(!e.imp||e.ver) return false; } else if(f==='ver'){ if(!e.ver) return false; } else if(f==='manual'){ if(!(e.st==='manual'||e.st==='multi')) return false; } else if(f && e.st!==f) return false;
     return !q || E.foldTxt(`${e.c} ${e.d} ${e.loc} ${e.lab} ${e.by||''} ${e.ty||''}`).includes(q);
   });
@@ -2904,6 +2904,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.26','Registro del personal: también ve lo que registró en ese mismo teléfono aunque cambie de nombre'],
   ['9.8.25','En Registro, el personal solo ve lo que registró; los supervisores ven a todos'],
   ['9.8.24','Todos los listados con páginas (antes se cortaban): registro, por confirmar, pendientes, variaciones, recuento, equipo, búsqueda, bases, usuarios, historial y más'],
   ['9.8.23','Usuarios agrupados por bodega'],
