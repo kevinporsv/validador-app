@@ -45,7 +45,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .side{width:360px;display:flex;flex-direction:column;gap:12px;overflow:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:10px}
 .card.grow{flex:1;min-height:260px}
-.srcs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.srcs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .srcs button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;min-height:58px}
 .srcs button span{font-size:12px;color:var(--mute);font-weight:500}
 .srcs button.on{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);background:#eff6ff}

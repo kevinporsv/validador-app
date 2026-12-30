@@ -54,6 +54,7 @@
       <button type="button" data-src="excel" class="on"><b>Excel o PDF</b><span>Archivo del sistema, Detallado de Área</span></button>
       <button type="button" data-src="manual"><b>Escribir códigos</b><span>Uno por línea</span></button>
       <button type="button" data-src="app"><b>Registros de la app</b><span>Del Validador</span></button>
+      <button type="button" data-src="base"><b>De la base</b><span>Por número de línea</span></button>
       <button type="button" data-src="suelta"><b>Etiqueta suelta</b><span>Texto, QR o imagen</span></button>
     </div>
 
@@ -86,6 +87,11 @@
         <label class="chk"><input type="checkbox" id="aNoImp" checked> Solo las que no se han impreso</label>
         <button type="button" id="aLoad">Actualizar</button>
       </div>
+    </div>
+
+    <div class="card src hide" id="s-base">
+      <div class="row" style="align-items:flex-end"><label>Desde la línea <input type="number" id="bxFrom" min="1" placeholder="1" style="width:100px"></label><label>hasta la línea <input type="number" id="bxTo" min="1" style="width:100px"></label><label class="chk"><input type="checkbox" id="bxStock"> Solo con existencia</label></div>
+      <p class="muted small" id="bxInfo" style="margin:4px 0 0"></p>
     </div>
 
     <div class="card src hide" id="s-suelta">

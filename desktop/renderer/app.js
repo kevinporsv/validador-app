@@ -439,7 +439,7 @@ async function printList(list, { onDone, label, base, by } = {}) {
   if (c.con === 'pdf' && S.pdfBuf && S.pdfBuf.length) await pdfPrueba(S.pdfBuf.join(''), c);
   return { ok, err, sent: done };
 }
-const srcLabel = () => S.src === 'excel' ? (S.xls ? S.xls.name : 'Excel') : S.src === 'manual' ? 'Códigos escritos' : S.src === 'app' ? 'Registros de la app' : S.src === 'hist' ? 'Reimpresión' : 'Etiqueta suelta';
+const srcLabel = () => S.src === 'excel' ? (S.xls ? S.xls.name : 'Excel') : S.src === 'manual' ? 'Códigos escritos' : S.src === 'app' ? 'Registros de la app' : S.src === 'hist' ? 'Reimpresión' : S.src === 'base' ? `Base (líneas ${S.bx ? S.bx.a + '–' + S.bx.b : ''})` : 'Etiqueta suelta';
 async function askBefore(list) {
   const fields = [...new Set([...new Set(list.map(designFor))].flatMap(d => d ? askFields(d) : []))];
   const vals = { ...(S.askVals || {}) };
@@ -663,6 +663,20 @@ function buildManual() {
   setItems(list);
 }
 let manT; $('manTxt').oninput = () => { clearTimeout(manT); manT = setTimeout(buildManual, 300); };
+
+// ---------------- fuente: códigos de la base, por número de línea ----------------
+const BX_MAX = 5000;
+function buildBase() {
+  const all = [...S.base.values()].filter(v => v._src !== 'xls'), tot = all.length;
+  const a = Math.max(1, parseInt($('bxFrom').value, 10) || 1), b0 = parseInt($('bxTo').value, 10), b = Math.min(tot, b0 > 0 ? b0 : tot);
+  if (!tot) { S.bx = null; $('bxInfo').textContent = 'Elige arriba un inventario con base.'; setItems([]); return; }
+  let rows = []; for (let i = a - 1; i < b; i++) { const v = all[i]; if ($('bxStock').checked && !(+v.q > 0)) continue; rows.push({ c: v.c, d: v.d || '', q: '', n: 1, ln: i + 1 }); }
+  const corto = rows.length > BX_MAX; if (corto) rows = rows.slice(0, BX_MAX);
+  S.bx = { a, b: corto ? rows[rows.length - 1].ln : b };
+  $('bxInfo').textContent = a > b ? `La base tiene ${tot.toLocaleString('es')} líneas.` : `Líneas ${a.toLocaleString('es')} a ${S.bx.b.toLocaleString('es')} de ${tot.toLocaleString('es')}${corto ? ` · máximo ${BX_MAX.toLocaleString('es')} códigos a la vez` : ''}.`;
+  setItems(rows);
+}
+let bxT; $('bxFrom').oninput = $('bxTo').oninput = () => { clearTimeout(bxT); bxT = setTimeout(buildBase, 300); }; $('bxStock').onchange = buildBase;
 
 // ---------------- fuente: etiqueta suelta ----------------
 function buildSuelta() {
@@ -951,7 +965,7 @@ async function baseSelect(v, bod) {
       const bn = (bodegasOf(meta).find(x => (x.pre || '_') === S.cfg.baseBod) || {}).b || ''; S.cfg.aBod = bn; }
     S.base = new Map([...m, ...keep]); msg(v ? `✓ Base lista: ${m.size.toLocaleString('es')} códigos.` : 'Sin base: las descripciones no se completan.', v ? 'ok' : '');
   } catch (e) { msg('No se pudo cargar la base: ' + (e.message || e), 'bad'); }
-  baseUI(); if (S.src === 'manual') buildManual(); else if (S.src === 'app' && v.startsWith('inv:') && S.app.regFor !== v.slice(4)) appLoad(); else if (S.src === 'app' && S.app.reg.length) { $('aBod').value = S.cfg.aBod || ''; appFilter(); } else refreshTotals();
+  baseUI(); if (S.src === 'manual') buildManual(); else if (S.src === 'base') buildBase(); else if (S.src === 'app' && v.startsWith('inv:') && S.app.regFor !== v.slice(4)) appLoad(); else if (S.src === 'app' && S.app.reg.length) { $('aBod').value = S.cfg.aBod || ''; appFilter(); } else refreshTotals();
 }
 $('bSel').onchange = () => baseSelect($('bSel').value, ''); $('bBod').onchange = () => baseSelect(S.cfg.baseSel || '', $('bBod').value);
 $('bFileBtn').onclick = () => $('bFile').click();
@@ -1184,7 +1198,7 @@ function showTab(t, vista) { if (!/…$/.test($('msg').textContent)) $('msg').cl
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
 function setSrc(s) { S.src = s; try { sortUI(); } catch (e) { } document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
-  if (s === 'excel') S.xls ? buildXls() : setItems([]); if (s === 'manual') buildManual(); if (s === 'suelta') buildSuelta(); if (s === 'app') S.app.reg.length ? appFilter() : (S.app.db ? appLoad() : (setItems([]), msg('Conecta con la app en la pestaña “Conexión con la app”.'))); }
+  if (s === 'excel') S.xls ? buildXls() : setItems([]); if (s === 'manual') buildManual(); if (s === 'suelta') buildSuelta(); if (s === 'base') buildBase(); if (s === 'app') S.app.reg.length ? appFilter() : (S.app.db ? appLoad() : (setItems([]), msg('Conecta con la app en la pestaña “Conexión con la app”.'))); }
 document.querySelectorAll('.srcs button').forEach(b => b.onclick = () => { setSrc(b.dataset.src); try { listUI(); } catch (e) { } });
 function fillDesignSel() { const o = S.designs.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(''); $('pDis').innerHTML = o; $('pDis').value = S.cfg.dis; $('dSel').innerHTML = o; $('dSel').value = S.edit; }
 $('pDis').onchange = () => { S.cfg.dis = $('pDis').value; S.edit = S.cfg.dis; save(); refreshTotals(); };
