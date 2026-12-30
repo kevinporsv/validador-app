@@ -708,7 +708,7 @@ async function fbConnect() {
     S.app.invs = snap.docs.map(d => ({ id: d.id, ...dec(d.data()) })).sort((a, b) => (b.creado || 0) - (a.creado || 0));
     $('aInv').innerHTML = S.app.invs.length ? S.app.invs.map(i => `<option value="${esc(i.id)}">${esc(i.nombre || i.id)}</option>`).join('') : '<option value="">No hay inventarios (revisa el código de equipo)</option>';
     st.textContent = `✓ Conectado · ${S.app.invs.length} inventarios`; st.style.color = 'var(--ok)';
-    shList(); histSync(); try { evStart(); } catch (e) { } try { evWatchSesPc(); } catch (e) { }
+    shList(); histSync(); setTimeout(() => presUpPc(true), 3000); try { evStart(); } catch (e) { } try { evWatchSesPc(); } catch (e) { }
     const keep = S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.invs.some(i => i.id === S.cfg.baseSel.slice(4));
     // Sin base elegida (o ya no existe): la misma que tiene abierta Validar; si no hay, la primera
     let mv = ''; try { mv = JSON.parse(localStorage.getItem('curInv') || '""'); } catch (e) { }
@@ -951,7 +951,7 @@ async function baseSelect(v, bod) {
   S.cfg.baseSel = v; S.cfg.baseBod = bod ?? S.cfg.baseBod ?? ''; save();
   // Un solo inventario para todo: Validar (la app incrustada) usa el mismo
   if (v.startsWith('inv:')) { const id = v.slice(4); try { localStorage.setItem('curInv', JSON.stringify(id)); } catch (e) { } try { if ($('movilF').src) $('movilF').contentWindow.postMessage({ app: 'programa', tipo: 'inv', id }, '*'); } catch (e) { } }
-  try { $('baseBox').open = false; } catch (e) { }
+  try { $('baseBox').open = false; } catch (e) { } setTimeout(() => presUpPc(true), 1500);
   const keep = new Map([...S.base].filter(([, x]) => x._src === 'xls')); const m = new Map();
   try {
     if (v === 'xls' && S.baseLocal) for (const [k, x] of S.baseLocal.map) m.set(k, x);
@@ -1047,7 +1047,7 @@ $('sesSwitch2').onclick = () => lgShow();
 $('lgWhoLast').onclick = () => { $('lgWho').value = String(S.cfg.who || '').trim(); $('lgWhoLast').classList.add('hide'); };
 // Quién usa la PC: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth. Lo ya registrado se queda como estaba.
 async function setWhoPc(force) { for (let i = 0; i < 20; i++) { const v = String(await ask(force ? '¿Quién usa esta PC? Escribe tu nombre: queda en todo lo que imprimas y guardes.' : 'Nombre de quien va a usar la PC. Lo ya registrado se queda con el nombre que tenía.', '') || '').trim().slice(0, 60);
-    if (v) { S.cfg.who = v; save(true); movilSesion(); try { if ($('movilF').src) $('movilF').contentWindow.postMessage({ app: 'programa', tipo: 'persona', who: v }, '*'); } catch (e) { } sesRender(); msg(`Ahora se registra como ${v}.`, 'ok'); return v; }
+    if (v) { S.cfg.who = v; save(true); presUpPc(true); movilSesion(); try { if ($('movilF').src) $('movilF').contentWindow.postMessage({ app: 'programa', tipo: 'persona', who: v }, '*'); } catch (e) { } sesRender(); msg(`Ahora se registra como ${v}.`, 'ok'); return v; }
     if (!force) return null; } return null; }
 $('sesWhoPc').onclick = () => { $('sesBox').open = false; setWhoPc(false); };
 // ---------------- corregir los datos del evento (designator y tienda, o la llave Auth + CCode) ----------------
@@ -1124,6 +1124,24 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMenus(
 document.querySelectorAll('details.ses').forEach(d => d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('details.ses[open]').forEach(o => { if (o !== d) o.open = false; }); }));
 
 
+// ---------------- usuarios: quién usa cada equipo y qué inventario tiene abierto ----------------
+const usrPath = (p = '') => invPath('/_pc/usuarios' + p);
+let presPcT = 0; async function presUpPc(force) { if (!S.app.db) return; const now = Date.now(); if (!force && now - presPcT < 60000) return; presPcT = now;
+  const v = S.cfg.baseSel || '', id = v.startsWith('inv:') ? v.slice(4) : '', meta = (S.app.invs || []).find(i => i.id === id);
+  try { await S.app.db.doc(usrPath('/' + evDev())).set({ dev: evDev(), tipo: 'PC', who: S.cfg.who || '', equipo: S.pcName || '', inv: id, invN: meta ? (meta.nombre || meta.id) : (v === 'xls' && S.baseLocal ? 'Excel: ' + S.baseLocal.name : ''), t: now }); } catch (e) { } }
+setInterval(() => presUpPc(), 180000);
+const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+async function renderUsr() { const tb = $('uTbl').tBodies[0];
+  if (!S.app.db) { tb.innerHTML = '<tr><td colspan="4" class="muted">Inicia sesión del evento para ver los usuarios.</td></tr>'; $('uSum').textContent = ''; return; }
+  try { const sn = await S.app.db.collection(usrPath()).get(); S.usr = sn.docs.map(d => d.data()); } catch (e) { $('uSum').textContent = 'No se pudo cargar: ' + (e.message || e); return; }
+  const ACT = 10 * 60000, now = Date.now(), all = (S.usr || []).sort((a, b) => (b.t || 0) - (a.t || 0)), act = all.filter(u => now - (u.t || 0) < ACT);
+  const rows = $('uAll').checked ? all : act, porInv = {}; for (const u of act) { const k = u.invN || 'Sin inventario'; porInv[k] = (porInv[k] || 0) + 1; }
+  $('uSum').textContent = act.length ? `${act.length} ${act.length === 1 ? 'equipo activo' : 'equipos activos'} · ` + Object.entries(porInv).map(([k, n]) => `${k}: ${n}`).join(' · ') : 'Ningún equipo activo en los últimos 10 minutos.';
+  tb.innerHTML = rows.map(u => { const on = now - (u.t || 0) < ACT, yo = u.dev === evDev();
+    return `<tr${on ? '' : ' style="opacity:.55"'}><td><b>${esc(u.who || 'Sin nombre')}</b>${yo ? ' <span class="small muted">(esta PC)</span>' : ''}</td><td>${esc(u.tipo === 'PC' ? 'PC' + (u.equipo ? ' · ' + u.equipo : '') : 'Teléfono')}</td><td>${u.invN ? esc(u.invN) : '<span class="muted">Sin inventario</span>'}</td><td style="color:${on ? 'var(--ok)' : 'var(--mute)'}">${on ? '● ' : ''}${esc(hace(u.t || 0))}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">${all.length ? 'No hay equipos activos. Marca “Ver también los inactivos”.' : 'Aún no hay equipos. Aparecen cuando abren la app con la sesión del evento.'}</td></tr>`; }
+$('uRef').onclick = () => { presUpPc(true); renderUsr(); }; $('uAll').onchange = renderUsr;
+setInterval(() => { if (!$('t-usuarios').classList.contains('hide')) renderUsr(); }, 30000);
+
 // ---------------- historial compartido (la PC lo guarda en la sesión; el teléfono y otras PC lo ven) ----------------
 const histPath = (p = '') => invPath('/_pc/historial' + p);
 function histDoc(j) { const items = JSON.stringify(j.items || []), els = j.els ? JSON.stringify(j.els) : null; const big = items.length + (els ? els.length : 0) > 800000;
@@ -1199,7 +1217,7 @@ async function pdfPrueba(zpl, c) {
 
 // ---------------- pestañas y fuentes ----------------
 function showTab(t, vista) { if (!/…$/.test($('msg').textContent)) $('msg').classList.remove('on'); if (t === 'movil') { vista = vista || S.vista || 'validar'; S.vista = vista; } document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t && (!b.dataset.vista || b.dataset.vista === vista))); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : ''; document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
-  if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') { if (!S.dTabOn) { S.dBase = {}; try { lastSnap = snapOf(); } catch (e) { } } dDraw(); } S.dTabOn = t === 'diseno'; if (t === 'historial') renderHist(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
+  if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') { if (!S.dTabOn) { S.dBase = {}; try { lastSnap = snapOf(); } catch (e) { } } dDraw(); } S.dTabOn = t === 'diseno'; if (t === 'historial') renderHist(); if (t === 'usuarios') renderUsr(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
 function setSrc(s) { S.src = s; try { sortUI(); } catch (e) { } document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));

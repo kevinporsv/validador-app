@@ -20,6 +20,7 @@
     <button type="button" role="tab" data-tab="movil" data-vista="bases"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Bases</span></button>
     <button type="button" role="tab" data-tab="movil" data-vista="reglas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg><span>Reglas</span></button>
     <button type="button" role="tab" data-tab="movil" data-vista="mas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Más opciones</span></button>
+    <button type="button" role="tab" data-tab="usuarios"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 13.8c2.1.8 3.5 2.9 3.5 5.2"/></svg><span>Usuarios</span></button>
     <span class="nh">Etiquetas</span>
     <button type="button" role="tab" data-tab="imprimir" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><path d="M8 14h8v7H8z"/></svg><span>Imprimir</span></button>
     <button type="button" role="tab" data-tab="diseno"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span>Diseño</span></button>
@@ -197,6 +198,13 @@
 </main>
 
 <!-- ================= HISTORIAL ================= -->
+<main id="t-usuarios" class="tab hide">
+  <section class="col">
+    <div class="card"><div class="row between"><h2 style="margin:0">Usuarios del evento</h2><div class="row"><label class="chk"><input type="checkbox" id="uAll"> Ver también los inactivos</label><button type="button" id="uRef">Actualizar</button></div></div>
+      <p class="small" id="uSum" style="margin:0"></p></div>
+    <div class="card grow"><div class="tblwrap"><table id="uTbl"><thead><tr><th>Persona</th><th>Equipo</th><th>Inventario (base)</th><th>Última vez</th></tr></thead><tbody></tbody></table></div></div>
+  </section>
+</main>
 <main id="t-historial" class="tab hide">
   <section class="col">
     <div class="card"><div class="row between"><h2 style="margin:0">Historial de impresiones</h2><div class="row"><input type="search" id="hq" placeholder="Buscar código o archivo" style="width:240px"><button type="button" id="hClear">Borrar historial</button></div></div>

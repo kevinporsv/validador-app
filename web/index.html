@@ -1081,7 +1081,7 @@ async function listInvs(){
 
 async function selectInv(id){
   const meta=S.invs.find(i=>i.id===id); if(!meta) return;
-  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); if(EN_PC) try{ parent.postMessage({app:'movil',tipo:'inv',id},'*'); }catch{} try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
+  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); setTimeout(()=>presUp(true),0); if(EN_PC) try{ parent.postMessage({app:'movil',tipo:'inv',id},'*'); }catch{} try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
   S.metaLoaded=JSON.stringify([meta.creado,meta.stockCreado||0]);
   let rows=null; const ck='rows:'+id+':'+meta.creado;
   rows=await IDB.get(ck);
@@ -1649,7 +1649,7 @@ window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',
   else { const e=S.reg.get(L.id); if(!e) return; const n=Math.max(1,(e.n||1)+d); if(n===(e.n||1)) return;
     putReg({...e,n,imp:d>0?false:e.imp,edBy:who(),edT:Date.now()}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
 $('verify').onchange=()=>{ setVerifyUI(); $('result').innerHTML=''; focusQ(); };
-$('who').value=lsGet('who',''); $('who').onchange=()=>lsSet('who',$('who').value.trim());
+$('who').value=lsGet('who',''); $('who').onchange=()=>{ lsSet('who',$('who').value.trim()); presUp(true); };
 // El nombre ya se pone al iniciar sesión: aquí solo se pide si falta
 $('whoRow').classList.toggle('hide',!!lsGet('who','')); $('who').addEventListener('change',()=>{ if($('who').value.trim()) setTimeout(()=>$('whoRow').classList.add('hide'),1500); });
 // Enter en el código (o en ubicación/etiquetas) valida de una vez: la ubicación y la cantidad se usan solo si se escribieron
@@ -2633,7 +2633,19 @@ async function checkPrinted(n){
 $('prState')?.addEventListener('click',async()=>{ $('prMsg').textContent='Consultando la impresora…'; const s=await printerStatus(); if(!s) return $('prMsg').textContent='Solo disponible por red.';
   if(s.err) return $('prMsg').textContent='No contestó: '+s.err; const p=psText(s); $('prMsg').textContent=p.length?'⚠ '+p.join(', '):`✓ Lista${s.queue||s.left?` · faltan ${Math.max(s.queue,s.left)} por imprimir`:''}`; });
 window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window.__pr[id]; f(r); } };
-async function printItems(items){
+// Lo impreso directo desde el teléfono (Bluetooth o red) queda en el mismo historial del evento que ve la PC
+// Usuarios: cada teléfono deja quién lo usa y qué inventario tiene abierto (lo ve la PC en “Usuarios”)
+let presT=0; async function presUp(force){ if(EN_PC||!S.db) return; const now=Date.now(); if(!force&&now-presT<60000) return; presT=now;
+  try{ await withTimeout(S.db.doc(`${PC_PATH}/usuarios/${EV.dev}`).set({dev:EV.dev,tipo:'Teléfono',who:String(lsGet('who','')||'').trim(),inv:S.cur||'',invN:(S.meta&&S.meta.nombre)||'',t:now}),15000,'tiempo'); }catch{} }
+setInterval(()=>{ if(document.visibilityState==='visible') presUp(); },180000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') presUp(); });
+async function phHistLog(items,total,c,ok,err){ if(EN_PC||!S.db) return; try{
+  const m=new Map(); for(const it of items){ const qd=it.noBar?'__txt':it.bc?'__bc:'+it.bc:'', k=[it.img?'IMAGEN':it.c,it.d||'',it.loc||'',qd].join('\u0001'), n=Math.max(1,+it.n||1), v=m.get(k);
+    if(v) v.n+=n; else m.set(k,{c:it.img?'IMAGEN':String(it.c),d:it.d||'',loc:it.loc||'',q:'',sku:'',by:'',qd,img:'',serie:'',n}); }
+  const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), b=phBase(), its=JSON.stringify([...m.values()]), big=its.length>800000;
+  const d={id,t:Date.now(),src:'Teléfono (impresora directa)',dis:'',base:b.base,baseN:b.baseN,total,sent:ok?total:0,ok:!!ok,err:err||'',size:`${c.w}×${c.h}`,pc:'Teléfono',by:who(),items:big?'[]':its,els:null,ask:null,corto:big};
+  await withTimeout(S.db.doc(`${PC_PATH}/historial/${id}`).set(d),15000,'tiempo'); S.phHist=[d,...(S.phHist||[])].slice(0,100); try{ phRender(); }catch{} }catch{} }
+async function printItems(items,opt={}){
   if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
   const c=prCfg(), total=items.reduce((a,b)=>a+Math.max(1,b.n||1),0);
   if(c.conn==='pc') return pcSend(items,total);
@@ -2642,8 +2654,8 @@ async function printItems(items){
   const data=buildPrint(items,c);
   status(`Enviando ${total} etiquetas a la impresora…`);
   const r=await sendPrint(data);
-  if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora…`,'ok'); prSound('sent'); checkPrinted(total); return true; }
-  status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); prSound('err'); return false;
+  if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora…`,'ok'); prSound('sent'); checkPrinted(total); if(!opt.prueba) phHistLog(items,total,c,true); return true; }
+  status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); prSound('err'); if(!opt.prueba) phHistLog(items,total,c,false,String(r).replace(/^ERROR:?/,'').trim()); return false;
 }
 $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x=>x.id)); const list=printList().filter(e=>!inQ.has(e.id)); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
   printNow(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1,id:e.id}))); };
@@ -2750,7 +2762,7 @@ async function prRaw(z,ok){ const c=prCfg(); if(c.lang!=='zpl') return status('E
 $('prXCal').onclick=()=>{ $('prSave').click(); const c=prCfg(); prRaw((c.xMN?`^XA^MN${c.xMN}^XZ`:'')+'~JC','Calibrando: la impresora va a sacar algunas etiquetas en blanco.'); };
 $('prXCfg').onclick=()=>prRaw('~WC','Imprimiendo la configuración de la impresora.');
 $('prXFeed').onclick=()=>{ const c=prCfg(); prRaw(`^XA^LL${Math.round(c.h*c.dpi/25.4)}^FS^XZ`,'Avanzó una etiqueta.'); };
-$('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const ok=await printItems([{c:'17700M67P00',d:'ETIQUETA DE PRUEBA',loc:'A01A0001',n:Math.max(1,+prCfg().across||1)}]); $('prMsg').textContent=ok?'Prueba enviada. Si sale cortada, ajusta ancho, alto y resolución.':'No llegó a la impresora: revisa IP, puerto, que esté encendida y en la misma red.'; };
+$('prTest').onclick=async()=>{ $('prSave').click(); if(!prReady()) return; const ok=await printItems([{c:'17700M67P00',d:'ETIQUETA DE PRUEBA',loc:'A01A0001',n:Math.max(1,+prCfg().across||1)}],{prueba:true}); $('prMsg').textContent=ok?'Prueba enviada. Si sale cortada, ajusta ancho, alto y resolución.':'No llegó a la impresora: revisa IP, puerto, que esté encendida y en la misma red.'; };
 
 /* ---------- PIN del encargado ---------- */
 async function sha(t){ const raw='validador:'+t; try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }catch{ let h=5381; for(const ch of raw) h=((h*33)^ch.charCodeAt(0))>>>0; return 'd'+h.toString(16); } }
@@ -2874,6 +2886,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.14','Lo que se imprime directo desde el teléfono queda en el historial del evento; la PC ve qué usuario tiene qué inventario'],
   ['9.8.13','En la PC, Validar ya no muestra su propio selector de inventario: se usa el de arriba'],
   ['9.8.12','En la PC el inventario se elige una sola vez, arriba, y es el mismo para Validar, Buscar e Imprimir'],
   ['9.8.11','Imprimir por la PC es más rápido: la PC imprime apenas recibe el trabajo y el teléfono se entera al instante cuando terminó'],
@@ -3423,7 +3436,7 @@ $('sesSwitch').onclick=()=>{ sesCloseSheet(); lgShow(); };
 $('lgWhoLast').onclick=()=>{ $('lgWho').value=String(lsGet('who','')||'').trim(); $('lgWhoLast').classList.add('hide'); };
 // Quién usa el teléfono: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth.
 // Lo ya registrado se queda con el nombre que tenía.
-function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
+function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); setTimeout(()=>presUp(true),0); $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
   if(EN_PC) try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:v}},'*'); }catch{} }
 async function askWho(force){ for(let i=0;i<20;i++){ const v=(await askText(force?'¿Quién usa este teléfono?':'Cambiar de persona',force?'Escribe tu nombre. Queda en todo lo que registres, cuentes e imprimas.':'Escribe el nombre de quien va a usar el teléfono. Lo ya registrado se queda con el nombre que tenía.',force?'':'',true)||'').trim(); if(v){ setWho(v); status(`Ahora se registra como ${v}.`,'ok'); return v; } if(!force) return null; } return null; }
 $('sesWho').onclick=()=>{ sesCloseSheet(); askWho(false); };
@@ -3557,7 +3570,7 @@ status('Conectando…');
   if(!window.TEAM){ status(''); return; } // sin sesión la app no abre ningún inventario: primero se inicia sesión
   const c=window.claude;
   const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
-  S.db=db; S.dl=dl; S.sample=sm;
+  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000);
   $('btnPhotoPiece').classList.toggle('hide',!sm);
   if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
   $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;
