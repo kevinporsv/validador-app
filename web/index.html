@@ -551,6 +551,12 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <div class="row"><button type="button" id="sndTest">Probar sonidos</button></div>
   </div>
   <div class="card">
+    <h3 style="font-size:20px">Usuarios</h3>
+    <p class="small" id="usrSum" style="margin:0"></p>
+    <div id="usrList"></div>
+    <div class="row"><button type="button" id="usrRef">Actualizar</button></div>
+  </div>
+  <div class="card">
     <h3 style="font-size:20px">Respaldo de configuración</h3>
     <p class="small" style="margin:0">Guarda en un archivo las reglas y equivalencias del inventario abierto, las áreas por persona, el diseño de etiqueta, la impresora directa y los ajustes de este teléfono. Sirve para llevarlos a otro evento u otro teléfono, o recuperarlos si algo se borra. No guarda la sesión ni la clave.</p>
     <div class="row"><button type="button" class="pri" id="cfgExp">Exportar configuración</button><button type="button" id="cfgImpB">Importar…</button><input type="file" id="cfgImp" accept=".json,application/json" class="hide"></div>
@@ -697,7 +703,7 @@ h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spac
 button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:var(--blue);border-color:var(--blue);color:#fff}
 h2{overflow-wrap:anywhere}
 html.staff .scanCard>:not(h3):not(#fineBox){display:none!important}
-html.staff #masMenu a[href='#mas/pin'],html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
+html.staff #masMenu a[href='#mas/pin'],html.staff #masMenu a[href='#mas/users'],html.en-pc #masMenu a[href='#mas/users'],html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
 /* Filas que solo tienen botones: columnas iguales (no quedan escalonados ni de anchos distintos) */
 html:not(.en-pc) .row.btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--bw,150px),100%),1fr));gap:8px}
 html:not(.en-pc) .row.btnrow>button{width:100%;min-width:0;padding-block:8px;line-height:1.3;overflow-wrap:break-word}
@@ -2888,6 +2894,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.22','Más › Usuarios (solo supervisores): quién usa cada equipo, qué base tiene y cambiarle la base'],
   ['9.8.21','Las actualizaciones se instalan solas en todos los equipos; Usuarios muestra la versión de cada teléfono'],
   ['9.8.20','Escaneo, pistola y sonido: el personal solo puede descargar el lector de texto; lo demás es para supervisores'],
   ['9.8.18','La calibración de la impresora es igual en todos los equipos: si se cambia en uno, cambia en todos. La conexión y la base siguen siendo de cada equipo'],
@@ -3219,7 +3226,7 @@ function supWatch(){ if(EN_PC||!S.db||supUnsub) return; const ref=S.db.doc(`${PC
   supUnsub=true; const poll=async()=>{ try{ supSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },60000); }
 function soloApply(){ document.documentElement.classList.toggle('solo',soloOn()); document.documentElement.classList.toggle('staff',staffOn()); $('soloVal').checked=lsGet('soloVal',false); }
 function soloGuard(){ if(!soloOn()) return false; const [h,sub]=location.hash.slice(1).split('/');
-  if(['bases','reglas','reportes'].includes(h)||(h==='mas'&&(SOLO_OFF_MAS.includes(sub)||(staffOn()&&sub==='pin')))){ status(staffOn()?'Esta opción es solo para supervisores. Se eligen en la PC, en Usuarios.':'Bloqueado en modo solo validar. El encargado lo quita en Más › PIN del encargado.','bad'); location.hash='#validar'; return true; } return false; }
+  if(['bases','reglas','reportes'].includes(h)||(h==='mas'&&(SOLO_OFF_MAS.includes(sub)||(staffOn()&&(sub==='pin'||sub==='users'))))){ status(staffOn()?'Esta opción es solo para supervisores. Se eligen en la PC, en Usuarios.':'Bloqueado en modo solo validar. El encargado lo quita en Más › PIN del encargado.','bad'); location.hash='#validar'; return true; } return false; }
 $('soloVal').onchange=async()=>{ const on=$('soloVal').checked; if(!on&&!await needPin()){ $('soloVal').checked=true; return; } lsSet('soloVal',on); soloApply(); status(on?'Modo solo validar activado en este teléfono.':'Modo solo validar desactivado.','ok'); setupMas&&setupMas(); };
 addEventListener('hashchange',soloGuard);
 const MAS_SEC=[
@@ -3237,6 +3244,7 @@ const MAS_SEC=[
   ['Equipo y seguridad',[
     ['team','Acceso al inventario','Código del inventario y clave de 6 dígitos','<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 11a3 3 0 1 0 0-6M21 20c0-2.6-1.6-4.8-4-5.6"/>'],
     ['sync','Sincronizar entre teléfonos','Registros, diseño y ajustes del evento','<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>'],
+    ['users','Usuarios','Quién usa cada equipo y qué base tiene','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 13.8c2.1.8 3.5 2.9 3.5 5.2"/>'],
     ['pin','PIN del encargado','Protege confirmar, quitar y borrar','<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>']]],
   ['Ajustes',[
     ['scan','Escaneo, pistola y sonido','Filtro de lecturas, escaneo continuo, pistola, sonido','<path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/>'],
@@ -3259,7 +3267,7 @@ window.__sysTheme=()=>{ if(THEME==='auto') applyTheme(); };
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',window.__sysTheme); }catch{}
 for(const b of $('themeSeg').children) b.onclick=()=>{ THEME=b.dataset.t; lsSet('tema',THEME); applyTheme(); };
 applyTheme();
-const MAS_H3={'Apariencia':'look','Respaldo de configuración':'backup','Escaneo, pistola y sonido':'scan','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const MAS_H3={'Usuarios':'users','Apariencia':'look','Respaldo de configuración':'backup','Escaneo, pistola y sonido':'scan','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');
@@ -3502,6 +3510,22 @@ $('phList').onclick=async e=>{ const a=e.target.closest('[data-phall]'); if(a){ 
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set({id,t:Date.now(),by:$('who').value||lsGet('who','')||'',estado:'pendiente',items:it.map(o=>({c:String(o.c||''),d:o.d||'',loc:o.loc||'',q:o.q??'',n:Math.max(1,+o.n||1)})),pcEls:j.els||null,de:'historial',base:j.base||'',baseN:j.baseN||''}); status(`${total} etiquetas mandadas a la PC.`,'ok'); pcWatch(id,total); }
   catch(err){ status('No se pudo mandar: '+(err.message||err),'bad'); } };
 window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/phist'&&!S.phHist.length) phLoad(); });
+// Usuarios (solo supervisores): quién usa cada equipo, qué base tiene y desde cuándo
+const haceT=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`; };
+async function usrLoad(){ if(!S.db){ $('usrSum').textContent='Sin conexión a la nube.'; return; } $('usrSum').textContent='Cargando…';
+  let us=[]; try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),12000,'tiempo'); us=sn.docs.map(d=>d.data()); }catch(e){ $('usrSum').textContent='No se pudo cargar: '+(e.message||e); return; }
+  const now=Date.now(), ACT=10*60000; us=us.filter(u=>now-(u.t||0)<7*864e5).sort((a,b)=>(b.t||0)-(a.t||0)); const act=us.filter(u=>now-(u.t||0)<ACT), varias=(S.invs||[]).length>1, sup=lsGet('supList',[])||[];
+  const por={}; for(const u of act){ const k=u.invN||'Sin inventario'; por[k]=(por[k]||0)+1; }
+  $('usrSum').textContent=act.length?`${act.length} ${act.length===1?'equipo activo':'equipos activos'} · `+Object.entries(por).map(([k,n])=>`${k}: ${n}`).join(' · '):'Ningún equipo activo en los últimos 10 minutos.';
+  $('usrList').innerHTML=us.map(u=>{ const on=now-(u.t||0)<ACT, yo=u.dev===EV.dev, esS=sup.includes(normNom(u.who));
+    return `<div class="card" style="padding:10px 12px;margin:8px 0;${on?'':'opacity:.6'}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(u.who||'Sin nombre')}</b>${yo?' <span class="small">(este teléfono)</span>':''}${esS?' <span class="small">· supervisor</span>':''}<div class="small">${u.tipo==='PC'?'PC'+(u.equipo?' · '+esc(u.equipo):''):'Teléfono'}${u.ver?' · versión '+esc(u.ver):''}</div></div><span class="small" style="color:${on?'var(--ok)':'var(--mute)'}">${on?'● '+haceT(u.t||0):'Inactivo · '+haceT(u.t||0)}</span></div>
+      ${u.tipo!=='PC'&&!yo&&varias?`<label class="small" style="display:block;margin-top:6px">Inventario<select data-uinv="${esc(u.dev)}" data-who="${esc(u.who||'')}">${u.inv?'':'<option value="">Sin inventario</option>'}${S.invs.map(i=>`<option value="${esc(i.id)}"${i.id===u.inv?' selected':''}>${esc(i.nombre||i.id)}</option>`).join('')}</select></label>`:`<div class="small" style="margin-top:4px">Inventario: <b>${esc(u.invN||'Sin inventario')}</b></div>`}</div>`; }).join('')||'<p class="small">Aún no hay equipos.</p>'; }
+$('usrRef').onclick=usrLoad;
+$('usrList').addEventListener('change',async e=>{ const sel=e.target.closest('[data-uinv]'); if(!sel) return; const id=sel.value, meta=(S.invs||[]).find(i=>i.id===id); if(!id||!meta) return;
+  if(!await ask(`¿Cambiar a ${sel.dataset.who||'ese teléfono'} al inventario “${meta.nombre||id}”?`)) return usrLoad();
+  try{ await withTimeout(S.db.doc(`${PC_PATH}/cfg/cambio_${sel.dataset.uinv}`).set({id,nombre:meta.nombre||id,por:who(),t:Date.now()}),15000,'tiempo'); status(`✓ Enviado: ${sel.dataset.who||'ese teléfono'} pasa a “${meta.nombre||id}” en cuanto tenga la app abierta.`,'ok'); }catch(err){ status('No se pudo enviar: '+(err.message||err),'bad'); } });
+window.addEventListener('hashchange',()=>{ if(location.hash==='#mas/users') usrLoad(); });
+let usrTm=setInterval(()=>{ if(location.hash==='#mas/users'&&document.visibilityState==='visible') usrLoad(); },30000);
 if(EN_PC){ $('phCard').classList.add('hide'); const o=document.querySelector('#prConn option[value="pc"]'); if(o) o.textContent='Esta PC (la impresora de Validador Etiquetas)'; document.documentElement.classList.add('en-pc'); }
 $('status').addEventListener('click',()=>$('status').classList.remove('on'));
 
