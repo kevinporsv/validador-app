@@ -1,6 +1,6 @@
 {
-  "versionCode": 128,
-  "versionName": "9.8.13",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.13/validador.apk",
-  "notas": "App 9.8.13 y PC 2.5.25: un solo selector de inventario (arriba); sin subir base desde ahí"
+  "versionCode": 129,
+  "versionName": "9.8.14",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.14/validador.apk",
+  "notas": "App 9.8.14 y PC 2.5.28: historial de impresión directa del teléfono; apartado Usuarios"
 }
