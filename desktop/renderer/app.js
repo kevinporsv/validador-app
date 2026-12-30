@@ -1116,7 +1116,12 @@ function evWatchSesPc() { if (S.sesUnsub) S.sesUnsub.forEach(f => f()); S.sesUns
     try { evStop(); appUnwatch(); } catch (e) { } S.cfg.lastTeam = d.a || S.cfg.lastTeam; S.cfg.team = ''; S.cfg.baseSel = ''; S.cfg.movidoMsg = t; save(true); if (S.unsubJobs) { S.unsubJobs(); S.unsubJobs = null; } S.app.db = null; S.app.invs = []; movilSesion(); cfgToUI(); baseUI(); lgShow(); $('lgOld').textContent = t; $('lgOld').classList.remove('hide'); }, () => { })]; }
 $('sesSwitch').onclick = () => { $('sesBox').open = false; lgShow(); };
 $('sesOut').onclick = () => { $('sesBox').open = false; $('fbOut').click(); };
-document.addEventListener('click', e => { if ($('sesBox').open && !$('sesBox').contains(e.target)) $('sesBox').open = false; });
+// Menús de arriba (inventario, sesión): se cierran al tocar fuera, al tocar dentro de Validar u otra vista incrustada, o con Esc
+const cerrarMenus = (fuera) => document.querySelectorAll('details.ses[open]').forEach(d => { if (!fuera || !d.contains(fuera)) d.open = false; });
+document.addEventListener('pointerdown', e => cerrarMenus(e.target));
+addEventListener('blur', () => setTimeout(() => { if (document.activeElement && document.activeElement.tagName === 'IFRAME') cerrarMenus(); }, 0));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMenus(); });
+document.querySelectorAll('details.ses').forEach(d => d.addEventListener('toggle', () => { if (d.open) document.querySelectorAll('details.ses[open]').forEach(o => { if (o !== d) o.open = false; }); }));
 
 
 // ---------------- historial compartido (la PC lo guarda en la sesión; el teléfono y otras PC lo ven) ----------------
