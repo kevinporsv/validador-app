@@ -531,8 +531,7 @@ function listUI() { const suelta = S.src === 'suelta', hayArea = S.items.some(it
   $('thLoc').textContent = L[0]; $('apSum').textContent = 'Elegir ' + L[2]; $('fArea').placeholder = ub ? 'Ubicaciones: A01, B02…' : 'Áreas: 1-5, 8, 12-20';
   $('fq').placeholder = `Filtrar: código, descripción o ${L[1]}`; const so = $('fSort').querySelector('option[value="loc"]'); if (so) so.textContent = 'Por ' + L[1];
   // La base solo sirve para los registros (de qué inventario salen) y para los códigos escritos (completar descripciones)
-  $('baseBar').classList.toggle('hide', !(S.src === 'app' || S.src === 'manual'));
-  $('bSelT').textContent = S.src === 'app' ? 'Inventario de los registros' : 'Base para completar descripciones';
+
   // En Etiqueta suelta con texto, QR o imagen no se usa el diseño ni el contador (solo con "Mi diseño elegido")
   const propio = suelta && $('sDis').value !== '__dis'; $('pDisL').classList.toggle('hide', propio); $('seBox').classList.toggle('hide', propio);
   document.querySelectorAll('#listCard .aOnly').forEach(el => el.classList.toggle('hide', !hayArea));
@@ -697,7 +696,10 @@ async function fbConnect() {
     st.textContent = `✓ Conectado · ${S.app.invs.length} inventarios`; st.style.color = 'var(--ok)';
     shList(); histSync(); try { evStart(); } catch (e) { } try { evWatchSesPc(); } catch (e) { }
     const keep = S.cfg.baseSel && S.cfg.baseSel.startsWith('inv:') && S.app.invs.some(i => i.id === S.cfg.baseSel.slice(4));
-    if (!keep && S.app.invs.length) { S.cfg.baseSel = 'inv:' + S.app.invs[0].id; S.cfg.baseBod = ''; save(); }
+    // Sin base elegida (o ya no existe): la misma que tiene abierta Validar; si no hay, la primera
+    let mv = ''; try { mv = JSON.parse(localStorage.getItem('curInv') || '""'); } catch (e) { }
+    if (S.app.invs.some(i => i.id === mv) && S.cfg.baseSel !== 'inv:' + mv) { S.cfg.baseSel = 'inv:' + mv; S.cfg.baseBod = ''; save(); }   // un solo inventario: el de Validar
+    else if (!keep && S.app.invs.length) { S.cfg.baseSel = 'inv:' + S.app.invs[0].id; S.cfg.baseBod = ''; save(); }
     baseUI(); if (S.app.invs.length) { S.app.inv = S.cfg.baseSel.slice(4); $('aInv').value = S.app.inv; if (S.app.baseFor !== S.app.inv) await baseSelect(S.cfg.baseSel); await appLoad(); }
   } catch (e) { st.textContent = 'No se pudo conectar: ' + (e.message || e); st.style.color = 'var(--bad)'; }
 }
@@ -928,10 +930,14 @@ function baseUI() { const sel = $('bSel'), cur = S.cfg.baseSel || '';
   $('bBod').value = S.cfg.baseBod || ''; $('bBodL').classList.toggle('hide', bods.length < 2);
   $('bInfo').dataset.ex = bods.length === 1 ? `Existencias: ${bods[0].b}` : bods.length > 1 ? `Existencias: ${S.cfg.baseBod ? (bods.find(b => (b.pre || '_') === S.cfg.baseBod) || {}).b || '' : 'suma de ' + bods.length + ' bodegas'}` : 'Sin base de existencias';
   try { if (!$('t-historial').classList.contains('hide')) renderHist(); } catch (e) { }
+  { const nm = cur === 'xls' && S.baseLocal ? 'Excel: ' + S.baseLocal.name : meta ? (meta.nombre || meta.id) : ''; $('baseChip').textContent = nm ? `Inventario: ${nm}` : 'Elegir inventario'; $('baseChip').title = nm ? `Inventario (base) de todo el programa: ${nm}` : 'Elige el inventario (base) para Validar, Buscar e Imprimir'; }
   $('bInfo').textContent = S.base.size ? `${[...S.base.values()].filter(v => v._src !== 'xls').length.toLocaleString('es')} códigos en la base${cur.startsWith('inv:') && $('bInfo').dataset.ex ? ' · ' + $('bInfo').dataset.ex : ''}` : ''; }
 async function baseSelect(v, bod) {
   if (v === '__con') { if (!(await fbReady())) { msg('No se pudo conectar. Revisa el código de equipo en “Conexión con la app”.', 'bad'); } baseUI(); return; }
   S.cfg.baseSel = v; S.cfg.baseBod = bod ?? S.cfg.baseBod ?? ''; save();
+  // Un solo inventario para todo: Validar (la app incrustada) usa el mismo
+  if (v.startsWith('inv:')) { const id = v.slice(4); try { localStorage.setItem('curInv', JSON.stringify(id)); } catch (e) { } try { if ($('movilF').src) $('movilF').contentWindow.postMessage({ app: 'programa', tipo: 'inv', id }, '*'); } catch (e) { } }
+  try { $('baseBox').open = false; } catch (e) { }
   const keep = new Map([...S.base].filter(([, x]) => x._src === 'xls')); const m = new Map();
   try {
     if (v === 'xls' && S.baseLocal) for (const [k, x] of S.baseLocal.map) m.set(k, x);
@@ -1120,6 +1126,8 @@ $('aBod').onchange = () => { S.cfg.aBod = $('aBod').value; save(); appFilter(); 
 
 // ---------------- pestaña “Validador”: la misma app del teléfono dentro del programa ----------------
 // Usa la misma sesión (Designator, Tienda, Auth, CCode y nombre) y los mismos datos que los teléfonos.
+// Validar cambió de inventario: el programa usa el mismo
+addEventListener('message', e => { const m = e.data || {}; if (m.app === 'movil' && m.tipo === 'inv' && m.id && S.cfg.baseSel !== 'inv:' + m.id && S.app.invs && S.app.invs.some(i => i.id === m.id)) baseSelect('inv:' + m.id, ''); });
 function movilSesion() { const c = S.cfg; try {
   const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   set('equipo', c.team || ''); set('cliente', c.cliente || ''); set('tienda', c.tienda || ''); if (c.who) set('who', c.who); set('sinAcceso', !c.team && !!c.sinAcceso);

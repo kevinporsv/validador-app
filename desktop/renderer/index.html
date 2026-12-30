@@ -34,6 +34,13 @@
 </aside>
 <header class="top">
   <h1 id="pgTitle">Imprimir</h1>
+  <details class="ses" id="baseBox"><summary class="chip" id="baseChip" title="Inventario (base) para todo el programa: Validar, Buscar e Imprimir">Inventario</summary><div class="ses-menu basebar" id="baseBar" style="min-width:340px">
+      <label><span id="bSelT">Inventario (base)</span> <select id="bSel"></select></label>
+      <label id="bBodL">Bodega <select id="bBod"></select></label>
+      <button type="button" id="bFileBtn" title="Usar un Excel de esta PC como base">Excel como base…</button><input type="file" id="bFile" accept=".xlsx,.xls,.csv" class="hide">
+      <span class="muted small" id="bInfo"></span>
+      <p class="muted small" style="margin:0">Es el mismo inventario de Validar: se elige una vez para todo.</p>
+    </div></details>
   <div id="prnChip" class="chip" title="Impresora elegida"></div>
   <details class="ses" id="sesBox"><summary class="chip" id="sesChip">Sin sesión</summary><div class="ses-menu"><div id="sesInfo" class="small"></div><button type="button" class="pri" id="sesSwitch">Cambiar de inventario</button><button type="button" id="sesWhoPc">Cambiar de persona</button><button type="button" id="sesEditPc">Corregir datos del evento</button><button type="button" id="sesOut" style="color:var(--bad)">Cerrar sesión</button></div></details>
 </header>
@@ -44,12 +51,6 @@
 <main id="t-movil" class="tab hide"><iframe id="movilF" title="Validador (la misma app del teléfono)"></iframe></main>
 <main id="t-imprimir" class="tab">
   <section class="col">
-    <div class="card basebar" id="baseBar">
-      <label><span id="bSelT">Base (inventario)</span> <select id="bSel"></select></label>
-      <label id="bBodL">Bodega <select id="bBod"></select></label>
-      <button type="button" id="bFileBtn" title="Usar un Excel de esta PC como base">Excel como base…</button><input type="file" id="bFile" accept=".xlsx,.xls,.csv" class="hide">
-      <span class="muted small" id="bInfo"></span>
-    </div>
     <div class="srcs" role="tablist" aria-label="De dónde salen las etiquetas">
       <button type="button" data-src="excel" class="on"><b>Excel o PDF</b><span>Archivo del sistema, Detallado de Área</span></button>
       <button type="button" data-src="manual"><b>Escribir códigos</b><span>Uno por línea</span></button>

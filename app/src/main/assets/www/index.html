@@ -1083,7 +1083,7 @@ async function listInvs(){
 
 async function selectInv(id){
   const meta=S.invs.find(i=>i.id===id); if(!meta) return;
-  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
+  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); if(EN_PC) try{ parent.postMessage({app:'movil',tipo:'inv',id},'*'); }catch{} try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
   S.metaLoaded=JSON.stringify([meta.creado,meta.stockCreado||0]);
   let rows=null; const ck='rows:'+id+':'+meta.creado;
   rows=await IDB.get(ck);
@@ -2876,6 +2876,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.12','En la PC el inventario se elige una sola vez, arriba, y es el mismo para Validar, Buscar e Imprimir'],
   ['9.8.11','Imprimir por la PC es más rápido: la PC imprime apenas recibe el trabajo y el teléfono se entera al instante cuando terminó'],
   ['9.8.10','Impresión personalizada por la PC: el texto solo sale centrado (a lo ancho y a lo alto) y los QR u otros códigos salen como los elegiste'],
   ['9.8.9','Imprimir es mucho más rápido: las copias iguales se mandan una sola vez (la impresora las repite) y cada etiqueta va comprimida, unas 40 veces más liviana. Se nota sobre todo por Bluetooth'],
@@ -3204,6 +3205,8 @@ const MAS_SEC=[
 let THEME=lsGet('tema','auto');
 const sysDark=()=>{ try{ return window.Android&&Android.isDark?Android.isDark():matchMedia('(prefers-color-scheme: dark)').matches; }catch{ return false; } };
 let PC_TEMA=/[?&]tema=dark/.test(location.search)?'dark':'light';
+// El programa de la PC eligió otro inventario arriba: Validar usa el mismo
+if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='inv'&&m.id&&m.id!==S.cur&&(S.invs||[]).some(i=>i.id===m.id)) selectInv(m.id); });
 if(EN_PC) addEventListener('message',e=>{ const m=e.data||{}; if(m.app==='programa'&&m.tipo==='tema'){ PC_TEMA=m.v==='dark'?'dark':'light'; applyTheme(); } });
 function applyTheme(){ const dark=EN_PC?PC_TEMA==='dark':(THEME==='dark'||(THEME==='auto'&&sysDark())); document.documentElement.dataset.theme=dark?'dark':'light';
   for(const b of $('themeSeg').children) b.setAttribute('aria-pressed',String(b.dataset.t===THEME)); }
