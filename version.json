@@ -1,6 +1,6 @@
 {
-  "versionCode": 131,
-  "versionName": "9.8.16",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.16/validador.apk",
-  "notas": "App 9.8.16 y PC 2.5.31: cambiar el inventario de un teléfono desde Usuarios"
+  "versionCode": 133,
+  "versionName": "9.8.18",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.18/validador.apk",
+  "notas": "App 9.8.18 y PC 2.5.33: calibración compartida automática"
 }
