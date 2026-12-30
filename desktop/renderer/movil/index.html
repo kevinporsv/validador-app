@@ -2912,6 +2912,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.27','Los nombres se ven como “Kevin Portillo” y con el teléfono donde se hizo; el historial de impresiones se filtra por usuario y muestra las áreas'],
   ['9.8.26','Registro del personal: también ve lo que registró en ese mismo teléfono aunque cambie de nombre'],
   ['9.8.25','En Registro, el personal solo ve lo que registró; los supervisores ven a todos'],
   ['9.8.24','Todos los listados con páginas (antes se cortaban): registro, por confirmar, pendientes, variaciones, recuento, equipo, búsqueda, bases, usuarios, historial y más'],
@@ -3526,6 +3527,7 @@ function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.c
   box.innerHTML=nota+(rows.length?paginar('ph',rows,box,20,phRender).map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(j.err||'incompleto')}</span></div>
     <span class="small">${j.by?`<b>${quienEq(j.by,j.equipo,j.pc==='Teléfono'?'Teléfono':j.pc?'PC '+j.pc:'')}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
+${(()=>{ const ar=[...new Set(it.map(o=>String(o.loc||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})); return ar.length?`<span class="small">📍 ${esc(ar.length<=6?ar.join(', '):ar.slice(0,5).join(', ')+'…')}${ar.length>1?` (${ar.length})`:''}</span>`:''; })()}
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
     ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):`<p class="small">${cur&&!S.phAll&&S.phHist.length?'No hay impresiones de la PC con esta base.':'No hay impresiones de la PC con esta sesión.'}</p>`); }
 $('phLoad').onclick=phLoad; $('phQ').oninput=phRender; $('phUsr').onchange=phRender;
