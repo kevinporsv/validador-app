@@ -1,6 +1,6 @@
 {
-  "versionCode": 142,
-  "versionName": "9.8.27",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.27/validador.apk",
-  "notas": "Merge branch 'nombres-equipo'"
+  "versionCode": 143,
+  "versionName": "9.8.28",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.28/validador.apk",
+  "notas": "App 9.8.28 y PC 2.5.48: columnas de tablas según su contenido"
 }
