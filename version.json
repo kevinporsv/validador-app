@@ -1,6 +1,6 @@
 {
-  "versionCode": 130,
-  "versionName": "9.8.15",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.15/validador.apk",
-  "notas": "App 9.8.15 y PC 2.5.29: personal vs supervisores en el teléfono"
+  "versionCode": 131,
+  "versionName": "9.8.16",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.16/validador.apk",
+  "notas": "App 9.8.16 y PC 2.5.31: cambiar el inventario de un teléfono desde Usuarios"
 }
