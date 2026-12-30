@@ -521,7 +521,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <details style="margin-top:8px"><summary class="small">Reglas de Firestore (se pegan una vez en la consola de Firebase)</summary><pre id="teamRules" style="white-space:pre-wrap;font-size:13px"></pre><button type="button" id="teamRulesCopy">Compartir reglas</button></details></details>
     <p class="small" id="teamMsg" style="margin:0"></p>
   </div>
-  <div class="card">
+  <div class="card scanCard">
     <h3 style="font-size:20px">Escaneo, pistola y sonido</h3>
     <h4 class="sub-h">Lectura</h4>
     <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="filtroCod" checked style="width:22px;min-height:22px">Ignorar lo que no es un código: enlaces, correos, Wi-Fi, contactos, frases y textos sin números. Lo que está en la base siempre se acepta.</label>
@@ -695,7 +695,8 @@ h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spac
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:var(--blue);border-color:var(--blue);color:#fff}
 h2{overflow-wrap:anywhere}
-html.staff #masMenu a[href='#mas/pin'],html.staff #masMenu a[href='#mas/scan'],html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
+html.staff .scanCard>:not(h3):not(#fineBox){display:none!important}
+html.staff #masMenu a[href='#mas/pin'],html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
 /* Filas que solo tienen botones: columnas iguales (no quedan escalonados ni de anchos distintos) */
 html:not(.en-pc) .row.btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--bw,150px),100%),1fr));gap:8px}
 html:not(.en-pc) .row.btnrow>button{width:100%;min-width:0;padding-block:8px;line-height:1.3;overflow-wrap:break-word}
@@ -2890,7 +2891,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
-  ['9.8.19','Escaneo, pistola y sonido: solo para supervisores'],
+  ['9.8.20','Escaneo, pistola y sonido: el personal solo puede descargar el lector de texto; lo demás es para supervisores'],
   ['9.8.18','La calibración de la impresora es igual en todos los equipos: si se cambia en uno, cambia en todos. La conexión y la base siguen siendo de cada equipo'],
   ['9.8.17','La calibración de la impresora que pasa la PC se aplica sola en todos los teléfonos'],
   ['9.8.16','Un supervisor puede cambiarle el inventario a un teléfono desde la PC (Usuarios)'],
@@ -3220,7 +3221,7 @@ function supWatch(){ if(EN_PC||!S.db||supUnsub) return; const ref=S.db.doc(`${PC
   supUnsub=true; const poll=async()=>{ try{ supSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },60000); }
 function soloApply(){ document.documentElement.classList.toggle('solo',soloOn()); document.documentElement.classList.toggle('staff',staffOn()); $('soloVal').checked=lsGet('soloVal',false); }
 function soloGuard(){ if(!soloOn()) return false; const [h,sub]=location.hash.slice(1).split('/');
-  if(['bases','reglas','reportes'].includes(h)||(h==='mas'&&(SOLO_OFF_MAS.includes(sub)||(staffOn()&&(sub==='pin'||sub==='scan'))))){ status(staffOn()?'Esta opción es solo para supervisores. Se eligen en la PC, en Usuarios.':'Bloqueado en modo solo validar. El encargado lo quita en Más › PIN del encargado.','bad'); location.hash='#validar'; return true; } return false; }
+  if(['bases','reglas','reportes'].includes(h)||(h==='mas'&&(SOLO_OFF_MAS.includes(sub)||(staffOn()&&sub==='pin')))){ status(staffOn()?'Esta opción es solo para supervisores. Se eligen en la PC, en Usuarios.':'Bloqueado en modo solo validar. El encargado lo quita en Más › PIN del encargado.','bad'); location.hash='#validar'; return true; } return false; }
 $('soloVal').onchange=async()=>{ const on=$('soloVal').checked; if(!on&&!await needPin()){ $('soloVal').checked=true; return; } lsSet('soloVal',on); soloApply(); status(on?'Modo solo validar activado en este teléfono.':'Modo solo validar desactivado.','ok'); setupMas&&setupMas(); };
 addEventListener('hashchange',soloGuard);
 const MAS_SEC=[
