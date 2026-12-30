@@ -484,7 +484,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
   <div class="card" id="phCard">
     <h3 style="font-size:20px;margin:0">Historial de impresiones de la PC</h3>
     <p class="small" style="margin:0">Lo que se imprimió en el programa de la PC con la base (inventario) elegida arriba. Puedes mandarlo a imprimir otra vez en la PC.</p>
-    <div class="row"><input id="phQ" placeholder="Buscar código" style="flex:1"><button type="button" id="phLoad">Actualizar</button></div>
+    <div class="row"><input id="phQ" placeholder="Buscar código" style="flex:1"><select id="phUsr" class="hide" style="flex:1"></select><button type="button" id="phLoad">Actualizar</button></div>
     <div id="phList"><p class="small">Toca Actualizar.</p></div>
   </div>
   <div class="card nat" id="cusCard">
@@ -983,6 +983,10 @@ function setRules(r){ S.rules=Object.assign({}, E.PRESETS.generico, r||{}); if(!
 const cType = c => E.codeType(c, S.rules);
 const SYM={code_128:'Code 128',code_39:'Code 39',code_93:'Code 93',codabar:'Codabar',ean_13:'EAN-13',ean_8:'EAN-8',upc_a:'UPC-A',upc_e:'UPC-E',itf:'ITF',qr_code:'QR',data_matrix:'Data Matrix',pdf417:'PDF417',aztec:'Aztec'};
 const who = () => $('who').value.trim() || String(lsGet('who','')||'').trim() || 'Sin nombre';
+// Nombres siempre como “Kevin Portillo”, y el equipo donde se hizo (marca y modelo del teléfono)
+const nomFmt=v=>String(v||'').trim().replace(/\s+/g,' ').toLowerCase().replace(/(^|[\s\-'])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+const devNom=()=>{ try{ return String(Android.deviceName()||'').trim(); }catch{ return ''; } };
+const quienEq=(by,eq,tipo)=>`${esc(nomFmt(by)||'Sin nombre')}${eq||tipo?` <span class="small" style="opacity:.8">· ${esc(tipo||'Teléfono')}${eq?' '+esc(eq):''}</span>`:''}`;
 const dayKey = t => { const d=new Date(t); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const dayLbl = k => { const [y,m,d]=k.split('-'); return new Date(+y,+m-1,+d).toLocaleDateString('es',{weekday:'short',day:'2-digit',month:'2-digit'}); };
 
@@ -1226,7 +1230,7 @@ function countReg(row,how,label,opts={}){
   const code=row?row.c:label; const id=(row?'':'NC_')+docId(code);
   const prev=S.cnt.get(id); const add=Math.max(1,+$('nlab').value||1);
   const people={...(prev?.people||{})}; people[who()]=(people[who()]||0)+add;
-  const entry={id,c:String(code),d:row?String(row.d??''):'NO CATALOGADO',q:row?row.q??null:null,st:row?how:'nc',lab:label,qty:(+prev?.qty||0)+add,people,by:who(),dev:EV.dev,t:Date.now(),ty:cType(code)};
+  const entry={id,c:String(code),d:row?String(row.d??''):'NO CATALOGADO',q:row?row.q??null:null,st:row?how:'nc',lab:label,qty:(+prev?.qty||0)+add,people,by:who(),dev:EV.dev,devN:devNom(),t:Date.now(),ty:cType(code)};
   putCnt(entry);
   if(row && how==='manual' && !opts.r?.fino && label && !String(label).startsWith('(') && E.key(label)!==E.key(row.c) && !/\s/.test(String(label).trim())) putLearn(label,row);
   const total=cntTotal(code); S.lastDone={kind:'cnt',id};
@@ -1243,7 +1247,7 @@ function register(row, how, label, opts={}){
   const id=(row?'':'NC_')+docId(code)+'__'+(E.norm(loc)||'SINUBIC');
   const prev=S.reg.get(id);
   const src=opts.r||S.last;
-  const entry={ id, c:String(code), d:row?String(row.d??''):'NO CATALOGADO', q:row?row.q??null:null, loc, st:row?how:'nc', lab:label, n:Math.max(1,+$('nlab').value||1), t:Date.now(), imp:!!prev?.imp, by:who(), dev:EV.dev, ty:cType(code) };
+  const entry={ id, c:String(code), d:row?String(row.d??''):'NO CATALOGADO', q:row?row.q??null:null, loc, st:row?how:'nc', lab:label, n:Math.max(1,+$('nlab').value||1), t:Date.now(), imp:!!prev?.imp, by:who(), dev:EV.dev, devN:devNom(), ty:cType(code) };
   if(prev?.impT) entry.impT=prev.impT; if(prev?.ver) { entry.ver=prev.ver; entry.verBy=prev.verBy; }
   if(prev?.rev && prev.st===entry.st) entry.rev=prev.rev;
   if(src?.sym) entry.sym=src.sym;
@@ -1337,7 +1341,7 @@ function renderReg(){
   const a=(S.regPage-1)*PG, show=list.slice(a,a+PG), pr=prReady();
   const ic={bar:'<svg viewBox="0 0 24 24"><path d="M4 5v14M8 5v14M11 5v14M15 5v14M20 5v14M17.5 5v14"/></svg>',pr:'<svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/></svg>',del:'<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'};
   $('regTable').innerHTML = show.map(e=>{ const lab=e.lab&&E.norm?E.norm(e.lab)!==E.norm(e.c):e.lab&&e.lab!==e.c;
-    const meta=[e.loc?'📍 '+esc(e.loc):'', esc(e.ty||cType(e.c)), e.by&&e.by!=='Sin nombre'?esc(e.by):'', e.imp?(e.ver?'✓ verificada':'impresa'):''].filter(Boolean).join(' · ');
+    const meta=[e.loc?'📍 '+esc(e.loc):'', esc(e.ty||cType(e.c)), e.by&&e.by!=='Sin nombre'?quienEq(e.by,e.devN,e.devN?'Teléfono':''):'', e.imp?(e.ver?'✓ verificada':'impresa'):''].filter(Boolean).join(' · ');
     return `<div class="rc" role="listitem"><div class="rc1"><code>${esc(e.c)}</code><span class="tag ${esc(e.st)}">${esc(TAG[e.st]||e.st)}</span><span class="rct">${esc(hm(e.t))}</span></div>
     <div class="rcd">${esc(e.d||'—')}</div><div class="rcm small">${meta}${lab?` · leído <code>${esc(e.lab)}</code>`:''}</div>
     <div class="rca">${e.st!=='nc'?`<button type="button" data-rbar="${esc(e.id)}" aria-label="Ver barra">${ic.bar}<span>Barra</span></button>`:''}${e.st!=='nc'&&pr?`<button type="button" class="dark" data-rprint="${esc(e.id)}" aria-label="Imprimir">${ic.pr}<span>Imprimir</span></button>`:''}<button type="button" data-rdel="${esc(e.id)}" aria-label="Quitar">${ic.del}</button></div></div>`; }).join('') || '<p class="small">Nada que mostrar con estos filtros.</p>';
@@ -1666,7 +1670,7 @@ window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',
   else { const e=S.reg.get(L.id); if(!e) return; const n=Math.max(1,(e.n||1)+d); if(n===(e.n||1)) return;
     putReg({...e,n,imp:d>0?false:e.imp,edBy:who(),edT:Date.now()}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
 $('verify').onchange=()=>{ setVerifyUI(); $('result').innerHTML=''; focusQ(); };
-$('who').value=lsGet('who',''); $('who').onchange=()=>{ lsSet('who',$('who').value.trim()); presUp(true); soloApply(); soloGuard(); };
+$('who').value=lsGet('who',''); $('who').onchange=()=>{ $('who').value=nomFmt($('who').value); lsSet('who',$('who').value); presUp(true); soloApply(); soloGuard(); };
 // El nombre ya se pone al iniciar sesión: aquí solo se pide si falta
 $('whoRow').classList.toggle('hide',!!lsGet('who','')); $('who').addEventListener('change',()=>{ if($('who').value.trim()) setTimeout(()=>$('whoRow').classList.add('hide'),1500); });
 // Enter en el código (o en ubicación/etiquetas) valida de una vez: la ubicación y la cantidad se usan solo si se escribieron
@@ -2653,14 +2657,14 @@ window.nativePrintDone=(id,r)=>{ const f=window.__pr?.[id]; if(f){ delete window
 // Lo impreso directo desde el teléfono (Bluetooth o red) queda en el mismo historial del evento que ve la PC
 // Usuarios: cada teléfono deja quién lo usa y qué inventario tiene abierto (lo ve la PC en “Usuarios”)
 let presT=0; async function presUp(force){ if(EN_PC||!S.db) return; const now=Date.now(); if(!force&&now-presT<60000) return; presT=now;
-  try{ await withTimeout(S.db.doc(`${PC_PATH}/usuarios/${EV.dev}`).set({dev:EV.dev,tipo:'Teléfono',who:String(lsGet('who','')||'').trim(),inv:S.cur||'',invN:(S.meta&&S.meta.nombre)||'',ver:(()=>{ try{ return String(Android.version()); }catch{ return ''; } })(),t:now}),15000,'tiempo'); }catch{} }
+  try{ await withTimeout(S.db.doc(`${PC_PATH}/usuarios/${EV.dev}`).set({dev:EV.dev,tipo:'Teléfono',who:nomFmt(lsGet('who','')),equipo:devNom(),inv:S.cur||'',invN:(S.meta&&S.meta.nombre)||'',ver:(()=>{ try{ return String(Android.version()); }catch{ return ''; } })(),t:now}),15000,'tiempo'); }catch{} }
 setInterval(()=>{ if(document.visibilityState==='visible') presUp(); },180000);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') presUp(); });
 async function phHistLog(items,total,c,ok,err){ if(EN_PC||!S.db) return; try{
   const m=new Map(); for(const it of items){ const qd=it.noBar?'__txt':it.bc?'__bc:'+it.bc:'', k=[it.img?'IMAGEN':it.c,it.d||'',it.loc||'',qd].join('\u0001'), n=Math.max(1,+it.n||1), v=m.get(k);
     if(v) v.n+=n; else m.set(k,{c:it.img?'IMAGEN':String(it.c),d:it.d||'',loc:it.loc||'',q:'',sku:'',by:'',qd,img:'',serie:'',n}); }
   const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6), b=phBase(), its=JSON.stringify([...m.values()]), big=its.length>800000;
-  const d={id,t:Date.now(),src:'Teléfono (impresora directa)',dis:'',base:b.base,baseN:b.baseN,total,sent:ok?total:0,ok:!!ok,err:err||'',size:`${c.w}×${c.h}`,pc:'Teléfono',by:who(),items:big?'[]':its,els:null,ask:null,corto:big};
+  const d={id,t:Date.now(),src:'Teléfono (impresora directa)',dis:'',base:b.base,baseN:b.baseN,total,sent:ok?total:0,ok:!!ok,err:err||'',size:`${c.w}×${c.h}`,pc:'Teléfono',equipo:devNom(),by:nomFmt(who()),items:big?'[]':its,els:null,ask:null,corto:big};
   await withTimeout(S.db.doc(`${PC_PATH}/historial/${id}`).set(d),15000,'tiempo'); S.phHist=[d,...(S.phHist||[])].slice(0,100); try{ phRender(); }catch{} }catch{} }
 async function printItems(items,opt={}){
   if(!prReady()){ status('Configura la impresora en la pestaña Más.','bad'); return false; }
@@ -2904,6 +2908,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.27','Los nombres se ven como “Kevin Portillo” y con el teléfono donde se hizo; el historial de impresiones se filtra por usuario y muestra las áreas'],
   ['9.8.26','Registro del personal: también ve lo que registró en ese mismo teléfono aunque cambie de nombre'],
   ['9.8.25','En Registro, el personal solo ve lo que registró; los supervisores ven a todos'],
   ['9.8.24','Todos los listados con páginas (antes se cortaban): registro, por confirmar, pendientes, variaciones, recuento, equipo, búsqueda, bases, usuarios, historial y más'],
@@ -3184,7 +3189,7 @@ function renderTeam(){ const rows=S.ix?.rows||[]; const hasU=rows.some(r=>r.u); 
     let tot=0; if(hasU){ const ks=new Set(); for(const r of rows) if(r.u&&inArea(r.u,a.toks)&&!(rows.some(x=>x.q!=null&&x.q!=='')&&!(+r.q>0))) ks.add(E.key(r.c)); tot=ks.size; }
     return {...a,n,hoy,last,tot}; });
   let sinN=0; for(const e of S.reg.values()) if(e.st!=='nc'&&e.loc&&!areaOwner(e.loc)) sinN++;
-  $('teamBody').innerHTML=paginar('team',res,$('teamBody'),50,renderTeam).map(a=>`<tr><td><b>${esc(a.who)}</b></td><td><code>${esc(a.txt)}</code></td><td>${a.n.toLocaleString('es')}${a.tot?' de '+a.tot.toLocaleString('es'):''}</td><td>${a.hoy.toLocaleString('es')}</td><td>${a.tot?Math.min(100,a.n/a.tot*100).toFixed(0)+' %':'—'}</td><td>${fmtT(a.last)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Todavía no hay áreas asignadas.</td></tr>';
+  $('teamBody').innerHTML=paginar('team',res,$('teamBody'),50,renderTeam).map(a=>`<tr><td><b>${esc(nomFmt(a.who))}</b></td><td><code>${esc(a.txt)}</code></td><td>${a.n.toLocaleString('es')}${a.tot?' de '+a.tot.toLocaleString('es'):''}</td><td>${a.hoy.toLocaleString('es')}</td><td>${a.tot?Math.min(100,a.n/a.tot*100).toFixed(0)+' %':'—'}</td><td>${fmtT(a.last)}</td></tr>`).join('')||'<tr><td colspan="6" class="small">Todavía no hay áreas asignadas.</td></tr>';
   $('teamInfo').textContent=(res.length?(hasU?'El avance compara con los códigos que la base pone en cada área. ':'La base no trae ubicaciones: se cuenta lo etiquetado en cada área. '):'')+(sinN?`${sinN.toLocaleString('es')} etiquetados están en ubicaciones sin asignar.`:''); }
 
 /* ---------- Respaldo de configuración ---------- */
@@ -3371,7 +3376,7 @@ async function pcSend(items,total){
   const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),...(i.noBar?{noBar:1}:i.bc?{bc:i.bc}:{}),q:(()=>{ const ks=S.ix?S.ix.byKey.get(E.key(i.c)):null; const r=ks&&ks.length?S.ix.rows[ks[0]]:null; return r?.q??''; })()}));
   if(!lst.length){ status('Las imágenes se imprimen solo con impresora directa, no por la PC.','bad'); return false; }
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6), c=prCfg();
-  const job={id,t:Date.now(),by:$('who').value||'',estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
+  const job={id,t:Date.now(),by:nomFmt($('who').value||''),equipo:devNom(),estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set(job); }catch(e){ status('No se pudo mandar a la PC: '+(e.message||e),'bad'); return false; }
   status(`${total} etiquetas mandadas a la PC. Esperando que las imprima…`,'ok'); prSound('sent'); pcWatch(id,total); return true; }
 // Se entera al instante cuando la PC cambia el estado del trabajo (antes revisaba cada 2.5 s)
@@ -3491,7 +3496,7 @@ $('sesSwitch').onclick=()=>{ sesCloseSheet(); lgShow(); };
 $('lgWhoLast').onclick=()=>{ $('lgWho').value=String(lsGet('who','')||'').trim(); $('lgWhoLast').classList.add('hide'); };
 // Quién usa el teléfono: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth.
 // Lo ya registrado se queda con el nombre que tenía.
-function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); setTimeout(()=>presUp(true),0); soloApply(); soloGuard(); try{ renderReg(); }catch{} $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
+function setWho(v){ v=nomFmt(v).slice(0,60); if(!v) return; lsSet('who',v); setTimeout(()=>presUp(true),0); soloApply(); soloGuard(); try{ renderReg(); }catch{} $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
   if(EN_PC) try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:v}},'*'); }catch{} }
 async function askWho(force){ for(let i=0;i<20;i++){ const v=(await askText(force?'¿Quién usa este teléfono?':'Cambiar de persona',force?'Escribe tu nombre. Queda en todo lo que registres, cuentes e imprimas.':'Escribe el nombre de quien va a usar el teléfono. Lo ya registrado se queda con el nombre que tenía.',force?'':'',true)||'').trim(); if(v){ setWho(v); status(`Ahora se registra como ${v}.`,'ok'); return v; } if(!force) return null; } return null; }
 $('sesWho').onclick=()=>{ sesCloseSheet(); askWho(false); };
@@ -3510,14 +3515,18 @@ async function phLoad(){ const box=$('phList'); if(!S.db){ box.innerHTML='<p cla
 function phBase(){ return S.cur?{base:'inv:'+S.cur,baseN:(S.meta&&S.meta.nombre)||''}:{base:'',baseN:''}; }
 function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.cur?'inv:'+S.cur:'';
   const all=S.phHist.map((j,i)=>{ let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{} return {j,i,it}; }).filter(x=>!q||x.it.some(o=>E.key(o.c||'').includes(q)));
-  const rows=cur&&!S.phAll?all.filter(x=>x.j.base===cur):all, otras=all.length-all.filter(x=>x.j.base===cur).length;
+  const rows0=cur&&!S.phAll?all.filter(x=>x.j.base===cur):all, otras=all.length-all.filter(x=>x.j.base===cur).length;
+  { const us=new Map(); for(const x of rows0){ const k=normNom(x.j.by)||'_'; if(!us.has(k)) us.set(k,{n:0,nom:k==='_'?'Sin nombre':nomFmt(x.j.by)}); us.get(k).n++; } const v=$('phUsr').value;
+    const h='<option value="">Todos los usuarios</option>'+[...us].sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>`<option value="${esc(k)}">${esc(o.nom)} (${o.n})</option>`).join(''); if($('phUsr').dataset.h!==h){ $('phUsr').innerHTML=h; $('phUsr').dataset.h=h; } $('phUsr').value=us.has(v)?v:''; $('phUsr').classList.toggle('hide',us.size<2&&!$('phUsr').value); }
+  const rows=rows0.filter(x=>!$('phUsr').value||(normNom(x.j.by)||'_')===$('phUsr').value);
   const nota=!cur?'':S.phAll?`<p class="small" style="margin:0">Se ven todas las bases. <a href="#" data-phall="0">Ver solo las de “${esc((S.meta&&S.meta.nombre)||'esta base')}”</a></p>`:otras?`<p class="small" style="margin:0">Solo lo impreso con “${esc((S.meta&&S.meta.nombre)||'esta base')}”. Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-phall="1">Verlas también</a></p>`:'';
   box.innerHTML=nota+(rows.length?paginar('ph',rows,box,20,phRender).map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(j.err||'incompleto')}</span></div>
-    <span class="small">${j.by?`<b>${esc(j.by)}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
+    <span class="small">${j.by?`<b>${quienEq(j.by,j.equipo,j.pc==='Teléfono'?'Teléfono':j.pc?'PC '+j.pc:'')}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
+${(()=>{ const ar=[...new Set(it.map(o=>String(o.loc||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})); return ar.length?`<span class="small">📍 ${esc(ar.length<=6?ar.join(', '):ar.slice(0,5).join(', ')+'…')}${ar.length>1?` (${ar.length})`:''}</span>`:''; })()}
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
     ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):`<p class="small">${cur&&!S.phAll&&S.phHist.length?'No hay impresiones de la PC con esta base.':'No hay impresiones de la PC con esta sesión.'}</p>`); }
-$('phLoad').onclick=phLoad; $('phQ').oninput=phRender;
+$('phLoad').onclick=phLoad; $('phQ').oninput=phRender; $('phUsr').onchange=phRender;
 $('phList').onclick=async e=>{ const a=e.target.closest('[data-phall]'); if(a){ e.preventDefault(); S.phAll=a.dataset.phall==='1'; phRender(); return; } const b=e.target.closest('[data-ph]'); if(!b) return; const j=S.phHist[+b.dataset.ph]; if(!j) return; let it=[]; try{ it=JSON.parse(j.items||'[]'); }catch{}
   const total=it.reduce((a,o)=>a+(+o.n||1),0); if(!await ask(`¿Mandar a la PC las ${total} etiquetas impresas el ${new Date(j.t).toLocaleString('es-SV')}? Salen con el mismo diseño.`)) return;
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -3533,7 +3542,7 @@ async function usrLoad(){ if(!S.db){ $('usrSum').textContent='Sin conexión a la
   $('usrSum').textContent=act.length?`${act.length} ${act.length===1?'equipo activo':'equipos activos'} · `+Object.entries(por).map(([k,n])=>`${k}: ${n}`).join(' · '):'Ningún equipo activo en los últimos 10 minutos.';
   const gk=u=>u.invN||'Sin inventario', gs=[...new Set(us.map(gk))].sort((a,b)=>(por[b]||0)-(por[a]||0)||a.localeCompare(b,'es')); us.sort((a,b)=>gs.indexOf(gk(a))-gs.indexOf(gk(b))||(b.t||0)-(a.t||0)); let gp=null;
   $('usrList').innerHTML=paginar('usr',us,$('usrList'),30,usrLoad).map(u=>{ const on=now-(u.t||0)<ACT, yo=u.dev===EV.dev, esS=sup.includes(normNom(u.who)), g=gk(u), hd=gs.length>1&&g!==gp?`<h4 class="sub-h" style="margin-top:12px">${esc(g)} <span class="small" style="font-weight:500;text-transform:none">· ${por[g]||0} ${por[g]===1?'activo':'activos'} de ${us.filter(x=>gk(x)===g).length}</span></h4>`:''; gp=g;
-    return hd+`<div class="card" style="padding:10px 12px;margin:8px 0;${on?'':'opacity:.6'}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(u.who||'Sin nombre')}</b>${yo?' <span class="small">(este teléfono)</span>':''}${esS?' <span class="small">· supervisor</span>':''}<div class="small">${u.tipo==='PC'?'PC'+(u.equipo?' · '+esc(u.equipo):''):'Teléfono'}${u.ver?' · versión '+esc(u.ver):''}</div></div><span class="small" style="color:${on?'var(--ok)':'var(--mute)'}">${on?'● '+haceT(u.t||0):'Inactivo · '+haceT(u.t||0)}</span></div>
+    return hd+`<div class="card" style="padding:10px 12px;margin:8px 0;${on?'':'opacity:.6'}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(nomFmt(u.who)||'Sin nombre')}</b>${yo?' <span class="small">(este teléfono)</span>':''}${esS?' <span class="small">· supervisor</span>':''}<div class="small">${u.tipo==='PC'?'PC'+(u.equipo?' · '+esc(u.equipo):''):'Teléfono'+(u.equipo?' · '+esc(u.equipo):'')}${u.ver?' · versión '+esc(u.ver):''}</div></div><span class="small" style="color:${on?'var(--ok)':'var(--mute)'}">${on?'● '+haceT(u.t||0):'Inactivo · '+haceT(u.t||0)}</span></div>
       ${u.tipo!=='PC'&&!yo&&varias?`<label class="small" style="display:block;margin-top:6px">Inventario<select data-uinv="${esc(u.dev)}" data-who="${esc(u.who||'')}">${u.inv?'':'<option value="">Sin inventario</option>'}${S.invs.map(i=>`<option value="${esc(i.id)}"${i.id===u.inv?' selected':''}>${esc(i.nombre||i.id)}</option>`).join('')}</select></label>`:`<div class="small" style="margin-top:4px">Inventario: <b>${esc(u.invN||'Sin inventario')}</b></div>`}</div>`; }).join('')||'<p class="small">Aún no hay equipos.</p>'; }
 $('usrRef').onclick=usrLoad;
 $('usrList').addEventListener('change',async e=>{ const sel=e.target.closest('[data-uinv]'); if(!sel) return; const id=sel.value, meta=(S.invs||[]).find(i=>i.id===id); if(!id||!meta) return;

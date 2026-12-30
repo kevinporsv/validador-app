@@ -1077,6 +1077,10 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
         @JavascriptInterface fun versionCode(): String = BuildConfig.VERSION_CODE.toString()
+        // Marca y modelo del teléfono (p. ej. "Honor X7c"), para mostrar en qué equipo se hizo cada cosa
+        @JavascriptInterface fun deviceName(): String { val f = Build.MANUFACTURER.orEmpty().trim(); val m = Build.MODEL.orEmpty().trim()
+            val marca = f.lowercase().replaceFirstChar { it.uppercase() }
+            return if (m.lowercase().startsWith(f.lowercase())) m else "$marca $m".trim() }
 
         /** Impresoras emparejadas: {"devices":[{name,address}]} o {"error":"..."} */
         @SuppressLint("MissingPermission")
