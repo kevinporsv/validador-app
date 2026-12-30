@@ -99,16 +99,16 @@
       </div>
     </div>
 
-    <div class="card grow">
+    <div class="card grow" id="listCard">
       <div class="row between">
         <div class="row">
           <input type="search" id="fq" placeholder="Filtrar: código, descripción o área" style="width:280px">
-          <input id="fArea" placeholder="Áreas: 1-5, 8, 12-20" title="Rangos con guion y varias separadas por coma. Vacío = todas" style="width:200px">
-          <details class="apick"><summary>Elegir áreas</summary><div class="apbox"><div class="row"><button type="button" id="apAll">Todas</button><button type="button" id="apNone">Ninguna</button></div><div id="apList"></div></div></details>
+          <input id="fArea" class="aOnly" placeholder="Áreas: 1-5, 8, 12-20" title="Rangos con guion y varias separadas por coma. Vacío = todas" style="width:200px">
+          <details class="apick aOnly"><summary>Elegir áreas</summary><div class="apbox"><div class="row"><button type="button" id="apAll">Todas</button><button type="button" id="apNone">Ninguna</button></div><div id="apList"></div></div></details>
           <label class="chk"><input type="checkbox" id="fSel" checked> Todas</label>
         </div>
         <div class="row" style="align-items:flex-end">
-          <label>Etiquetas de cada código <select id="porFila"><option value="1">1 de cada código</option><option value="q">Según la columna Cantidad</option></select></label>
+          <label id="porFilaL">Etiquetas de cada código <select id="porFila"><option value="1">1 de cada código</option><option value="q">Según la columna Cantidad</option></select></label>
           <span id="qOpts" class="row hide" style="gap:8px;align-items:flex-end"><label>Máximo <input type="number" id="qMax" min="1" placeholder="sin límite" style="width:96px"></label><label class="chk" style="margin-bottom:8px"><input type="checkbox" id="qZero" checked> Saltar cantidad 0</label></span>
           <details class="apick" id="moreOpts"><summary>Más opciones <b id="moreBadge" class="badge hide"></b></summary><div class="apbox" style="display:grid;gap:10px;min-width:260px">
             <label>Ordenar <select id="fSort"><option value="">Como viene</option><option value="loc">Por área</option><option value="c">Por código</option><option value="d">Por descripción</option></select></label>
@@ -125,7 +125,7 @@
 
   <aside class="side">
     <div class="card">
-      <div class="row"><label style="flex:1">Diseño <select id="pDis"></select></label><label style="flex:1">Etiqueta <select id="pStock"></select></label></div>
+      <div class="row"><label style="flex:1" id="pDisL">Diseño <select id="pDis"></select></label><label style="flex:1">Etiqueta <select id="pStock"></select></label></div>
       <details id="seBox"><summary>Contador / serie <span class="muted small" id="seNow"></span></summary>
         <p class="muted small">Pon <code>{serie}</code> en un texto, barra o QR del diseño. Sigue donde quedó la última impresión.</p>
         <div class="row"><label>Prefijo <input id="sePre" style="width:110px" placeholder="TRD-"></label><label>Próximo <input type="number" id="seNext" min="0" style="width:100px"></label><label>Dígitos <input type="number" id="seDig" min="0" max="12" style="width:70px"></label><label>Paso <input type="number" id="seStep" min="1" style="width:70px"></label></div>

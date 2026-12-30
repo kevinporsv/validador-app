@@ -486,9 +486,11 @@ function refreshTotals() { moreBadge(); try { fueraCabezal(); } catch (e) { }
 
 // ---------------- tabla de etiquetas ----------------
 function renderTable() {
-  const q = $('fq').value.trim().toUpperCase(), aset = areaSet();
+  // El filtro de áreas solo cuenta si la lista tiene áreas (si no, quedaría vacía por un filtro de antes)
+  const q = $('fq').value.trim().toUpperCase(), aset = S.items.some(it => String(it.loc || '').trim()) ? areaSet() : null;
   let vis = 0;
-  for (const it of S.items) { it.hidden = (aset && !aset(it.loc)) || (q && !(`${it.c} ${it.d} ${it.loc} ${it.sku || ''}`.toUpperCase().includes(q))); if (!it.hidden) vis++; }
+  const suelta = S.src === 'suelta';   // etiqueta suelta: lo escrito se imprime tal cual (sin filtros de áreas ni búsqueda)
+  for (const it of S.items) { it.hidden = !suelta && ((aset && !aset(it.loc)) || (q && !(`${it.c} ${it.d} ${it.loc} ${it.sku || ''}`.toUpperCase().includes(q)))); if (suelta) it.sel = true; if (!it.hidden) vis++; }
   const rows = ordenar(S.items.filter(it => !it.hidden)).slice(0, 3000);
   $('tbl').tBodies[0].innerHTML = rows.map(it => `<tr data-i="${it._i}" class="${it.sel ? '' : 'off'}"><td><input type="checkbox" ${it.sel ? 'checked' : ''} aria-label="Imprimir ${esc(it.c)}"></td>
     <td><code>${esc(it.c)}</code>${it.alt ? `<span class="alt">${esc(it.alt)}</span>` : ''}</td><td>${esc(it.d || '')}</td><td>${esc(it.loc || '')}</td><td>${esc(it.q ?? '')}</td>
@@ -521,10 +523,18 @@ function porFilaOpts() { const sel = $('porFila'), cur = S.cfg.porFila || '1'; l
 function applyQty() { S.items.forEach(it => { if (!it._fixN) it.n = qtyOf(it); }); renderTable(); refreshTotals();
   if (S.cfg.porFila && S.cfg.porFila !== '1') { const vis = S.items.filter(i => i.sel && !i.hidden), tot = vis.reduce((a, b) => a + (+b.n || 0), 0), z = vis.filter(i => !i.n).length;
     msg(`${tot.toLocaleString('es')} etiquetas según la cantidad de ${vis.length.toLocaleString('es')} códigos${z ? ` · ${z} con cantidad 0 no se imprimen` : ''}.`, 'ok'); } }
+// Solo lo que sirve para cada fuente: sin lista en Etiqueta suelta, áreas solo si hay áreas, cantidad solo si viene de una columna
+function listUI() { const suelta = S.src === 'suelta', hayArea = S.items.some(it => String(it.loc || '').trim()), hayCol = (S.src === 'excel' || S.src === 'app') && S.items.some(it => it.q !== '' && it.q != null);
+  $('listCard').classList.toggle('hide', suelta);
+  // En Etiqueta suelta con texto, QR o imagen no se usa el diseño ni el contador (solo con "Mi diseño elegido")
+  const propio = suelta && $('sDis').value !== '__dis'; $('pDisL').classList.toggle('hide', propio); $('seBox').classList.toggle('hide', propio);
+  document.querySelectorAll('#listCard .aOnly').forEach(el => el.classList.toggle('hide', !hayArea));
+  $('porFilaL').classList.toggle('hide', !hayCol); if (!hayCol) $('qOpts').classList.add('hide'); else $('qOpts').classList.toggle('hide', $('porFila').value !== 'q'); }
 function setItems(list) {
   S.items = list.map((it, i) => ({ sel: true, ...it, _i: i, _fixN: it.n != null, n: it.n ?? qtyOf(it) }));
   porFilaOpts();
   areaList();
+  try { listUI(); } catch (e) { }
   renderTable();
 }
 $('tbl').addEventListener('input', e => { const tr = e.target.closest('tr[data-i]'); if (!tr) return; const it = S.items[+tr.dataset.i];
