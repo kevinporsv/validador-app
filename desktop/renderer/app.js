@@ -1132,13 +1132,25 @@ let presPcT = 0; async function presUpPc(force) { if (!S.app.db) return; const n
 setInterval(() => presUpPc(), 180000);
 const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
 async function renderUsr() { const tb = $('uTbl').tBodies[0];
-  if (!S.app.db) { tb.innerHTML = '<tr><td colspan="4" class="muted">Inicia sesión del evento para ver los usuarios.</td></tr>'; $('uSum').textContent = ''; return; }
+  if (!S.app.db) { tb.innerHTML = '<tr><td colspan="5" class="muted">Inicia sesión del evento para ver los usuarios.</td></tr>'; $('uSum').textContent = ''; return; }
   try { const sn = await S.app.db.collection(usrPath()).get(); S.usr = sn.docs.map(d => d.data()); } catch (e) { $('uSum').textContent = 'No se pudo cargar: ' + (e.message || e); return; }
   const ACT = 10 * 60000, now = Date.now(), all = (S.usr || []).sort((a, b) => (b.t || 0) - (a.t || 0)), act = all.filter(u => now - (u.t || 0) < ACT);
   const rows = $('uAll').checked ? all : act, porInv = {}; for (const u of act) { const k = u.invN || 'Sin inventario'; porInv[k] = (porInv[k] || 0) + 1; }
   $('uSum').textContent = act.length ? `${act.length} ${act.length === 1 ? 'equipo activo' : 'equipos activos'} · ` + Object.entries(porInv).map(([k, n]) => `${k}: ${n}`).join(' · ') : 'Ningún equipo activo en los últimos 10 minutos.';
+  await supLoad(); const sup = new Set(S.sup || []);
   tb.innerHTML = rows.map(u => { const on = now - (u.t || 0) < ACT, yo = u.dev === evDev();
-    return `<tr${on ? '' : ' style="opacity:.55"'}><td><b>${esc(u.who || 'Sin nombre')}</b>${yo ? ' <span class="small muted">(esta PC)</span>' : ''}</td><td>${esc(u.tipo === 'PC' ? 'PC' + (u.equipo ? ' · ' + u.equipo : '') : 'Teléfono')}</td><td>${u.invN ? esc(u.invN) : '<span class="muted">Sin inventario</span>'}</td><td style="color:${on ? 'var(--ok)' : 'var(--mute)'}">${on ? '● ' : ''}${esc(hace(u.t || 0))}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">${all.length ? 'No hay equipos activos. Marca “Ver también los inactivos”.' : 'Aún no hay equipos. Aparecen cuando abren la app con la sesión del evento.'}</td></tr>`; }
+    return `<tr${on ? '' : ' style="opacity:.55"'}><td><b>${esc(u.who || 'Sin nombre')}</b>${yo ? ' <span class="small muted">(esta PC)</span>' : ''}</td><td>${esc(u.tipo === 'PC' ? 'PC' + (u.equipo ? ' · ' + u.equipo : '') : 'Teléfono')}</td><td>${u.invN ? esc(u.invN) : '<span class="muted">Sin inventario</span>'}</td><td style="color:${on ? 'var(--ok)' : 'var(--mute)'}">${on ? '● ' : ''}${esc(hace(u.t || 0))}</td><td>${u.tipo === 'PC' ? '<span class="muted small">—</span>' : normNom(u.who) ? `<label class="chk"><input type="checkbox" data-sup="${esc(u.who)}"${sup.has(normNom(u.who)) ? ' checked' : ''}> Sí</label>` : '<span class="muted small">Sin nombre</span>'}</td></tr>`; }).join('') || `<tr><td colspan="5" class="muted">${all.length ? 'No hay equipos activos. Marca “Ver también los inactivos”.' : 'Aún no hay equipos. Aparecen cuando abren la app con la sesión del evento.'}</td></tr>`; }
+const normNom = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const rolesPath = () => invPath('/_pc/cfg/roles');
+async function supLoad() { try { const sn = await S.app.db.doc(rolesPath()).get(); const d = sn.exists ? sn.data() : {}; S.sup = Array.isArray(d.sup) ? d.sup : []; S.supN = d.nom || {}; } catch (e) { S.sup = S.sup || []; S.supN = S.supN || {}; } supChips(); }
+function supChips() { const n = S.supN || {}; $('supChips').innerHTML = (S.sup || []).map(k => `<span class="chip">${esc(n[k] || k)} <button type="button" data-supx="${esc(k)}" title="Quitar" style="padding:0 6px;min-height:0;border:0;background:none">×</button></span>`).join('') || '<span class="muted small">Aún no hay supervisores: en los teléfonos todos ven solo lo de trabajo.</span>'; }
+async function supSave(add, quitar) { if (!S.app.db) return msg('Inicia sesión del evento primero.', 'bad'); await supLoad(); const set = new Set(S.sup), nom = { ...(S.supN || {}) };
+  if (add) { const k = normNom(add); if (!k) return; set.add(k); nom[k] = String(add).trim(); } if (quitar) { set.delete(quitar); delete nom[quitar]; }
+  try { await S.app.db.doc(rolesPath()).set({ sup: [...set], nom, t: Date.now(), por: S.cfg.who || S.pcName || 'PC' }); S.sup = [...set]; S.supN = nom; msg(add ? `✓ ${String(add).trim()} ahora es supervisor.` : '✓ Quitado de supervisores.', 'ok'); } catch (e) { msg('No se pudo guardar: ' + (e.message || e), 'bad'); }
+  renderUsr(); }
+$('uTbl').addEventListener('change', e => { const c = e.target.closest('[data-sup]'); if (!c) return; c.checked ? supSave(c.dataset.sup) : supSave(null, normNom(c.dataset.sup)); });
+$('supChips').onclick = e => { const b = e.target.closest('[data-supx]'); if (b) supSave(null, b.dataset.supx); };
+$('supAdd').onclick = () => { const v = $('supNew').value.trim(); if (!v) return $('supNew').focus(); $('supNew').value = ''; supSave(v); };
 $('uRef').onclick = () => { presUpPc(true); renderUsr(); }; $('uAll').onchange = renderUsr;
 setInterval(() => { if (!$('t-usuarios').classList.contains('hide')) renderUsr(); }, 30000);
 

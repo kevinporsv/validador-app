@@ -695,7 +695,7 @@ h1,h2,h3,.num{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spac
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 button{border-radius:var(--rb,12px);font-weight:600}button.pri{background:var(--blue);border-color:var(--blue)}button.dark{background:var(--blue);border-color:var(--blue);color:#fff}
 h2{overflow-wrap:anywhere}
-html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
+html.staff #masMenu a[href='#mas/pin'],html.solo .bnav a[href='#reportes'],html.solo #masMenu a[href='#bases'],html.solo #masMenu a[href='#reglas'],html.solo #masMenu a[href='#mas/printer'],html.solo #masMenu a[href='#mas/design'],html.solo #masMenu a[href='#mas/custom'],html.solo #masMenu a[href='#mas/locs'],html.solo #masMenu a[href='#mas/floor'],html.solo #masMenu a[href='#mas/team'],html.solo #masMenu a[href='#mas/sync'],html.solo #masMenu a[href='#mas/xlsp'],html.solo #masMenu a[href='#mas/phist']{display:none!important}
 /* Filas que solo tienen botones: columnas iguales (no quedan escalonados ni de anchos distintos) */
 html:not(.en-pc) .row.btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(var(--bw,150px),100%),1fr));gap:8px}
 html:not(.en-pc) .row.btnrow>button{width:100%;min-width:0;padding-block:8px;line-height:1.3;overflow-wrap:break-word}
@@ -1653,7 +1653,7 @@ window.nativeQty=d=>{ const L=S.lastDone; if(!L) return nativeCard({kind:'warn',
   else { const e=S.reg.get(L.id); if(!e) return; const n=Math.max(1,(e.n||1)+d); if(n===(e.n||1)) return;
     putReg({...e,n,imp:d>0?false:e.imp,edBy:who(),edT:Date.now()}); nativeCard({kind:'ok',title:`Etiquetas: ${n}`,code:e.c,desc:e.d,extra:(e.loc?'Ubicación '+e.loc:'')+(d>0&&e.imp?' · se volverá a imprimir':''),count:false}); } };
 $('verify').onchange=()=>{ setVerifyUI(); $('result').innerHTML=''; focusQ(); };
-$('who').value=lsGet('who',''); $('who').onchange=()=>{ lsSet('who',$('who').value.trim()); presUp(true); };
+$('who').value=lsGet('who',''); $('who').onchange=()=>{ lsSet('who',$('who').value.trim()); presUp(true); soloApply(); soloGuard(); };
 // El nombre ya se pone al iniciar sesión: aquí solo se pide si falta
 $('whoRow').classList.toggle('hide',!!lsGet('who','')); $('who').addEventListener('change',()=>{ if($('who').value.trim()) setTimeout(()=>$('whoRow').classList.add('hide'),1500); });
 // Enter en el código (o en ubicación/etiquetas) valida de una vez: la ubicación y la cantidad se usan solo si se escribieron
@@ -2890,6 +2890,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.15','En el teléfono el personal solo ve lo de trabajo; los supervisores (se eligen en la PC, en Usuarios) ven bases, reglas, reportes y configuración'],
   ['9.8.14','Lo que se imprime directo desde el teléfono queda en el historial del evento; la PC ve qué usuario tiene qué inventario'],
   ['9.8.13','En la PC, Validar ya no muestra su propio selector de inventario: se usa el de arriba'],
   ['9.8.12','En la PC el inventario se elige una sola vez, arriba, y es el mismo para Validar, Buscar e Imprimir'],
@@ -3187,10 +3188,18 @@ $('cfgImp').onchange=async()=>{ const f=$('cfgImp').files[0]; $('cfgImp').value=
 
 /* ---------- Modo solo validar ---------- */
 const SOLO_OFF_MAS=['backup','printer','design','custom','locs','floor','team','sync','xlsp','phist'];
-function soloOn(){ return !EN_PC&&lsGet('soloVal',false); }
-function soloApply(){ document.documentElement.classList.toggle('solo',soloOn()); $('soloVal').checked=lsGet('soloVal',false); }
+// Personal: en el teléfono solo se ve lo de trabajo (validar, registrar, buscar, imprimir). Los supervisores (se eligen en la PC, en Usuarios) ven todo.
+const normNom=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function esSup(){ const l=lsGet('supList',[])||[]; const w=normNom(lsGet('who','')); return !!w&&l.includes(w); }
+function staffOn(){ return !EN_PC&&!!window.TEAM&&!esSup(); }
+function soloOn(){ return !EN_PC&&(lsGet('soloVal',false)||staffOn()); }
+let supUnsub=null; function supSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:{}; lsSet('supList',Array.isArray(d.sup)?d.sup:[]); soloApply(); soloGuard(); }
+function supWatch(){ if(EN_PC||!S.db||supUnsub) return; const ref=S.db.doc(`${PC_PATH}/cfg/roles`);
+  try{ if(typeof ref.onSnapshot==='function'){ supUnsub=ref.onSnapshot(supSet,()=>{}); return; } }catch{}
+  supUnsub=true; const poll=async()=>{ try{ supSet(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); setInterval(()=>{ if(document.visibilityState==='visible') poll(); },60000); }
+function soloApply(){ document.documentElement.classList.toggle('solo',soloOn()); document.documentElement.classList.toggle('staff',staffOn()); $('soloVal').checked=lsGet('soloVal',false); }
 function soloGuard(){ if(!soloOn()) return false; const [h,sub]=location.hash.slice(1).split('/');
-  if(['bases','reglas','reportes'].includes(h)||(h==='mas'&&SOLO_OFF_MAS.includes(sub))){ status('Bloqueado en modo solo validar. El encargado lo quita en Más › PIN del encargado.','bad'); location.hash='#validar'; return true; } return false; }
+  if(['bases','reglas','reportes'].includes(h)||(h==='mas'&&(SOLO_OFF_MAS.includes(sub)||(staffOn()&&sub==='pin')))){ status(staffOn()?'Esta opción es solo para supervisores. Se eligen en la PC, en Usuarios.':'Bloqueado en modo solo validar. El encargado lo quita en Más › PIN del encargado.','bad'); location.hash='#validar'; return true; } return false; }
 $('soloVal').onchange=async()=>{ const on=$('soloVal').checked; if(!on&&!await needPin()){ $('soloVal').checked=true; return; } lsSet('soloVal',on); soloApply(); status(on?'Modo solo validar activado en este teléfono.':'Modo solo validar desactivado.','ok'); setupMas&&setupMas(); };
 addEventListener('hashchange',soloGuard);
 const MAS_SEC=[
@@ -3440,7 +3449,7 @@ $('sesSwitch').onclick=()=>{ sesCloseSheet(); lgShow(); };
 $('lgWhoLast').onclick=()=>{ $('lgWho').value=String(lsGet('who','')||'').trim(); $('lgWhoLast').classList.add('hide'); };
 // Quién usa el teléfono: se pide al iniciar sesión y se puede cambiar sin volver a escribir el Auth.
 // Lo ya registrado se queda con el nombre que tenía.
-function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); setTimeout(()=>presUp(true),0); $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
+function setWho(v){ v=String(v||'').trim().slice(0,60); if(!v) return; lsSet('who',v); setTimeout(()=>presUp(true),0); soloApply(); soloGuard(); $('who').value=v; $('whoRow').classList.add('hide'); try{ sesRender(); }catch{}
   if(EN_PC) try{ window.parent.postMessage({app:'validador',tipo:'sesion',datos:{equipo:lsGet('equipo',''),cliente:lsGet('cliente',''),tienda:lsGet('tienda',''),who:v}},'*'); }catch{} }
 async function askWho(force){ for(let i=0;i<20;i++){ const v=(await askText(force?'¿Quién usa este teléfono?':'Cambiar de persona',force?'Escribe tu nombre. Queda en todo lo que registres, cuentes e imprimas.':'Escribe el nombre de quien va a usar el teléfono. Lo ya registrado se queda con el nombre que tenía.',force?'':'',true)||'').trim(); if(v){ setWho(v); status(`Ahora se registra como ${v}.`,'ok'); return v; } if(!force) return null; } return null; }
 $('sesWho').onclick=()=>{ sesCloseSheet(); askWho(false); };
@@ -3574,7 +3583,7 @@ status('Conectando…');
   if(!window.TEAM){ status(''); return; } // sin sesión la app no abre ningún inventario: primero se inicia sesión
   const c=window.claude;
   const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
-  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000);
+  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch();
   $('btnPhotoPiece').classList.toggle('hide',!sm);
   if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
   $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;
