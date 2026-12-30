@@ -1098,7 +1098,10 @@ async function listInvs(){
   if(S.db){
     S.unsubInv?.();
     const t=setTimeout(()=>status('La lista de bases tarda en cargar…'),10000);
-    S.unsubInv = S.db.collection('inventarios').onSnapshot(snap=>{ clearTimeout(t); S.invs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.creado-a.creado); renderInvs();
+    S.unsubInv = S.db.collection('inventarios').onSnapshot(snap=>{ clearTimeout(t); S.invs=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.creado-a.creado);
+      // Si renombraron la base abierta, el nombre nuevo se usa en todo (títulos, reportes, Usuarios)
+      { const m=S.cur&&S.invs.find(i=>i.id===S.cur); if(m&&S.meta&&m.nombre&&m.nombre!==S.meta.nombre){ S.meta.nombre=m.nombre; try{ render(); }catch{} try{ presUp(true); }catch{} try{ if(location.hash==='#mas/users') usrLoad(); }catch{} try{ phRender(); }catch{} } }
+      renderInvs();
       const want=lsGet('curInv',''); if(!S.cur){ const pick=S.invs.find(i=>i.id===want)||S.invs[0]; if(pick) selectInv(pick.id); else status('Sube una base en la pestaña Bases para empezar.'); }
       else if(!S.invs.some(i=>i.id===S.cur)){ S.cur=null; S.ix=null; S.reg.clear(); render(); }
       else { const m=S.invs.find(i=>i.id===S.cur); if(m&&JSON.stringify([m.creado,m.stockCreado||0])!==S.metaLoaded){ S.meta=m; selectInv(S.cur); } }
@@ -2918,6 +2921,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.32','Al renombrar una base, el nombre nuevo se ve en todos lados: arriba, Validar, reportes, Usuarios e historial'],
   ['9.8.31','Bases: botón Renombrar para cambiarle el nombre a una base (se ve en todos los equipos)'],
   ['9.8.30','Historial: errores en palabras simples (“No se conectó a la impresora”)'],
   ['9.8.29','Los nombres guardados en mayúsculas se corrigen solos (“KEVIN PORTILLO” → “Kevin Portillo”) en filtros, conteos, reportes y exportaciones'],
@@ -3537,7 +3541,7 @@ function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.c
   const nota=!cur?'':S.phAll?`<p class="small" style="margin:0">Se ven todas las bases. <a href="#" data-phall="0">Ver solo las de “${esc((S.meta&&S.meta.nombre)||'esta base')}”</a></p>`:otras?`<p class="small" style="margin:0">Solo lo impreso con “${esc((S.meta&&S.meta.nombre)||'esta base')}”. Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-phall="1">Verlas también</a></p>`:'';
   box.innerHTML=nota+(rows.length?paginar('ph',rows,box,20,phRender).map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(errCorto(j.err))}</span></div>
-    <span class="small">${j.by?`<b>${quienEq(j.by,j.equipo,j.pc==='Teléfono'?'Teléfono':j.pc?'PC '+j.pc:'')}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
+    <span class="small">${j.by?`<b>${quienEq(j.by,j.equipo,j.pc==='Teléfono'?'Teléfono':j.pc?'PC '+j.pc:'')}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(((S.invs||[]).find(i=>'inv:'+i.id===j.base)||{}).nombre||j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
 ${(()=>{ const ar=[...new Set(it.map(o=>String(o.loc||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})); return ar.length?`<span class="small">📍 ${esc(ar.length<=6?ar.join(', '):ar.slice(0,5).join(', ')+'…')}${ar.length>1?` (${ar.length})`:''}</span>`:''; })()}
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
     ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):`<p class="small">${cur&&!S.phAll&&S.phHist.length?'No hay impresiones de la PC con esta base.':'No hay impresiones de la PC con esta sesión.'}</p>`); }
@@ -3553,9 +3557,10 @@ const haceT=t=>{ const m=Math.round((Date.now()-t)/60000); return m<1?'ahora':m<
 async function usrLoad(){ if(!S.db){ $('usrSum').textContent='Sin conexión a la nube.'; return; } $('usrSum').textContent='Cargando…';
   let us=[]; try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),12000,'tiempo'); us=sn.docs.map(d=>d.data()); }catch(e){ $('usrSum').textContent='No se pudo cargar: '+(e.message||e); return; }
   const now=Date.now(), ACT=10*60000; us=us.filter(u=>now-(u.t||0)<7*864e5).sort((a,b)=>(b.t||0)-(a.t||0)); const act=us.filter(u=>now-(u.t||0)<ACT), varias=(S.invs||[]).length>1, sup=lsGet('supList',[])||[];
+  for(const u of us){ const m=u.inv&&(S.invs||[]).find(i=>i.id===u.inv); if(m&&m.nombre) u.invN=m.nombre; }
   const por={}; for(const u of act){ const k=u.invN||'Sin inventario'; por[k]=(por[k]||0)+1; }
   $('usrSum').textContent=act.length?`${act.length} ${act.length===1?'equipo activo':'equipos activos'} · `+Object.entries(por).map(([k,n])=>`${k}: ${n}`).join(' · '):'Ningún equipo activo en los últimos 10 minutos.';
-  const gk=u=>u.invN||'Sin inventario', gs=[...new Set(us.map(gk))].sort((a,b)=>(por[b]||0)-(por[a]||0)||a.localeCompare(b,'es')); us.sort((a,b)=>gs.indexOf(gk(a))-gs.indexOf(gk(b))||(b.t||0)-(a.t||0)); let gp=null;
+    const gk=u=>u.invN||'Sin inventario', gs=[...new Set(us.map(gk))].sort((a,b)=>(por[b]||0)-(por[a]||0)||a.localeCompare(b,'es')); us.sort((a,b)=>gs.indexOf(gk(a))-gs.indexOf(gk(b))||(b.t||0)-(a.t||0)); let gp=null;
   $('usrList').innerHTML=paginar('usr',us,$('usrList'),30,usrLoad).map(u=>{ const on=now-(u.t||0)<ACT, yo=u.dev===EV.dev, esS=sup.includes(normNom(u.who)), g=gk(u), hd=gs.length>1&&g!==gp?`<h4 class="sub-h" style="margin-top:12px">${esc(g)} <span class="small" style="font-weight:500;text-transform:none">· ${por[g]||0} ${por[g]===1?'activo':'activos'} de ${us.filter(x=>gk(x)===g).length}</span></h4>`:''; gp=g;
     return hd+`<div class="card" style="padding:10px 12px;margin:8px 0;${on?'':'opacity:.6'}"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><div><b>${esc(nomFmt(u.who)||'Sin nombre')}</b>${yo?' <span class="small">(este teléfono)</span>':''}${esS?' <span class="small">· supervisor</span>':''}<div class="small">${u.tipo==='PC'?'PC'+(u.equipo?' · '+esc(u.equipo):''):'Teléfono'+(u.equipo?' · '+esc(u.equipo):'')}${u.ver?' · versión '+esc(u.ver):''}</div></div><span class="small" style="color:${on?'var(--ok)':'var(--mute)'}">${on?'● '+haceT(u.t||0):'Inactivo · '+haceT(u.t||0)}</span></div>
       ${u.tipo!=='PC'&&!yo&&varias?`<label class="small" style="display:block;margin-top:6px">Inventario<select data-uinv="${esc(u.dev)}" data-who="${esc(u.who||'')}">${u.inv?'':'<option value="">Sin inventario</option>'}${S.invs.map(i=>`<option value="${esc(i.id)}"${i.id===u.inv?' selected':''}>${esc(i.nombre||i.id)}</option>`).join('')}</select></label>`:`<div class="small" style="margin-top:4px">Inventario: <b>${esc(u.invN||'Sin inventario')}</b></div>`}</div>`; }).join('')||'<p class="small">Aún no hay equipos.</p>'; }

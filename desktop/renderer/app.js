@@ -1155,6 +1155,7 @@ async function renderUsr() { const tb = $('uTbl').tBodies[0];
     if (S.app.regFor) for (const r of S.app.reg || []) add(r.by, +r.t || 0, S.app.regFor);
     for (const j of S.hist || []) if (j.pc === 'Teléfono' || /^Teléfono/.test(j.src || '')) add(j.by, +j.t || 0, String(j.base || '').startsWith('inv:') ? j.base.slice(4) : '');
     S.usr = [...(S.usr || []), ...extra.values()]; }
+  for (const u of S.usr || []) { const m = u.inv && (S.app.invs || []).find(i => i.id === u.inv); if (m && m.nombre) u.invN = m.nombre; }
   const ACT = 10 * 60000, now = Date.now(), all = (S.usr || []).sort((a, b) => (b.t || 0) - (a.t || 0)), act = all.filter(u => now - (u.t || 0) < ACT);
   const rows = all.filter(u => now - (u.t || 0) < 7 * 864e5), porInv = {}; for (const u of act) { const k = u.invN || 'Sin inventario'; porInv[k] = (porInv[k] || 0) + 1; }
   $('uSum').textContent = act.length ? `${act.length} ${act.length === 1 ? 'equipo activo' : 'equipos activos'} · ` + Object.entries(porInv).map(([k, n]) => `${k}: ${n}`).join(' · ') : 'Ningún equipo activo en los últimos 10 minutos.';
