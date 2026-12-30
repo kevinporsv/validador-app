@@ -1,6 +1,6 @@
 {
-  "versionCode": 127,
-  "versionName": "9.8.12",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.12/validador.apk",
-  "notas": "App 9.8.12 y PC 2.5.23: inventario único arriba, sincronizado con Validar; fuera de Imprimir"
+  "versionCode": 128,
+  "versionName": "9.8.13",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.13/validador.apk",
+  "notas": "App 9.8.13 y PC 2.5.25: un solo selector de inventario (arriba); sin subir base desde ahí"
 }
