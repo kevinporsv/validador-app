@@ -602,15 +602,15 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     <div class="map">
       <div><label for="prLang">Lenguaje</label><select id="prLang"><option value="zpl">ZPL (Zebra y compatibles)</option><option value="tspl">TSPL (TSC, Xprinter, 3nStar…)</option></select></div>
       <div><label for="prConn">Conexión</label><select id="prConn"><option value="tcp">Red (Wi-Fi o cable)</option><option value="bt">Bluetooth</option><option value="pc">La PC con la impresora (por internet)</option></select></div>
-      <p id="prPcBox" class="small hide" style="margin:0">Las etiquetas se mandan al programa <b>Validador Etiquetas</b> de la PC, que las imprime en su impresora USB. En la PC: pestaña “Conexión con la app” › encender <b>Recibir impresiones de los teléfonos</b>, con el mismo código de equipo. Si en el teléfono eliges “Imprimir con mi diseño”, la PC usa ese diseño; si no, usa el que esté elegido en la PC.</p>
+      <p id="prPcBox" class="small hide" style="margin:0">Las etiquetas se mandan al programa <b>Validador Etiquetas</b> de la PC, que las imprime en su impresora USB. En la PC: Conexión › encender <b>Recibir impresiones de los teléfonos</b>, con el mismo código de equipo. Si en el teléfono eliges “Imprimir con mi diseño”, la PC usa ese diseño; si no, usa el que esté elegido en la PC.</p>
       <div id="prParaBox" class="hide"><label for="prPara">Imprimir en</label><select id="prPara"></select></div>
       <div id="prIpBox"><label for="prIp">IP de la impresora</label><input id="prIp" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"></div>
       <div id="prPortBox"><label for="prPort">Puerto</label><input id="prPort" type="number" value="9100" inputmode="numeric"></div>
       <div id="prBtBox" class="hide"><label for="prBt">Impresora Bluetooth (emparejada)</label><select id="prBt"><option value="">Toca “Buscar Bluetooth”</option></select></div>
     </div>
     <div class="row btnrow"><button type="button" id="prBtScan">Buscar Bluetooth</button><button type="button" id="prState">¿Cómo está la impresora?</button></div>
-    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="evPrn" checked style="width:22px;min-height:22px">Usar la misma impresora de red en los teléfonos del evento</label>
-    <p class="small" style="margin:0" id="evPrnNote">Con la conexión por red, el lenguaje, la IP y el puerto pasan a los demás teléfonos de esta sesión. Los teléfonos con Bluetooth o que imprimen por la PC no se cambian.</p>
+    <label style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px;margin:0"><input type="checkbox" id="evPrn" checked style="width:22px;min-height:22px">Usar la misma impresora de red en los teléfonos de esta bodega</label>
+    <p class="small" style="margin:0" id="evPrnNote">Con la conexión por red, el lenguaje, la IP y el puerto pasan a los teléfonos que tienen abierta esta misma base (bodega). Las otras bodegas siguen con su propia impresora, y los teléfonos con Bluetooth o que imprimen por la PC no se cambian.</p>
     <button type="button" id="evPrnPrev" class="hide">Volver a mi impresora anterior</button>
     <h4 class="sub-h">Etiqueta</h4>
     <div><label for="svTam">Tamaño guardado</label><select id="svTam"></select></div>
@@ -1111,7 +1111,7 @@ async function listInvs(){
 
 async function selectInv(id){
   const meta=S.invs.find(i=>i.id===id); if(!meta) return;
-  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); setTimeout(()=>presUp(true),0); if(EN_PC) try{ parent.postMessage({app:'movil',tipo:'inv',id},'*'); }catch{} try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
+  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); setTimeout(()=>presUp(true),0); setTimeout(prnInvWatch,0); if(EN_PC) try{ parent.postMessage({app:'movil',tipo:'inv',id},'*'); }catch{} try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
   S.metaLoaded=JSON.stringify([meta.creado,meta.stockCreado||0]);
   let rows=null; const ck='rows:'+id+':'+meta.creado;
   rows=await IDB.get(ck);
@@ -2792,7 +2792,7 @@ $('prAcross').onchange=prAcrossUI;
 $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.error){ $('prMsg').textContent=j.error; return; }
   $('prBt').innerHTML=j.devices.length?j.devices.map(d=>`<option value="${esc(d.address)}">${esc(d.name||d.address)}</option>`).join(''):'<option value="">No hay impresoras emparejadas: emparéjala en Ajustes › Bluetooth</option>';
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
-$('prSave').onclick=()=>{ setTimeout(calibPushPh,0); const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0,tW:$('prTW').value,tPt:+$('prTPt').value||12,bH:+$('prBH').value||10.9,bMod:+$('prBMod').value||0,dy:+$('prDY').value||0,dx:+$('prDX').value||0,...prExtraForm()});
+$('prSave').onclick=()=>{ setTimeout(calibPushPh,0); setTimeout(prnInvPush,0); const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0,tW:$('prTW').value,tPt:+$('prTPt').value||12,bH:+$('prBH').value||10.9,bMod:+$('prBMod').value||0,dy:+$('prDY').value||0,dx:+$('prDX').value||0,...prExtraForm()});
   prVis(); try{ evListsUI(); }catch{} $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
 async function prRaw(z,ok){ const c=prCfg(); if(c.lang!=='zpl') return status('Estos ajustes son para impresoras ZPL.','bad'); if(c.conn==='pc') return status('La impresora está en la PC: usa estos botones en el programa de la PC.','bad'); if(!prReady()) return status('Configura y guarda la conexión primero.','bad'); const r=await sendPrint(z); status(String(r).startsWith('OK')?ok:'No se pudo: '+String(r).replace(/^ERROR:?/,''),String(r).startsWith('OK')?'ok':'bad'); }
 $('prXCal').onclick=()=>{ $('prSave').click(); const c=prCfg(); prRaw((c.xMN?`^XA^MN${c.xMN}^XZ`:'')+'~JC','Calibrando: la impresora va a sacar algunas etiquetas en blanco.'); };
@@ -2923,6 +2923,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.34','La impresora de red compartida ahora es por bodega: solo cambia en los teléfonos con la misma base abierta'],
   ['9.8.33','Con varias PC recibiendo trabajos, el supervisor elige en Impresora directa a cuál PC imprime este teléfono; cada trabajo sale en una sola PC'],
   ['9.8.32','Al renombrar una base, el nombre nuevo se ve en todos lados: arriba, Validar, reportes, Usuarios e historial'],
   ['9.8.31','Bases: botón Renombrar para cambiarle el nombre a una base (se ve en todos los equipos)'],
@@ -3674,7 +3675,7 @@ status('Conectando…');
   if(!window.TEAM){ status(''); return; } // sin sesión la app no abre ningún inventario: primero se inicia sesión
   const c=window.claude;
   const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
-  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch(); setTimeout(cambioWatch,6000); setTimeout(calibWatch,7000);
+  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch(); setTimeout(cambioWatch,6000); setTimeout(calibWatch,7000); setTimeout(prnInvWatch,8000);
   $('btnPhotoPiece').classList.toggle('hide',!sm);
   if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
   $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;
@@ -3878,7 +3879,7 @@ const evPath=(d='')=>`${PC_PATH}/ajustes${d?'/'+d:''}`;
 const evStrip=els=>(els||[]).map(({_bb,...e})=>{ const o={...e}; delete o.rot; delete o.cond; return o; });
 function evLocal(){ const c=prCfg(), tel={};
   EV_TEL.forEach(k=>{ if(EV_PR.includes(k)){ if(c[k]!==undefined) tel[k]=c[k]; } else tel[k]=lsGet(k,EV_TEL_DEF[k]); });
-  const prn=evPrnOn()&&c.conn==='tcp'&&c.ip?Object.fromEntries(EV_PRN.map(k=>[k,c[k]??null])):null;
+  const prn=null; // La impresora de red ya no es de todo el evento: va por bodega (prnInvPush)
   const co=S.dsEditing?{...c,opt:S.dsBaseOpt||PR_DEF.opt}:c, dis=co.opt!=='design'&&OPT_NAME[co.opt]?{els:JSON.stringify(presetEls(co.opt,co)),usar:true,opt:co.opt}:{els:S.dsEditing?S.dsBase:JSON.stringify((S.ds||[]).map(({_bb,...e})=>e)),usar:co.opt==='design',opt:'design'};
   const etq={w:+c.w||50,h:+c.h||25}, have=EV.have&&EV.have.get('etiqueta');
   for(const k of EV_ETQ){ const v=c.conn==='tcp'&&!EN_PC?(k==='head'?(c.head??104):k==='fill'?c.fill!==false:(c[k]??null)):(have?have[k]??null:null); if(v!=null) etq[k]=v; }
@@ -3921,7 +3922,7 @@ function evApply(id,d){ if(!d||d.dev===EV.dev) return []; if(id==='diseno'&&S.ds
           if(k==='filtroCod'){ try{ if(NATIVE&&Android.setScanFilter) Android.setScanFilter(!!d[k]); }catch{} }
           ch.push({reqLoc:'pedir ubicación',filtroCod:'ignorar lo que no es código',auto:'registrar automático',gunEnd:'la pistola',gunPre:'la pistola',gunSuf:'la pistola'}[k]); } }
       if(pm){ lsSet('printer',c); try{ $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); }catch{} if(!ch.length) ch.push('el formato de impresión'); } }
-    if(id==='impresora'&&evPrnOn()&&d.ip){ const c=lsGet('printer',{}), conn=c.conn||PR_DEF.conn;
+    if(false&&id==='impresora'&&evPrnOn()&&d.ip){ const c=lsGet('printer',{}), conn=c.conn||PR_DEF.conn;
       // Un teléfono con Bluetooth o que imprime por la PC se queda con lo suyo
       if(conn==='tcp'&&EV_PRN.some(k=>d[k]!=null&&String(d[k])!==String(c[k]??''))){
         if(c.ip&&String(c.ip)!==String(d.ip)&&!lsGet('printerPrev',null)) lsSet('printerPrev',{...c});
@@ -3965,8 +3966,19 @@ $('evSend').onclick=async()=>{ if(!evOn()) return status(window.TEAM?'Enciende �
   const n=await evPush(EV_SEC,true); status(n?'✓ Listo: la PC y los demás teléfonos usan ahora los ajustes de este teléfono.':'No se pudo mandar: revisa el internet.',n?'ok':'bad'); };
 $('evPrev').onclick=async()=>{ const p=lsGet('designPrev',null); if(!p) return; if(!await ask('¿Volver al diseño que tenías antes de la última actualización? También se pasa a los demás equipos.')) return;
   const cur=(S.ds||[]).map(({_bb,...e})=>e); S.ds=p; S.dsSel=-1; lsSet('designPrev',cur); dsSave(); try{ dsPreload().then(dsDraw); dsDraw(); }catch{} status('Diseño anterior recuperado.','ok'); evUI(); };
+// Impresora de red por bodega: los teléfonos con la misma base abierta usan la misma IP; cada bodega tiene la suya
+async function prnInvPush(){ if(EN_PC||!S.db||!S.cur||!evPrnOn()) return; const c=prCfg(); if(c.conn!=='tcp'||!c.ip) return; const t=Date.now();
+  try{ await withTimeout(S.db.doc(`${PC_PATH}/cfg/prn_${S.cur}`).set({lang:c.lang||'zpl',ip:c.ip,port:+c.port||9100,t,dev:EV.dev,por:who(),invN:(S.meta&&S.meta.nombre)||''}),15000,'tiempo'); lsSet('prnInvT_'+S.cur,t); }catch{} }
+let prnInvUn=null, prnInvFor='';
+function prnInvWatch(){ if(EN_PC||!S.db||!S.cur||prnInvFor===S.cur) return; try{ prnInvUn&&prnInvUn(); }catch{} prnInvFor=S.cur; const inv=S.cur, ref=S.db.doc(`${PC_PATH}/cfg/prn_${inv}`);
+  const ap=sn=>{ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:null; if(!d||!d.ip||inv!==S.cur||d.dev===EV.dev||!(d.t>(+lsGet('prnInvT_'+inv,0)||0))) return; lsSet('prnInvT_'+inv,d.t);
+    if(!evPrnOn()) return; const c=lsGet('printer',{})||{}, conn=c.conn||PR_DEF.conn; if(conn!=='tcp') return; if(EV_PRN.every(k=>String(d[k]??'')===String(c[k]??''))) return;
+    if(c.ip&&!lsGet('printerPrev',null)) lsSet('printerPrev',{...c}); for(const k of EV_PRN) if(d[k]!=null) c[k]=d[k]; c.conn='tcp'; lsSet('printer',c); try{ prLoad(); }catch{} try{ evPrnUI(); }catch{}
+    status(`Impresora de esta bodega: ${d.ip} (la puso ${nomFmt(d.por)||'un supervisor'}).`,'ok'); };
+  try{ if(typeof ref.onSnapshot==='function'){ prnInvUn=ref.onSnapshot(ap,()=>{}); return; } }catch{}
+  const poll=async()=>{ if(inv!==S.cur) return; try{ ap(await withTimeout(ref.get(),12000,'tiempo')); }catch{} }; poll(); const iv=setInterval(()=>{ if(inv!==S.cur) return clearInterval(iv); if(document.visibilityState==='visible') poll(); },60000); prnInvUn=()=>clearInterval(iv); }
 function evPrnUI(){ const b=$('evPrnPrev'); if(!b) return; $('evPrn').checked=lsGet('evPrn',true)!==false; b.classList.toggle('hide',!lsGet('printerPrev',null)); }
-$('evPrn').onchange=()=>{ lsSet('evPrn',$('evPrn').checked); evPrnUI(); status($('evPrn').checked?'Este teléfono usa la impresora de red del evento.':'Este teléfono ahora usa su propia impresora.','ok'); if($('evPrn').checked&&evOn()){ EV.tSeen.impresora=0; const d=EV.have&&EV.have.get('impresora'); if(d){ const ch=evApply('impresora',d); if(ch.length) status(`Impresora del evento: ${d.ip}.`,'ok'); } } };
+$('evPrn').onchange=()=>{ lsSet('evPrn',$('evPrn').checked); evPrnUI(); status($('evPrn').checked?'Este teléfono usa la impresora de red de su bodega.':'Este teléfono ahora usa su propia impresora.','ok'); if($('evPrn').checked&&S.cur){ localStorage.removeItem('prnInvT_'+S.cur); prnInvFor=''; prnInvWatch(); } };
 $('evPrnPrev').onclick=async()=>{ const p=lsGet('printerPrev',null); if(!p) return; if(!await ask(`¿Volver a tu impresora anterior${p.ip?' ('+p.ip+')':''}? Este teléfono deja de usar la impresora del evento.`)) return;
   EV.applying=true; try{ lsSet('evPrn',false); lsSet('printer',p); localStorage.removeItem('printerPrev'); } finally { EV.applying=false; } EV.sig.impresora=evSig(evLocal().impresora); try{ prLoad(); }catch{} evPrnUI(); status('Volviste a tu impresora anterior. Este teléfono ya no toma la impresora del evento.','ok'); };
 // ===== Guardados con nombre: tamaños de etiqueta (en todos los equipos, también la PC) e impresoras de los teléfonos =====
