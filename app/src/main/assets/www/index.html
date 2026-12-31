@@ -2690,7 +2690,7 @@ async function printItems(items,opt={}){
   status(`Enviando ${total} etiquetas a la impresora…`);
   const r=await sendPrint(data);
   if(String(r).startsWith('OK')){ status(`${total} etiquetas enviadas a la impresora…`,'ok'); prSound('sent'); checkPrinted(total); if(!opt.prueba) phHistLog(items,total,c,true); return true; }
-  status('No se pudo imprimir: '+String(r).replace(/^ERROR:?/,''),'bad'); prSound('err'); if(!opt.prueba) phHistLog(items,total,c,false,String(r).replace(/^ERROR:?/,'').trim()); return false;
+  status('No se pudo imprimir: '+errCorto(String(r).replace(/^ERROR:?/,''))+(c.conn==='tcp'?`. Este teléfono imprime directo a la impresora de red ${c.ip}; si debe imprimir por la PC, un supervisor lo cambia en Más › Impresora directa.`:''),'bad'); prSound('err'); if(!opt.prueba) phHistLog(items,total,c,false,String(r).replace(/^ERROR:?/,'').trim()); return false;
 }
 $('btnPrint').onclick=async()=>{ if(!S.cur) return; const inQ=new Set(S.pq.map(x=>x.id)); const list=printList().filter(e=>!inQ.has(e.id)); if(!list.length) return status('No hay etiquetas por imprimir.','bad');
   printNow(list.map(e=>({c:e.c,d:e.d,loc:e.loc,n:e.n||1,id:e.id}))); };
@@ -2803,6 +2803,8 @@ $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.e
   $('prMsg').textContent=j.devices.length?`${j.devices.length} dispositivos emparejados.`:''; }catch(e){ $('prMsg').textContent='No se pudo leer el Bluetooth: '+e.message; } };
 $('prSave').onclick=()=>{ setTimeout(calibPushPh,0); setTimeout(prnInvPush,0); const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0,tW:$('prTW').value,tPt:+$('prTPt').value||12,bH:+$('prBH').value||10.9,bMod:+$('prBMod').value||0,dy:+$('prDY').value||0,dx:+$('prDX').value||0,...prExtraForm()});
   prVis(); try{ evListsUI(); }catch{} $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
+// Los cambios de la impresora se guardan solos (antes había que tocar Guardar y era fácil olvidarlo)
+{ let prAT=null; const card=$('prSave').closest('.card'); if(card) ['change','input'].forEach(t=>card.addEventListener(t,e=>{ const el=e.target; if(!el.matches('input,select')||el.id==='svPrn'||el.type==='file') return; if(t==='input'&&el.tagName==='SELECT') return; clearTimeout(prAT); prAT=setTimeout(()=>{ try{ $('prSave').click(); }catch{} },t==='input'?900:150); })); }
 async function prRaw(z,ok){ const c=prCfg(); if(c.lang!=='zpl') return status('Estos ajustes son para impresoras ZPL.','bad'); if(c.conn==='pc') return status('La impresora está en la PC: usa estos botones en el programa de la PC.','bad'); if(!prReady()) return status('Configura y guarda la conexión primero.','bad'); const r=await sendPrint(z); status(String(r).startsWith('OK')?ok:'No se pudo: '+String(r).replace(/^ERROR:?/,''),String(r).startsWith('OK')?'ok':'bad'); }
 $('prXCal').onclick=()=>{ $('prSave').click(); const c=prCfg(); prRaw((c.xMN?`^XA^MN${c.xMN}^XZ`:'')+'~JC','Calibrando: la impresora va a sacar algunas etiquetas en blanco.'); };
 $('prXCfg').onclick=()=>prRaw('~WC','Imprimiendo la configuración de la impresora.');
@@ -2932,6 +2934,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.36','Impresora directa: los cambios se guardan solos; el error de impresión dice a qué impresora intentó mandar'],
   ['9.8.35','Imprimir por la PC: en automático cada teléfono manda a la PC que tiene abierta su misma base (bodega)'],
   ['9.8.34','La impresora de red compartida ahora es por bodega: solo cambia en los teléfonos con la misma base abierta'],
   ['9.8.33','Con varias PC recibiendo trabajos, el supervisor elige en Impresora directa a cuál PC imprime este teléfono; cada trabajo sale en una sola PC'],
