@@ -446,8 +446,21 @@ async function askBefore(list) {
   for (const f of fields) { const v = await ask(`Dato para esta impresión: ${f}`, vals[f] ?? ''); if (v === null) return false; vals[f] = v; }
   S.askVals = vals; return true;
 }
+// “Imprimir en”: mandar el trabajo a otra PC del evento (p. ej. la de otra bodega). Solo aparece si hay 2 o más PC recibiendo trabajos.
+async function destLoad() { if (!S.app.db) return $('prDestBox').classList.add('hide'); try { const sn = await S.app.db.collection(usrPath()).get(); const lim = Date.now() - 2 * 864e5;
+  S.pcsRecv = sn.docs.map(d => d.data()).filter(u => u.tipo === 'PC' && u.recibe && u.dev !== evDev() && (u.t || 0) > lim).sort((a, b) => String(a.equipo).localeCompare(String(b.equipo), 'es')); } catch (e) { S.pcsRecv = S.pcsRecv || []; }
+  const v = $('prDest').value, on = (S.pcsRecv || []).length > 0; $('prDestBox').classList.toggle('hide', !on);
+  $('prDest').innerHTML = '<option value="">Esta PC</option>' + (S.pcsRecv || []).map(u => `<option value="${esc(u.dev)}">PC ${esc(u.equipo || 'sin nombre')}${Date.now() - (u.t || 0) > 10 * 60000 ? ' (inactiva)' : ''}</option>`).join(''); $('prDest').value = (S.pcsRecv || []).some(u => u.dev === v) ? v : ''; destUI(); }
+function destUI() { const o = $('prDest').value; $('goPrint').textContent = o ? 'Mandar a ' + $('prDest').selectedOptions[0].textContent.replace(' (inactiva)', '') : 'Imprimir'; }
+async function sendToPc(dev, list) { const u = (S.pcsRecv || []).find(x => x.dev === dev), nom = 'PC ' + ((u && u.equipo) || ''), d0 = designFor(list[0]);
+  if (!(await ask(`¿Mandar ${list.length} etiqueta${list.length === 1 ? '' : 's'} a la ${nom}?\n\nSale en la impresora de esa PC, con el diseño de esta.`, undefined, 'Mandar', 'Cancelar'))) return;
+  const items = packItems(list).map(o => ({ c: String(o.c || ''), d: o.d || '', loc: o.loc || '', q: o.q ?? '', n: Math.max(1, +o.n || 1), ...(o.qd === '__txt' ? { noBar: 1 } : String(o.qd || '').startsWith('__bc:') ? { bc: o.qd.slice(5) } : {}) }));
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), bt = baseTag();
+  try { await S.app.db.doc(shPath('/trabajos/' + id)).set({ id, t: Date.now(), by: nomFmt(S.cfg.who || ''), estado: 'pendiente', items, pcEls: d0 && !list.some(i => i.qd) ? JSON.stringify(d0.els.map(({ _bb, _hid, ...e }) => e)) : null, de: 'pc', deN: S.pcName || '', para: dev, base: bt.base || '', baseN: bt.baseN || '' });
+    msg(`✓ ${list.length} etiquetas mandadas a la ${nom}. Se ve en su lista de trabajos y en el Historial.`, 'ok'); } catch (e) { msg('No se pudo mandar: ' + (e.message || e), 'bad'); } }
 async function doPrint() {
   let list = labelsList(); if (!list.length) return;
+  if ($('prDest') && $('prDest').value) { if (!(await askBefore(list))) return; return sendToPc($('prDest').value, labelsList()); }
   if (!(await askBefore(list))) return; list = labelsList();
   // Confirmación para no imprimir de más por error (Imprimir › Confirmar antes de imprimir)
   const lim = S.cfg.confN ?? 10;
@@ -843,8 +856,11 @@ async function pcRecvStart() { if (S.unsubJobs) return; if (!(await fbReady())) 
   pcRecvUI(); }
 function pcRecvStop() { if (S.unsubJobs) S.unsubJobs(); S.unsubJobs = null; pcRecvUI(); }
 async function pcRecvRun() {
-  if (S.jobBusy || !S.cfg.pcRecv || S.cfg.qPause) return; const j = jobPend().filter(x => !S.jobSeen.has(x._id))[0]; if (!j) return;
+  if (S.jobBusy || !S.cfg.pcRecv || S.cfg.qPause) return; const j = jobPend().filter(x => !S.jobSeen.has(x._id) && (!x.para || x.para === evDev()))[0]; if (!j) return;
   S.jobBusy = true; S.jobSeen.add(j._id); const ref = S.app.db.doc(shPath(`/trabajos/${j._id}`));
+  // Trabajo sin PC elegida: solo una PC lo toma (las demás lo ven ya tomado y no lo imprimen)
+  if (!j.para) { let mio = false; try { await S.app.db.runTransaction(async tx => { const d = await tx.get(ref); if (!d.exists || (d.data() || {}).estado !== 'pendiente') return; tx.update(ref, { estado: 'imprimiendo', pc: S.pcName || 'PC', pcDev: evDev(), recT: Date.now() }); mio = true; }); } catch (e) { mio = false; }
+    if (!mio) { S.jobBusy = false; setTimeout(pcRecvRun, 50); return; } }
   try {
     // Se imprime de una vez; el aviso "imprimiendo" va a la nube en paralelo (antes se esperaba la nube primero)
     const recT = Date.now(); ref.set({ estado: 'imprimiendo', pc: S.pcName || 'PC', recT }, { merge: true }).catch(() => { });
@@ -853,12 +869,12 @@ async function pcRecvRun() {
     const list = items.map((it, i) => ({ ...it, idx: i + 1, tot: items.length, ask: null, serie: '' }));
     if (!list.length) throw new Error('sin etiquetas');
     msg(`Imprimiendo lo que mandó ${j.by || 'un teléfono'} (${list.length})…`);
-    const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: `Teléfono: ${nomFmt(j.by) || 'sin nombre'}`, by: nomFmt(j.by) || '', equipo: j.equipo || '', base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }));
+    const r = await withPrinter(S.cfg.pcPrn, () => printList(list, { label: j.de === 'pc' ? `PC ${j.deN || ''}: ${nomFmt(j.by) || 'sin nombre'}`.replace('PC : ', 'PC: ') : `Teléfono: ${nomFmt(j.by) || 'sin nombre'}`, by: nomFmt(j.by) || '', equipo: j.equipo || '', base: j.base ? { base: j.base, baseN: j.baseN || '' } : null }));
     await ref.set(r && r.ok ? { estado: 'impreso', impT: Date.now(), recT } : { estado: 'error', err: (r && r.err) || 'no se imprimió', recT }, { merge: true });
   } catch (e) { try { await ref.set({ estado: 'error', err: e.message || String(e) }, { merge: true }); } catch (x) { } }
   S.jobBusy = false; setTimeout(pcRecvRun, 300);
 }
-$('pcRecv').onchange = () => { S.cfg.pcRecv = $('pcRecv').checked; save(); S.cfg.pcRecv ? pcRecvStart() : pcRecvStop(); };
+$('pcRecv').onchange = () => { S.cfg.pcRecv = $('pcRecv').checked; save(); S.cfg.pcRecv ? pcRecvStart() : pcRecvStop(); presUpPc(true); };
 
 // ---------------- ajustes del evento: el mismo diseño, tamaño y opciones que los teléfonos con la misma sesión ----------------
 // Nube del evento: _pc/ajustes/{diseno,etiqueta,pc,sesion}. diseno y etiqueta se comparten con los teléfonos; pc solo entre PCs;
@@ -1143,7 +1159,7 @@ document.querySelectorAll('details.ses').forEach(d => d.addEventListener('toggle
 const usrPath = (p = '') => invPath('/_pc/usuarios' + p);
 let presPcT = 0; async function presUpPc(force) { if (!S.app.db) return; const now = Date.now(); if (!force && now - presPcT < 60000) return; presPcT = now;
   const v = S.cfg.baseSel || '', id = v.startsWith('inv:') ? v.slice(4) : '', meta = (S.app.invs || []).find(i => i.id === id);
-  try { await S.app.db.doc(usrPath('/' + evDev())).set({ dev: evDev(), tipo: 'PC', who: S.cfg.who || '', equipo: S.pcName || '', inv: id, invN: meta ? (meta.nombre || meta.id) : (v === 'xls' && S.baseLocal ? 'Excel: ' + S.baseLocal.name : ''), t: now }); } catch (e) { } }
+  try { await S.app.db.doc(usrPath('/' + evDev())).set({ dev: evDev(), tipo: 'PC', who: S.cfg.who || '', equipo: S.pcName || '', recibe: !!S.cfg.pcRecv, ver: S.pcVer || '', inv: id, invN: meta ? (meta.nombre || meta.id) : (v === 'xls' && S.baseLocal ? 'Excel: ' + S.baseLocal.name : ''), t: now }); } catch (e) { } }
 setInterval(() => presUpPc(), 180000);
 const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
 async function renderUsr() { const tb = $('uTbl').tBodies[0];
@@ -1264,7 +1280,7 @@ async function pdfPrueba(zpl, c) {
 
 // ---------------- pestañas y fuentes ----------------
 function showTab(t, vista) { if (!/…$/.test($('msg').textContent)) $('msg').classList.remove('on'); if (t === 'movil') { vista = vista || S.vista || 'validar'; S.vista = vista; } document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t && (!b.dataset.vista || b.dataset.vista === vista))); const on = document.querySelector('.tabs button.on'); $('pgTitle').textContent = on ? on.textContent.trim() : ''; document.querySelectorAll('main.tab').forEach(m => m.classList.toggle('hide', m.id !== 't-' + t));
-  if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') { if (!S.dTabOn) { S.dBase = {}; try { lastSnap = snapOf(); } catch (e) { } } dDraw(); } S.dTabOn = t === 'diseno'; if (t === 'historial') renderHist(); if (t === 'usuarios') renderUsr(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
+  if (t === 'movil') { movilCargar(false); const f = $('movilF'); try { f.contentWindow.postMessage({ app: 'programa', tipo: 'ir', vista }, '*'); } catch (e) { } } if (t === 'diseno') { if (!S.dTabOn) { S.dBase = {}; try { lastSnap = snapOf(); } catch (e) { } } dDraw(); } S.dTabOn = t === 'diseno'; if (t === 'historial') renderHist(); if (t === 'imprimir') destLoad(); if (t === 'usuarios') renderUsr(); if (t === 'impresora') stocksUI(); if (t === 'imprimir') { fillDesignSel(); refreshTotals(); } }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab, b.dataset.vista));
 document.querySelectorAll('.tabs button').forEach(b => { b.title = b.textContent.trim(); });
 function setSrc(s) { S.histLoad = false; if (S.src !== s) $('fArea').value = ''; S.src = s; try { sortUI(); } catch (e) { } document.querySelectorAll('.srcs button').forEach(b => b.classList.toggle('on', b.dataset.src === s)); document.querySelectorAll('.card.src').forEach(c => c.classList.toggle('hide', c.id !== 's-' + s));
@@ -1272,7 +1288,7 @@ function setSrc(s) { S.histLoad = false; if (S.src !== s) $('fArea').value = '';
 document.querySelectorAll('.srcs button').forEach(b => b.onclick = () => { setSrc(b.dataset.src); try { listUI(); } catch (e) { } });
 function fillDesignSel() { const o = S.designs.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join(''); $('pDis').innerHTML = o; $('pDis').value = S.cfg.dis; $('dSel').innerHTML = o; $('dSel').value = S.edit; }
 $('pDis').onchange = () => { S.cfg.dis = $('pDis').value; S.edit = S.cfg.dis; save(); refreshTotals(); };
-$('goPrint').onclick = doPrint;
+$('goPrint').onclick = doPrint; $('prDest').onchange = destUI; setInterval(() => { if (!$('t-imprimir').classList.contains('hide')) destLoad(); }, 60000);
 $('goTest').onclick = () => { const l = labelsList(); if (l.length) printList([l[0]]); };
 $('goZpl').onclick = () => { const l = labelsList(); if (!l.length) return; const z = zplRow(rowsOf(l, S.cfg)[0], S.cfg); $('zplTxt').value = z.length > 20000 ? z.slice(0, 20000) + '\n… (' + z.length.toLocaleString('es') + ' caracteres)' : z; $('zplDlg').showModal(); };
 $('zplCopy').onclick = () => navigator.clipboard.writeText($('zplTxt').value);
@@ -1492,7 +1508,7 @@ function updForzar(a) { if (updTm) return; const b = $('upd'); let n = 60; b.cla
     b.innerHTML = `Versión ${esc(a.version)} lista: el programa se actualiza en ${n} s. <button type="button" class="pri" id="updGo">Actualizar ahora</button>`; $('updGo').onclick = () => { n = 0; tick(); }; n--; };
   tick(); updTm = setInterval(tick, 1000); }
 async function checkUpdate() {
-  const v = X ? await X.version() : '0'; $('ver').innerHTML = `versión ${esc(v)}`; $('ver').title = 'Clic para buscar actualizaciones'; $('ver').style.cursor = 'pointer';
+  const v = X ? await X.version() : '0'; S.pcVer = v; $('ver').innerHTML = `versión ${esc(v)}`; $('ver').title = 'Clic para buscar actualizaciones'; $('ver').style.cursor = 'pointer';
   if (!X || !X.actualizacion) return;
   const show = a => { const b = $('upd'); if (!a) return;
     if (a.estado === 'descargando') { b.innerHTML = `Descargando la versión ${esc(a.version)}… ${a.progreso || 0}%`; b.classList.remove('hide'); }
@@ -1589,7 +1605,7 @@ $('prDel').onclick = async () => { const nm = $('prSel').value; if (!nm) return;
 document.querySelectorAll('input[name=modo]').forEach(r => r.onchange = () => { S.cfg.modo = r.value; save(); });
 // ---------------- historial ----------------
 // Origen: si lo mandó un teléfono o una PC (y en cuál PC se imprimió)
-function histEquipo(j) { const tel = j.pc === 'Teléfono' || /^Teléfono/.test(j.src || '');
+function histEquipo(j) { { const m = String(j.src || '').match(/^PC ([^:]+): /); if (m) return `🖥 PC ${esc(m[1])} · impreso en la PC${j.pc && j.pc !== 'PC' ? ' ' + esc(j.pc) : ''}`; } const tel = j.pc === 'Teléfono' || /^Teléfono/.test(j.src || '');
   if (j.pc === 'Teléfono') return '📱 Teléfono' + (j.equipo ? ' ' + esc(j.equipo) : ''); if (tel) return `📱 Teléfono${j.equipo ? ' ' + esc(j.equipo) : ''} · impreso en la PC${j.pc && j.pc !== 'PC' ? ' ' + esc(j.pc) : ''}`; return `🖥 PC${j.pc && j.pc !== 'PC' ? ' · ' + esc(j.pc) : ''}`; }
 // Áreas (o ubicaciones) que se imprimieron en un trabajo del historial
 function histAreas(j) { const set = [...new Set((j.items || []).map(i => String(i.loc || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));

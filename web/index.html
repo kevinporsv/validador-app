@@ -603,6 +603,7 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
       <div><label for="prLang">Lenguaje</label><select id="prLang"><option value="zpl">ZPL (Zebra y compatibles)</option><option value="tspl">TSPL (TSC, Xprinter, 3nStar…)</option></select></div>
       <div><label for="prConn">Conexión</label><select id="prConn"><option value="tcp">Red (Wi-Fi o cable)</option><option value="bt">Bluetooth</option><option value="pc">La PC con la impresora (por internet)</option></select></div>
       <p id="prPcBox" class="small hide" style="margin:0">Las etiquetas se mandan al programa <b>Validador Etiquetas</b> de la PC, que las imprime en su impresora USB. En la PC: pestaña “Conexión con la app” › encender <b>Recibir impresiones de los teléfonos</b>, con el mismo código de equipo. Si en el teléfono eliges “Imprimir con mi diseño”, la PC usa ese diseño; si no, usa el que esté elegido en la PC.</p>
+      <div id="prParaBox" class="hide"><label for="prPara">Imprimir en</label><select id="prPara"></select></div>
       <div id="prIpBox"><label for="prIp">IP de la impresora</label><input id="prIp" placeholder="192.168.1.50" inputmode="decimal" autocomplete="off"></div>
       <div id="prPortBox"><label for="prPort">Puerto</label><input id="prPort" type="number" value="9100" inputmode="numeric"></div>
       <div id="prBtBox" class="hide"><label for="prBt">Impresora Bluetooth (emparejada)</label><select id="prBt"><option value="">Toca “Buscar Bluetooth”</option></select></div>
@@ -2777,7 +2778,12 @@ function prExtraForm(){ return { head:numOr($('prHead').value,104), md:$('prMD')
 function prExtraLoad(c){ $('prHead').value=c.head??104; $('prMD').value=c.md??''; $('prPR').value=c.pr??''; $('prFill').checked=c.fill!==false; $('prXMN').value=c.xMN||''; $('prXMT').value=c.xMT||''; $('prXMM').value=c.xMM||''; $('prXTA').value=c.xTA??''; $('prXPO').checked=!!c.xPO; }
 function prLoad(){ const c=prCfg(); try{ prExtraLoad(c); }catch{} $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
-function prConnUI(){ const v=$('prConn').value, bt=v==='bt', pc=v==='pc'; $('prIpBox').classList.toggle('hide',bt||pc); $('prPortBox').classList.toggle('hide',bt||pc); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); $('prPcBox').classList.toggle('hide',!pc); }
+// Con varias PC recibiendo trabajos (p. ej. una por bodega), el supervisor elige a cuál imprime este teléfono
+async function paraLoad(){ if(!S.db) return $('prParaBox').classList.add('hide'); let pcs=[]; try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),12000,'tiempo'); const lim=Date.now()-2*864e5; pcs=sn.docs.map(d=>d.data()).filter(u=>u.tipo==='PC'&&u.recibe&&(u.t||0)>lim).sort((a,b)=>String(a.equipo).localeCompare(String(b.equipo),'es')); }catch{}
+  const v=lsGet('pcPara','')||''; $('prPara').innerHTML='<option value="">Cualquier PC que reciba</option>'+pcs.map(u=>`<option value="${esc(u.dev)}">PC ${esc(u.equipo||'sin nombre')}${Date.now()-(u.t||0)>10*60000?' (inactiva)':''}</option>`).join('');
+  $('prPara').value=pcs.some(u=>u.dev===v)?v:''; $('prParaBox').classList.toggle('hide',!($('prConn').value==='pc'&&(pcs.length>1||v))); }
+$('prPara').onchange=()=>{ lsSet('pcPara',$('prPara').value); status($('prPara').value?`Este teléfono imprime en la ${$('prPara').selectedOptions[0].textContent}.`:'Este teléfono imprime en cualquier PC que reciba.','ok'); };
+function prConnUI(){ const v=$('prConn').value, bt=v==='bt', pc=v==='pc'; if(pc) paraLoad(); else $('prParaBox').classList.add('hide'); $('prIpBox').classList.toggle('hide',bt||pc); $('prPortBox').classList.toggle('hide',bt||pc); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); $('prPcBox').classList.toggle('hide',!pc); }
 function prVis(){ const r=prReady(); $('btnPrint').classList.toggle('hide',!r); $('luPrint').classList.toggle('hide',!r); }
 $('prConn').onchange=prConnUI;
 function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelectorAll('.prMulti').forEach(e=>e.classList.toggle('hide',!m)); const lm=$('prOpt').value==='lm'; document.querySelectorAll('.prLmBox').forEach(e=>e.classList.toggle('hide',!lm)); }
@@ -2917,6 +2923,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.33','Con varias PC recibiendo trabajos, el supervisor elige en Impresora directa a cuál PC imprime este teléfono; cada trabajo sale en una sola PC'],
   ['9.8.32','Al renombrar una base, el nombre nuevo se ve en todos lados: arriba, Validar, reportes, Usuarios e historial'],
   ['9.8.31','Bases: botón Renombrar para cambiarle el nombre a una base (se ve en todos los equipos)'],
   ['9.8.30','Historial: errores en palabras simples (“No se conectó a la impresora”)'],
@@ -3390,7 +3397,7 @@ async function pcSend(items,total){
   const lst=items.filter(i=>!i.img).map(i=>({c:String(i.c||''),d:i.d||'',loc:i.loc||'',n:Math.max(1,+i.n||1),...(i.noBar?{noBar:1}:i.bc?{bc:i.bc}:{}),q:(()=>{ const ks=S.ix?S.ix.byKey.get(E.key(i.c)):null; const r=ks&&ks.length?S.ix.rows[ks[0]]:null; return r?.q??''; })()}));
   if(!lst.length){ status('Las imágenes se imprimen solo con impresora directa, no por la PC.','bad'); return false; }
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6), c=prCfg();
-  const job={id,t:Date.now(),by:nomFmt($('who').value||''),equipo:devNom(),estado:'pendiente',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
+  const job={id,t:Date.now(),by:nomFmt($('who').value||''),equipo:devNom(),estado:'pendiente',para:lsGet('pcPara','')||'',items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set(job); }catch(e){ status('No se pudo mandar a la PC: '+(e.message||e),'bad'); return false; }
   status(`${total} etiquetas mandadas a la PC. Esperando que las imprima…`,'ok'); prSound('sent'); pcWatch(id,total); return true; }
 // Se entera al instante cuando la PC cambia el estado del trabajo (antes revisaba cada 2.5 s)
