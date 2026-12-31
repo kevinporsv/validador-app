@@ -1,6 +1,6 @@
 {
-  "versionCode": 157,
-  "versionName": "9.8.42",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.42/validador.apk",
-  "notas": "App 9.8.42: elegir en qué PC imprimir desde arriba en el teléfono"
+  "versionCode": 158,
+  "versionName": "9.8.43",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.43/validador.apk",
+  "notas": "App 9.8.43 y PC 2.5.66: Imprime en solo con PC conectadas, sin repetir"
 }
