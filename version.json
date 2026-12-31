@@ -1,6 +1,6 @@
 {
-  "versionCode": 147,
-  "versionName": "9.8.32",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.32/validador.apk",
-  "notas": "App 9.8.32 y PC 2.5.53: el nombre nuevo de la base se aplica en todos lados"
+  "versionCode": 148,
+  "versionName": "9.8.33",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.33/validador.apk",
+  "notas": "App 9.8.33 y PC 2.5.54: imprimir en otra PC del evento; un trabajo sale en una sola PC"
 }
