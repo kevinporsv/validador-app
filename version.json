@@ -1,6 +1,6 @@
 {
-  "versionCode": 150,
-  "versionName": "9.8.35",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.35/validador.apk",
-  "notas": "App 9.8.35: cada teléfono imprime en la PC de su misma base"
+  "versionCode": 151,
+  "versionName": "9.8.36",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.36/validador.apk",
+  "notas": "App 9.8.36: impresora del teléfono se guarda sola; error más claro"
 }
