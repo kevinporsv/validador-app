@@ -130,6 +130,7 @@ nav a[aria-current]{border-color:var(--blue2);color:var(--blue2)}
     <div class="hd-num"><b id="pTxt">0 / 0</b><span id="pPct"></span></div>
     <div class="bar"><i id="pBar"></i></div>
     <span class="hd-sub" id="pSub">Códigos con existencia etiquetados</span>
+    <label id="hdPara" class="hd-sub hide" style="display:flex;align-items:center;gap:6px;margin-top:6px">🖨 Imprime en <select id="hdParaSel" style="flex:1;min-height:34px;padding:4px 8px;font-size:14px"></select></label>
   </div>
 </div></header>
 <nav class="bnav" aria-label="Secciones">
@@ -1115,7 +1116,7 @@ async function listInvs(){
 
 async function selectInv(id){
   const meta=S.invs.find(i=>i.id===id); if(!meta) return;
-  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); setTimeout(()=>presUp(true),0); setTimeout(prnInvWatch,0); if(EN_PC) try{ parent.postMessage({app:'movil',tipo:'inv',id},'*'); }catch{} try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
+  S.cur=id; S.meta=meta; lsSet('curInv',id); renderInvs(); setTimeout(()=>presUp(true),0); setTimeout(prnInvWatch,0); setTimeout(hdParaLoad,500); if(EN_PC) try{ parent.postMessage({app:'movil',tipo:'inv',id},'*'); }catch{} try{ pqSwitch(id); }catch{} try{ if(S.phHist&&S.phHist.length) phRender(); }catch{} status(`Cargando "${meta.nombre}"…`);
   S.metaLoaded=JSON.stringify([meta.creado,meta.stockCreado||0]);
   let rows=null; const ck='rows:'+id+':'+meta.creado;
   rows=await IDB.get(ck);
@@ -2794,11 +2795,20 @@ async function paraDest(){ const v=lsGet('pcPara','')||''; if(v==='*') return ''
 async function paraRefresh(){
   if(Date.now()-paraCache.t>60000){ try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),8000,'tiempo'); paraCache={t:Date.now(),pcs:sn.docs.map(d=>d.data()).filter(u=>u.tipo==='PC'&&u.recibe)}; }catch{} } }
 function paraNom(dev){ if(String(dev).startsWith('inv:')){ const id=dev.slice(4), m=(S.invs||[]).find(i=>i.id===id); return `la PC de “${(m&&m.nombre)||'esta bodega'}”`; } const u=(paraCache.pcs||[]).find(x=>x.dev===dev); return u?`la PC ${u.equipo||''}${u.who?' ('+nomFmt(u.who)+')':''}`.trim():'la PC'; }
+// Selector rápido arriba (solo supervisores, imprimiendo por la PC y con 2 o más PC recibiendo): igual que “Imprimir en” de la PC
+async function hdParaLoad(){ const box=$('hdPara'); if(EN_PC||!S.db||staffOn()||prCfg().conn!=='pc'){ box.classList.add('hide'); return; } try{ await paraRefresh(); }catch{}
+  const lim=Date.now()-2*864e5, pcs=(paraCache.pcs||[]).filter(u=>(u.t||0)>lim).sort((a,b)=>String(a.equipo).localeCompare(String(b.equipo),'es')); const v=lsGet('pcPara','')||'';
+  if(pcs.length<2&&!v){ box.classList.add('hide'); return; }
+  const mia=pcs.filter(u=>u.inv===S.cur);
+  $('hdParaSel').innerHTML=`<option value="">La PC de esta bodega${mia.length?' ('+esc(mia.map(u=>u.equipo||'PC').join(', '))+')':''}</option><option value="*">Cualquier PC</option>`+pcs.map(u=>`<option value="${esc(u.dev)}">PC ${esc(u.equipo||'sin nombre')}${u.invN?' · '+esc(u.invN):''}${Date.now()-(u.t||0)>10*60000?' (inactiva)':''}</option>`).join('');
+  $('hdParaSel').value=v==='*'||pcs.some(u=>u.dev===v)?v:''; box.classList.remove('hide'); }
+$('hdParaSel').onchange=()=>{ lsSet('pcPara',$('hdParaSel').value); try{ paraLoad(); }catch{} const t=$('hdParaSel').selectedOptions[0]; status(`Se imprime en: ${t?t.textContent.replace(' (inactiva)',''):'la PC de esta bodega'}.`,'ok'); };
+setInterval(()=>{ if(document.visibilityState==='visible') hdParaLoad(); },60000);
 async function paraLoad(){ if(!S.db) return $('prParaBox').classList.add('hide'); let pcs=[]; try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),12000,'tiempo'); const lim=Date.now()-2*864e5; pcs=sn.docs.map(d=>d.data()).filter(u=>u.tipo==='PC'&&u.recibe&&(u.t||0)>lim).sort((a,b)=>String(a.equipo).localeCompare(String(b.equipo),'es')); }catch{}
   const v=lsGet('pcPara','')||''; $('prPara').innerHTML='<option value="">Automático: la PC de mi bodega</option><option value="*">Cualquier PC que reciba</option>'+pcs.map(u=>`<option value="${esc(u.dev)}">PC ${esc(u.equipo||'sin nombre')}${u.invN?' · '+esc(u.invN):''}${Date.now()-(u.t||0)>10*60000?' (inactiva)':''}</option>`).join('');
   $('prPara').value=v==='*'||pcs.some(u=>u.dev===v)?v:''; $('prParaBox').classList.toggle('hide',!($('prConn').value==='pc'&&(pcs.length>1||v))); }
-$('prPara').onchange=()=>{ lsSet('pcPara',$('prPara').value); status($('prPara').value==='*'?'Este teléfono imprime en cualquier PC que reciba.':$('prPara').value?`Este teléfono imprime en la ${$('prPara').selectedOptions[0].textContent}.`:'Este teléfono imprime en la PC que tiene abierta su misma base.','ok'); };
-function prConnUI(){ const v=$('prConn').value, bt=v==='bt', pc=v==='pc'; if(pc) paraLoad(); else $('prParaBox').classList.add('hide'); $('prIpBox').classList.toggle('hide',bt||pc); $('prPortBox').classList.toggle('hide',bt||pc); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); $('prPcBox').classList.toggle('hide',!pc); }
+$('prPara').onchange=()=>{ lsSet('pcPara',$('prPara').value); try{ hdParaLoad(); }catch{} status($('prPara').value==='*'?'Este teléfono imprime en cualquier PC que reciba.':$('prPara').value?`Este teléfono imprime en la ${$('prPara').selectedOptions[0].textContent}.`:'Este teléfono imprime en la PC que tiene abierta su misma base.','ok'); };
+function prConnUI(){ const v=$('prConn').value, bt=v==='bt', pc=v==='pc'; setTimeout(()=>{ try{ hdParaLoad(); }catch{} },300); if(pc) paraLoad(); else $('prParaBox').classList.add('hide'); $('prIpBox').classList.toggle('hide',bt||pc); $('prPortBox').classList.toggle('hide',bt||pc); $('prBtBox').classList.toggle('hide',!bt); $('prBtScan').classList.toggle('hide',!bt); $('prPcBox').classList.toggle('hide',!pc); }
 function prVis(){ const r=prReady(); $('btnPrint').classList.toggle('hide',!r); $('luPrint').classList.toggle('hide',!r); }
 $('prConn').onchange=prConnUI;
 function prAcrossUI(){ const m=$('prAcross').value!=='1'; document.querySelectorAll('.prMulti').forEach(e=>e.classList.toggle('hide',!m)); const lm=$('prOpt').value==='lm'; document.querySelectorAll('.prLmBox').forEach(e=>e.classList.toggle('hide',!lm)); }
@@ -2940,6 +2950,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.42','Arriba, debajo del avance: “🖨 Imprime en” para que el supervisor elija en qué PC sale (la de esta bodega u otra), como en la PC'],
   ['9.8.41','Historial de impresiones en el teléfono más claro'],
   ['9.8.40','Imprimir por la PC: lo de una bodega sale solo en la PC que tiene esa base; si está cerrada, queda en espera y nunca sale en otra bodega'],
   ['9.8.39','Al imprimir por la PC, dice a cuál PC se mandó y avisa si ninguna lo está recibiendo'],
@@ -3268,7 +3279,7 @@ const normNom=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').t
 function esSup(){ const l=lsGet('supList',[])||[]; const w=normNom(lsGet('who','')); return !!w&&l.includes(w); }
 function staffOn(){ return !EN_PC&&!!window.TEAM&&!esSup(); }
 function soloOn(){ return !EN_PC&&(lsGet('soloVal',false)||staffOn()); }
-let supUnsub=null; function supSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:{}; lsSet('supList',Array.isArray(d.sup)?d.sup:[]); soloApply(); soloGuard(); try{ renderReg(); }catch{} }
+let supUnsub=null; function supSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:{}; lsSet('supList',Array.isArray(d.sup)?d.sup:[]); soloApply(); soloGuard(); try{ hdParaLoad(); }catch{} try{ renderReg(); }catch{} }
 // Un supervisor puede cambiarle el inventario a este teléfono desde la PC (Usuarios)
 let cambioOn=false; function cambioSet(sn){ const d=sn&&sn.exists?(typeof sn.data==='function'?sn.data():sn.data)||{}:null; if(!d||!d.id||!(d.t>(+lsGet('cambioT',0)||0))) return; lsSet('cambioT',d.t);
   if(d.id===S.cur) return; if(!(S.invs||[]).some(i=>i.id===d.id)) return status(`${d.por||'El supervisor'} quiso cambiarte a “${d.nombre||d.id}”, pero ese inventario no está en este teléfono.`,'bad');
@@ -3703,7 +3714,7 @@ status('Conectando…');
   if(!window.TEAM){ status(''); return; } // sin sesión la app no abre ningún inventario: primero se inicia sesión
   const c=window.claude;
   const [db,dl,sm]=await Promise.all(['db','downloads','sample'].map(n=>c?.use?c.use(n).catch(()=>null):null));
-  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch(); setTimeout(cambioWatch,6000); setTimeout(calibWatch,7000); setTimeout(prnInvWatch,8000);
+  S.db=db; S.dl=dl; S.sample=sm; setTimeout(()=>presUp(true),4000); supWatch(); setTimeout(cambioWatch,6000); setTimeout(calibWatch,7000); setTimeout(hdParaLoad,9000); setTimeout(prnInvWatch,8000);
   $('btnPhotoPiece').classList.toggle('hide',!sm);
   if(sm){ try{ const lim=await sm.limits(); if(!lim?.images){ S.sample=null; $('btnPhotoPiece').classList.add('hide'); } }catch{} }
   $('btnXlsx').disabled=$('btnPdf').disabled=$('btnLM').disabled=$('btnReviewXlsx').disabled=!dl;
