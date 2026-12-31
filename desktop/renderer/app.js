@@ -1665,6 +1665,8 @@ $('goPdf').onclick = async () => { let list = labelsList(); if (!list.length) re
 // ---------------- arranque ----------------
 (async () => {
   await loadAll(); if (S.cfg.who && S.cfg.who !== nomFmt(S.cfg.who)) { S.cfg.who = nomFmt(S.cfg.who); save(true); }
+  // Una vez (2.5.64): todas las PC reciben las impresiones de los teléfonos (cada trabajo va a la PC de su bodega, sin duplicar)
+  if (!S.cfg.migRecv) { S.cfg.pcRecv = true; S.cfg.migRecv = true; save(true); }
   S.hist = (X ? await X.leer('historial') : JSON.parse(localStorage.getItem('historial') || 'null')) || [];
   cfgToUI(); serieUI(); stocksUI(); try { tamFix(); } catch (e) { } fillDesignSel(); setSrc('excel'); loadPrinters(); checkUpdate(); renderHist(); lastSnap = snapOf(); baseUI(); if (X && X.equipo) X.equipo().then(n => { S.pcName = n; }).catch(() => { }); if (!S.cfg.team) { lgShow(); if (S.cfg.movidoMsg) { $('lgOld').textContent = S.cfg.movidoMsg; $('lgOld').classList.remove('hide'); } else if (S.cfg.sinAcceso) { $('lgOld').textContent = 'Esta versión ya no se usa sin iniciar sesión. Entra con el Auth y el CCode del evento. Lo que se guardó antes no se borra.'; $('lgOld').classList.remove('hide'); } } else if (!String(S.cfg.who || '').trim()) setTimeout(() => setWhoPc(true), 800); if (S.cfg.team && !S.cfg.pcRecv) fbConnect().then(() => baseUI()).catch(() => { }); pcRecvUI(); if (S.cfg.pcRecv) pcRecvStart();
   if (S.cfg.team || !S.cfg.fbCfg) { /* conexión bajo demanda */ }
