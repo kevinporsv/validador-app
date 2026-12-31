@@ -1,6 +1,6 @@
 {
-  "versionCode": 149,
-  "versionName": "9.8.34",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.34/validador.apk",
-  "notas": "App 9.8.34: impresora de red compartida por bodega"
+  "versionCode": 150,
+  "versionName": "9.8.35",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.35/validador.apk",
+  "notas": "App 9.8.35: cada teléfono imprime en la PC de su misma base"
 }
