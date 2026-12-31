@@ -2535,9 +2535,12 @@ $('luPrint').onclick=async()=>{ const {list,err}=luList(); if(err||!list.length)
   await printItems(list.map(l=>({c:l,n:cp,isLoc:true}))); };
 
 /* ---------- impresora directa (app Android) ---------- */
-const PR_DEF={lang:'zpl',conn:'tcp',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50,h:25,opt:'desc',across:1,gap:2.5,ml:2};
+const PR_DEF={lang:'zpl',conn:'pc',ip:'',port:9100,bt:'',btName:'',dpi:203,w:50,h:25,opt:'desc',across:1,gap:2.5,ml:2};
 const prCfg=()=>({...PR_DEF,...lsGet('printer',{})});
 const EN_PC=window.parent!==window&&/[?&]pc=1\b/.test(location.search);
+// Una sola vez (9.8.37): todos los teléfonos pasan a imprimir por la PC, porque las impresoras están por USB en las PC.
+// La conexión anterior queda guardada (printerPrev) por si un supervisor la quiere recuperar.
+if(!EN_PC&&!lsGet('migConnPc',false)){ try{ const c=lsGet('printer',null); if(c&&c.conn&&c.conn!=='pc'){ if(!lsGet('printerPrev',null)) lsSet('printerPrev',{...c}); c.conn='pc'; lsSet('printer',c); } }catch{} lsSet('migConnPc',true); }
 // Con el programa de la PC se habla por mensajes (funciona aunque Windows aísle los archivos locales)
 const pcAsk=(tipo,datos)=>new Promise((ok,mal)=>{ const id=Math.random().toString(36).slice(2); const f=e=>{ const m=e.data||{}; if(m.id!==id) return; removeEventListener('message',f); m.error?mal(new Error(m.error)):ok(m.r); }; addEventListener('message',f); window.parent.postMessage({app:'validador',tipo,id,datos},'*'); setTimeout(()=>{ removeEventListener('message',f); mal(new Error('el programa no respondió')); },10*60*1000); });
 if(EN_PC) addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[1-8pPoOfF\/]$/.test(e.key)){ e.preventDefault(); try{ window.parent.postMessage({app:'validador',tipo:'tecla',k:e.key,shift:e.shiftKey},'*'); }catch{} } });
@@ -2776,7 +2779,7 @@ $('cusPrint').onclick=()=>{ const it=cusItem(); if(it) printNow([it]); };
 const numOr=(v,d)=>v===''||v==null||isNaN(+v)?d:+v;
 function prExtraForm(){ return { head:numOr($('prHead').value,104), md:$('prMD').value===''?null:numOr($('prMD').value,null), pr:$('prPR').value===''?null:numOr($('prPR').value,null), fill:$('prFill').checked, xMN:$('prXMN').value, xMT:$('prXMT').value, xMM:$('prXMM').value, xTA:$('prXTA').value===''?'':numOr($('prXTA').value,''), xPO:$('prXPO').checked }; }
 function prExtraLoad(c){ $('prHead').value=c.head??104; $('prMD').value=c.md??''; $('prPR').value=c.pr??''; $('prFill').checked=c.fill!==false; $('prXMN').value=c.xMN||''; $('prXMT').value=c.xMT||''; $('prXMM').value=c.xMM||''; $('prXTA').value=c.xTA??''; $('prXPO').checked=!!c.xPO; }
-function prLoad(){ const c=prCfg(); try{ prExtraLoad(c); }catch{} $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
+function prLoad(){ S.prLoaded=true; const c=prCfg(); try{ prExtraLoad(c); }catch{} $('prLang').value=c.lang; $('prConn').value=c.conn; $('prIp').value=c.ip; $('prPort').value=c.port; $('prDpi').value=String(c.dpi); $('prW').value=c.w; $('prH').value=c.h; $('prOpt').value=c.opt; $('prAcross').value=String(c.across||1); $('prGap').value=c.gap; $('prML').value=c.ml; $('prTW').value=c.tW||'normal'; $('prTPt').value=c.tPt||12; $('prBH').value=c.bH||10.9; $('prBMod').value=String(c.bMod||0); $('prDY').value=c.dy||0; $('prDX').value=c.dx||0; prAcrossUI();
   if(c.bt&&![...$('prBt').options].some(o=>o.value===c.bt)) $('prBt').innerHTML=`<option value="${esc(c.bt)}">${esc(c.btName||c.bt)}</option>`; $('prBt').value=c.bt; prConnUI(); prVis(); }
 // Con varias PC recibiendo trabajos (p. ej. una por bodega), el supervisor elige a cuál imprime este teléfono
 // A qué PC va el trabajo: la elegida, cualquiera (*), o en automático la PC que tiene abierta la misma base que este teléfono
@@ -2800,7 +2803,7 @@ $('prBtScan').onclick=()=>{ try{ const j=JSON.parse(Android.btDevices()); if(j.e
 $('prSave').onclick=()=>{ setTimeout(calibPushPh,0); setTimeout(prnInvPush,0); const o=$('prBt').selectedOptions[0]; lsSet('printer',{lang:$('prLang').value,conn:$('prConn').value,ip:$('prIp').value.trim(),port:+$('prPort').value||9100,bt:$('prBt').value,btName:o?o.textContent:'',dpi:+$('prDpi').value||203,w:+$('prW').value||50,h:+$('prH').value||25,opt:$('prOpt').value,across:+$('prAcross').value||1,gap:+$('prGap').value||0,ml:+$('prML').value||0,tW:$('prTW').value,tPt:+$('prTPt').value||12,bH:+$('prBH').value||10.9,bMod:+$('prBMod').value||0,dy:+$('prDY').value||0,dx:+$('prDX').value||0,...prExtraForm()});
   prVis(); try{ evListsUI(); }catch{} $('prMsg').textContent=prReady()?'Impresora guardada. Ya aparece “Imprimir en impresora” en Registro y en Etiquetas de ubicación.':'Guardado, pero falta la IP o elegir la impresora Bluetooth.'; };
 // Los cambios de la impresora se guardan solos (antes había que tocar Guardar y era fácil olvidarlo)
-{ let prAT=null; const card=$('prSave').closest('.card'); if(card) ['change','input'].forEach(t=>card.addEventListener(t,e=>{ const el=e.target; if(!el.matches('input,select')||el.id==='svPrn'||el.type==='file') return; if(t==='input'&&el.tagName==='SELECT') return; clearTimeout(prAT); prAT=setTimeout(()=>{ try{ $('prSave').click(); }catch{} },t==='input'?900:150); })); }
+{ let prAT=null; const card=$('prSave').closest('.card'); if(card) ['change','input'].forEach(t=>card.addEventListener(t,e=>{ const el=e.target; if(!el.matches('input,select')||el.id==='svPrn'||el.type==='file') return; if(t==='input'&&el.tagName==='SELECT') return; if(!S.prLoaded) return; clearTimeout(prAT); prAT=setTimeout(()=>{ try{ $('prSave').click(); }catch{} },t==='input'?900:150); })); }
 async function prRaw(z,ok){ const c=prCfg(); if(c.lang!=='zpl') return status('Estos ajustes son para impresoras ZPL.','bad'); if(c.conn==='pc') return status('La impresora está en la PC: usa estos botones en el programa de la PC.','bad'); if(!prReady()) return status('Configura y guarda la conexión primero.','bad'); const r=await sendPrint(z); status(String(r).startsWith('OK')?ok:'No se pudo: '+String(r).replace(/^ERROR:?/,''),String(r).startsWith('OK')?'ok':'bad'); }
 $('prXCal').onclick=()=>{ $('prSave').click(); const c=prCfg(); prRaw((c.xMN?`^XA^MN${c.xMN}^XZ`:'')+'~JC','Calibrando: la impresora va a sacar algunas etiquetas en blanco.'); };
 $('prXCfg').onclick=()=>prRaw('~WC','Imprimiendo la configuración de la impresora.');
@@ -2930,6 +2933,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.37','Todos los teléfonos imprimen por la PC (la de su bodega). La conexión anterior se puede recuperar en Impresora directa'],
   ['9.8.36','Impresora directa: los cambios se guardan solos; el error de impresión dice a qué impresora intentó mandar'],
   ['9.8.35','Imprimir por la PC: en automático cada teléfono manda a la PC que tiene abierta su misma base (bodega)'],
   ['9.8.34','La impresora de red compartida ahora es por bodega: solo cambia en los teléfonos con la misma base abierta'],
