@@ -447,10 +447,10 @@ async function askBefore(list) {
   S.askVals = vals; return true;
 }
 // “Imprimir en”: mandar el trabajo a otra PC del evento (p. ej. la de otra bodega). Solo aparece si hay 2 o más PC recibiendo trabajos.
-async function destLoad() { if (!S.app.db) return $('prDestBox').classList.add('hide'); try { const sn = await S.app.db.collection(usrPath()).get(); const lim = Date.now() - 2 * 864e5;
+async function destLoad() { if (!S.app.db) return $('prDestBox').classList.add('hide'); try { const sn = await S.app.db.collection(usrPath()).get(); const lim = Date.now() - 10 * 60000; // solo PC conectadas
   S.pcsRecv = sn.docs.map(d => d.data()).filter(u => u.tipo === 'PC' && u.recibe && u.dev !== evDev() && (u.t || 0) > lim).sort((a, b) => String(a.equipo).localeCompare(String(b.equipo), 'es')); } catch (e) { S.pcsRecv = S.pcsRecv || []; }
   const v = $('prDest').value, on = (S.pcsRecv || []).length > 0; $('prDestBox').classList.toggle('hide', !on);
-  $('prDest').innerHTML = '<option value="">Esta PC</option>' + (S.pcsRecv || []).map(u => `<option value="${esc(u.dev)}">PC ${esc(u.equipo || 'sin nombre')}${Date.now() - (u.t || 0) > 10 * 60000 ? ' (inactiva)' : ''}</option>`).join(''); $('prDest').value = (S.pcsRecv || []).some(u => u.dev === v) ? v : ''; destUI(); }
+  $('prDest').innerHTML = `<option value="">Esta PC${S.pcName ? ' (' + esc(S.pcName) + ')' : ''}</option>` + (S.pcsRecv || []).map(u => `<option value="${esc(u.dev)}">PC ${esc(u.equipo || 'sin nombre')}${u.invN ? ' · ' + esc(u.invN) : ''}</option>`).join(''); $('prDest').value = (S.pcsRecv || []).some(u => u.dev === v) ? v : ''; destUI(); }
 function destUI() { const o = $('prDest').value; $('goPrint').textContent = o ? 'Mandar a ' + $('prDest').selectedOptions[0].textContent.replace(' (inactiva)', '') : 'Imprimir'; }
 async function sendToPc(dev, list) { const u = (S.pcsRecv || []).find(x => x.dev === dev), nom = 'PC ' + ((u && u.equipo) || ''), d0 = designFor(list[0]);
   if (!(await ask(`¿Mandar ${list.length} etiqueta${list.length === 1 ? '' : 's'} a la ${nom}?\n\nSale en la impresora de esa PC, con el diseño de esta.`, undefined, 'Mandar', 'Cancelar'))) return;
