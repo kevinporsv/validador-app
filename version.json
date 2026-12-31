@@ -1,6 +1,6 @@
 {
-  "versionCode": 151,
-  "versionName": "9.8.36",
-  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.36/validador.apk",
-  "notas": "App 9.8.36: impresora del teléfono se guarda sola; error más claro"
+  "versionCode": 152,
+  "versionName": "9.8.37",
+  "url": "https://github.com/kevinporsv/validador-app/releases/download/v9.8.37/validador.apk",
+  "notas": "App 9.8.37: imprimir por la PC por defecto y en todos los teléfonos"
 }
