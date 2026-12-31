@@ -481,8 +481,8 @@ pre.prev{font-size:13px;background:var(--zone);padding:10px;border-radius:8px;ov
     </div>
   </div>
   <div class="card" id="phCard">
-    <h3 style="font-size:20px;margin:0">Historial de impresiones de la PC</h3>
-    <p class="small" style="margin:0">Lo que se imprimió en el programa de la PC con la base (inventario) elegida arriba. Puedes mandarlo a imprimir otra vez en la PC.</p>
+    <h3 style="font-size:20px;margin:0">Historial de impresiones</h3>
+    <p class="small" style="margin:0">Lo que se imprimió en las PC y en los teléfonos con la base elegida arriba. Puedes mandarlo a imprimir otra vez en la PC.</p>
     <div class="row"><input id="phQ" placeholder="Buscar código" style="flex:1"><select id="phUsr" class="hide" style="flex:1"></select><button type="button" id="phLoad">Actualizar</button></div>
     <div id="phList"><p class="small">Toca Actualizar.</p></div>
   </div>
@@ -2789,9 +2789,11 @@ function prLoad(){ S.prLoaded=true; const c=prCfg(); try{ prExtraLoad(c); }catch
 // A qué PC va el trabajo: la elegida, cualquiera (*), o en automático la PC que tiene abierta la misma base que este teléfono
 let paraCache={t:0,pcs:[]};
 async function paraDest(){ const v=lsGet('pcPara','')||''; if(v==='*') return ''; if(v) return v; if(!S.db||!S.cur) return '';
-  if(Date.now()-paraCache.t>60000){ try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),8000,'tiempo'); paraCache={t:Date.now(),pcs:sn.docs.map(d=>d.data()).filter(u=>u.tipo==='PC'&&u.recibe)}; }catch{ return ''; } }
-  const lim=Date.now()-2*864e5, m=paraCache.pcs.filter(u=>u.inv===S.cur&&(u.t||0)>lim).sort((a,b)=>(b.t||0)-(a.t||0)); return m.length?m[0].dev:''; }
-function paraNom(dev){ const u=(paraCache.pcs||[]).find(x=>x.dev===dev); return u?`la PC ${u.equipo||''}${u.who?' ('+nomFmt(u.who)+')':''}`.trim():'la PC'; }
+  // Automático: el trabajo queda para la PC que tenga abierta esta misma base (aunque ahora esté cerrada: sale cuando se abra). Nunca sale en otra bodega.
+  try{ await paraRefresh(); }catch{} return 'inv:'+S.cur; }
+async function paraRefresh(){
+  if(Date.now()-paraCache.t>60000){ try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),8000,'tiempo'); paraCache={t:Date.now(),pcs:sn.docs.map(d=>d.data()).filter(u=>u.tipo==='PC'&&u.recibe)}; }catch{} } }
+function paraNom(dev){ if(String(dev).startsWith('inv:')){ const id=dev.slice(4), m=(S.invs||[]).find(i=>i.id===id); return `la PC de “${(m&&m.nombre)||'esta bodega'}”`; } const u=(paraCache.pcs||[]).find(x=>x.dev===dev); return u?`la PC ${u.equipo||''}${u.who?' ('+nomFmt(u.who)+')':''}`.trim():'la PC'; }
 async function paraLoad(){ if(!S.db) return $('prParaBox').classList.add('hide'); let pcs=[]; try{ const sn=await withTimeout(S.db.collection(`${PC_PATH}/usuarios`).get(),12000,'tiempo'); const lim=Date.now()-2*864e5; pcs=sn.docs.map(d=>d.data()).filter(u=>u.tipo==='PC'&&u.recibe&&(u.t||0)>lim).sort((a,b)=>String(a.equipo).localeCompare(String(b.equipo),'es')); }catch{}
   const v=lsGet('pcPara','')||''; $('prPara').innerHTML='<option value="">Automático: la PC de mi bodega</option><option value="*">Cualquier PC que reciba</option>'+pcs.map(u=>`<option value="${esc(u.dev)}">PC ${esc(u.equipo||'sin nombre')}${u.invN?' · '+esc(u.invN):''}${Date.now()-(u.t||0)>10*60000?' (inactiva)':''}</option>`).join('');
   $('prPara').value=v==='*'||pcs.some(u=>u.dev===v)?v:''; $('prParaBox').classList.toggle('hide',!($('prConn').value==='pc'&&(pcs.length>1||v))); }
@@ -2938,6 +2940,7 @@ $('teamMove').onclick=async()=>{
 };
 /* ---------- novedades por versión ---------- */
 const NEWS=[
+  ['9.8.40','Imprimir por la PC: lo de una bodega sale solo en la PC que tiene esa base; si está cerrada, queda en espera y nunca sale en otra bodega'],
   ['9.8.39','Al imprimir por la PC, dice a cuál PC se mandó y avisa si ninguna lo está recibiendo'],
   ['9.8.38','Usuarios: también se le puede cambiar la base a una PC'],
   ['9.8.37','Todos los teléfonos imprimen por la PC (la de su bodega). La conexión anterior se puede recuperar en Impresora directa'],
@@ -3295,7 +3298,7 @@ const MAS_SEC=[
     ['printer','Impresora directa','IP, formato, centrado y estado de la impresora','<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><path d="M7 14h10v7H7z"/>'],
     ['design','Diseño de etiqueta','Arma tu etiqueta y todas se imprimen así','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M7 16h4"/>'],
     ['xlsp','Excel o PDF por áreas','Detallado de Área o del sistema: imprime por áreas','<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'],
-    ['phist','Historial de la PC','Lo que se imprimió en la PC y reimprimir','<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'],
+    ['phist','Historial de impresiones','Lo impreso en PC y teléfonos, y reimprimir','<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'],
     ['custom','Impresión personalizada','Cualquier código, texto o imagen','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>'],
     ['locs','Etiquetas de ubicación','Barras para pegar en los estantes','<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>']]],
   ['Datos',[
@@ -3328,7 +3331,7 @@ window.__sysTheme=()=>{ if(THEME==='auto') applyTheme(); };
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',window.__sysTheme); }catch{}
 for(const b of $('themeSeg').children) b.onclick=()=>{ THEME=b.dataset.t; lsSet('tema',THEME); applyTheme(); };
 applyTheme();
-const MAS_H3={'Usuarios':'users','Apariencia':'look','Respaldo de configuración':'backup','Escaneo, pistola y sonido':'scan','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones de la PC':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
+const MAS_H3={'Usuarios':'users','Apariencia':'look','Respaldo de configuración':'backup','Escaneo, pistola y sonido':'scan','Imprimir desde Excel o PDF':'xlsp','Historial de impresiones':'phist','Impresora directa':'printer','Diseño de etiqueta':'design','Impresión personalizada':'custom','Etiquetas de ubicación':'locs','Trabajo en piso':'floor','Acceso al inventario':'team','Sincronizar entre teléfonos (Firebase)':'sync','PIN del encargado':'pin','Actualizaciones de la app':'updates','Novedades':'news'};
 const masCards=()=>{ const m={}; document.querySelectorAll('#v-mas .card').forEach(c=>{ const h=c.querySelector('h3'); const k=h&&MAS_H3[h.textContent.trim()]; if(k){ c.dataset.k=k; m[k]=c; } }); return m; };
 function masRoute(){ const sub=location.hash.slice(1).split('/')[1]||'', cards=masCards(), gl=document.querySelector('#v-mas .golist'), note=$('natNote');
   if(gl) gl.setAttribute('data-off','');
@@ -3420,8 +3423,9 @@ async function pcSend(items,total){
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6), c=prCfg();
   const job={id,t:Date.now(),by:nomFmt($('who').value||''),equipo:devNom(),estado:'pendiente',para:await paraDest(),items:lst,els:c.opt==='design'?JSON.stringify(S.ds.map(({_bb,...e})=>e)):null,...phBase()};
   try{ await S.db.doc(`${PC_PATH}/trabajos/${id}`).set(job); }catch(e){ status('No se pudo mandar a la PC: '+(e.message||e),'bad'); return false; }
-  const dest=job.para?paraNom(job.para):((paraCache.pcs||[]).length?'la PC':null);
-  if(dest===null&&Date.now()-paraCache.t<120000) status(`${total} ${total===1?'etiqueta mandada':'etiquetas mandadas'}, pero ninguna PC está recibiendo. En la PC: Conexión › encender “Recibir impresiones de los teléfonos”.`,'bad');
+  const lim=Date.now()-2*864e5, hay=String(job.para||'').startsWith('inv:')?(paraCache.pcs||[]).some(u=>'inv:'+u.inv===job.para&&(u.t||0)>lim):(paraCache.pcs||[]).length>0;
+  const dest=job.para?paraNom(job.para):'la PC';
+  if(!hay&&Date.now()-paraCache.t<120000) status(`${total} ${total===1?'etiqueta quedó':'etiquetas quedaron'} en espera para ${dest}: ahora no hay ninguna PC con esta base recibiendo. Salen cuando en esa PC esté elegida esta base y encendido “Recibir impresiones de los teléfonos”.`,'bad');
   else status(`${total} ${total===1?'etiqueta mandada':'etiquetas mandadas'} a ${dest||'la PC'}. Esperando que las imprima…`,'ok'); prSound('sent'); pcWatch(id,total,dest); return true; }
 // Se entera al instante cuando la PC cambia el estado del trabajo (antes revisaba cada 2.5 s)
 async function pcWatch(id,total,dest){ const t0=Date.now(); let last='', fin=false, un=null, aviso=false;
@@ -3568,7 +3572,7 @@ function phRender(){ const q=E.key($('phQ').value||''), box=$('phList'), cur=S.c
   const nota=!cur?'':S.phAll?`<p class="small" style="margin:0">Se ven todas las bases. <a href="#" data-phall="0">Ver solo las de “${esc((S.meta&&S.meta.nombre)||'esta base')}”</a></p>`:otras?`<p class="small" style="margin:0">Solo lo impreso con “${esc((S.meta&&S.meta.nombre)||'esta base')}”. Hay ${otras} de otras bases o de antes, sin base guardada. <a href="#" data-phall="1">Verlas también</a></p>`:'';
   box.innerHTML=nota+(rows.length?paginar('ph',rows,box,20,phRender).map(({j,i,it})=>`<div style="border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:4px">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(new Date(j.t||0).toLocaleString('es-SV',{dateStyle:'short',timeStyle:'short'}))}</b><span style="color:${j.ok?'var(--ok)':'var(--bad)'}">${j.ok?'✓ Impreso':'⚠ '+esc(errCorto(j.err))}</span></div>
-    <span class="small">${j.by?`<b>${quienEq(j.by,j.equipo,j.pc==='Teléfono'?'Teléfono':j.pc?'PC '+j.pc:'')}</b> · `:''}${esc(j.src||'')} · ${j.total||0} etiquetas${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(((S.invs||[]).find(i=>'inv:'+i.id===j.base)||{}).nombre||j.baseN):'sin base guardada'}`:''} · <span style="opacity:.7">equipo ${esc(j.pc||'PC')}</span></span>
+    <span class="small">${j.by?`<b>${quienEq(j.by,j.equipo,j.pc==='Teléfono'?'Teléfono':j.pc?'PC '+j.pc:'')}</b> · `:''}${esc(j.src==='Teléfono (impresora directa)'?'impresora directa':j.src||'')} · ${j.total||0} ${(j.total||0)===1?'etiqueta':'etiquetas'}${j.dis?` · ${esc(nameFix(j.dis))}`:''}${S.phAll||!cur?` · ${j.baseN?'Base: '+esc(((S.invs||[]).find(i=>'inv:'+i.id===j.base)||{}).nombre||j.baseN):'sin base guardada'}`:''}${j.pc&&j.pc!=='Teléfono'&&/^(Teléfono|PC )/.test(j.src||'')?` · <span style="opacity:.7">impreso en la PC ${esc(j.pc)}</span>`:''}</span>
 ${(()=>{ const ar=[...new Set(it.map(o=>String(o.loc||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})); return ar.length?`<span class="small">📍 ${esc(ar.length<=6?ar.join(', '):ar.slice(0,5).join(', ')+'…')}${ar.length>1?` (${ar.length})`:''}</span>`:''; })()}
     <span class="small mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.slice(0,6).map(o=>o.c).join(', '))}${it.length>6?'…':''}</span>
     ${j.corto?'<span class="small">Trabajo muy grande: reimprímelo desde la PC.</span>':`<button type="button" data-ph="${i}">Reimprimir en la PC</button>`}</div>`).join(''):`<p class="small">${cur&&!S.phAll&&S.phHist.length?'No hay impresiones de la PC con esta base.':'No hay impresiones de la PC con esta sesión.'}</p>`); }

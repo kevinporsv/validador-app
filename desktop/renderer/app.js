@@ -861,10 +861,10 @@ async function pcRecvStart() { if (S.unsubJobs) return; if (!(await fbReady())) 
   pcRecvUI(); }
 function pcRecvStop() { if (S.unsubJobs) S.unsubJobs(); S.unsubJobs = null; pcRecvUI(); }
 async function pcRecvRun() {
-  if (S.jobBusy || !S.cfg.pcRecv || S.cfg.qPause) return; const j = jobPend().filter(x => !S.jobSeen.has(x._id) && (!x.para || x.para === evDev()))[0]; if (!j) return;
+  if (S.jobBusy || !S.cfg.pcRecv || S.cfg.qPause) return; const miInv = String(S.cfg.baseSel || '').startsWith('inv:') ? S.cfg.baseSel : '', j = jobPend().filter(x => !S.jobSeen.has(x._id) && (!x.para || x.para === evDev() || (miInv && x.para === miInv)))[0]; if (!j) return;
   S.jobBusy = true; S.jobSeen.add(j._id); const ref = S.app.db.doc(shPath(`/trabajos/${j._id}`));
   // Trabajo sin PC elegida: solo una PC lo toma (las demás lo ven ya tomado y no lo imprimen)
-  if (!j.para) { let mio = false; try { await S.app.db.runTransaction(async tx => { const d = await tx.get(ref); if (!d.exists || (d.data() || {}).estado !== 'pendiente') return; tx.update(ref, { estado: 'imprimiendo', pc: S.pcName || 'PC', pcDev: evDev(), recT: Date.now() }); mio = true; }); } catch (e) { mio = false; }
+  if (j.para !== evDev()) { let mio = false; try { await S.app.db.runTransaction(async tx => { const d = await tx.get(ref); if (!d.exists || (d.data() || {}).estado !== 'pendiente') return; tx.update(ref, { estado: 'imprimiendo', pc: S.pcName || 'PC', pcDev: evDev(), recT: Date.now() }); mio = true; }); } catch (e) { mio = false; }
     if (!mio) { S.jobBusy = false; setTimeout(pcRecvRun, 50); return; } }
   try {
     // Se imprime de una vez; el aviso "imprimiendo" va a la nube en paralelo (antes se esperaba la nube primero)
